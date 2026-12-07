@@ -1,9 +1,23 @@
 import type { AuthProviderConfig, AuthSession, AuthUser, OAuthProfile, OAuthProvider, OAuthState, UserCredentials } from '../entities/auth.js';
+import type { EmailDeliveryInfo, EmailMessage, EmailOtpPurpose, EmailOtpRecord, EmailSendResult } from '../entities/auth.js';
 
 export interface IUserRepository {
   findById(id: string): AuthUser | null;
   findByEmail(email: string): UserCredentials | null;
   create(user: AuthUser, passwordHash: string | null): void;
+  updateUnverifiedUser(userId: string, name: string, passwordHash: string, now: string): void;
+  markEmailVerified(userId: string, now: string): void;
+  updatePasswordHash(userId: string, passwordHash: string | null, now: string): void;
+}
+export interface IEmailOtpRepository {
+  create(record: EmailOtpRecord): void;
+  getLatest(email: string, purpose: EmailOtpPurpose): EmailOtpRecord | null;
+  incrementAttempts(id: string): void;
+  markConsumed(id: string, now: string): void;
+}
+export interface IEmailSender {
+  getDeliveryInfo(): EmailDeliveryInfo;
+  send(message: EmailMessage): Promise<EmailSendResult>;
 }
 export interface IOAuthAccountRepository {
   findUserId(provider: OAuthProvider, providerUserId: string): string | null;

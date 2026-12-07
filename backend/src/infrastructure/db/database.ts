@@ -95,6 +95,19 @@ const MIGRATIONS = [
     UNIQUE(provider, provider_user_id)
   );
   CREATE INDEX oauth_accounts_user ON oauth_accounts(user_id);`,
+  `ALTER TABLE users ADD COLUMN email_verified_at TEXT;
+  UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL;
+  CREATE TABLE email_otps (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    purpose TEXT NOT NULL CHECK(purpose IN ('verify_email','reset_password')),
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    consumed_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX email_otps_email_purpose_created ON email_otps(email, purpose, created_at);`,
 ];
 
 export class SqliteUnitOfWork implements IUnitOfWork {

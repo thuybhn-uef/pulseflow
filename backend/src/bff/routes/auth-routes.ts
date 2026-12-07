@@ -1,12 +1,12 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { AuthProviderConfig, OAuthProvider } from '../../domain/entities/auth.js';
+import type { AuthProviderConfig, EmailDeliveryInfo, OAuthProvider } from '../../domain/entities/auth.js';
 import { UnauthorizedError } from '../../domain/entities/auth.js';
 import { DomainValidationError } from '../../domain/entities/models.js';
 import type { IOAuthExchangeClient, ISessionSigner } from '../../domain/ports/auth.js';
 import type { Clock } from '../../domain/ports/repositories.js';
-import type { AuthenticateOAuthUser, GetCurrentAuthUser, LoginUser, RegisterUser } from '../../application/use-cases/auth.js';
+import type { AuthenticateOAuthUser, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../../application/use-cases/auth.js';
 import type { GetDashboardData } from '../../application/use-cases/get-dashboard-data.js';
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
@@ -15,6 +15,9 @@ import { parseCookies, setCookie } from '../cookies.js';
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
 const registerSchema = z.strictObject({ name: z.string().trim().min(1).max(80), email: emailSchema, password: z.string().min(8).max(128) });
 const loginSchema = z.strictObject({ email: emailSchema, password: z.string().min(1).max(128) });
+const emailOnlySchema = z.strictObject({ email: emailSchema });
+const verifySchema = z.strictObject({ email: emailSchema, code: z.string().regex(/^\d{6}$/) });
+const resetSchema = verifySchema.extend({ newPassword: z.string().min(8).max(128) });
 
 export interface AuthRouteDependencies {
   clock: Clock;
@@ -25,6 +28,11 @@ export interface AuthRouteDependencies {
   oauthClient: IOAuthExchangeClient;
   currentUser: GetCurrentAuthUser;
   registerUser: RegisterUser;
+  emailDelivery: EmailDeliveryInfo;
+  verifyEmail: VerifyEmail;
+  resendVerification: ResendVerification;
+  forgotPassword: ForgotPassword;
+  resetPassword: ResetPassword;
   loginUser: LoginUser;
   authenticateOAuth: AuthenticateOAuthUser;
   dashboard: GetDashboardData;
@@ -45,15 +53,22 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
 
   app.get('/bff/v1/auth/me', request => {
     const user = deps.currentUser.execute(request.authSession);
-    return success({ authenticated: user !== null, isGuest: request.authSession.isGuest, guestId: guestId(request), user,
+    return success({ authenticated: user !== null, isGuest: request.authSession.isGuest, guestId: guestId(request), user, emailDelivery: deps.emailDelivery,
       providers: { google: { enabled: enabled('google'), loginUrl: '/bff/v1/auth/google' },
         facebook: { enabled: enabled('facebook'), loginUrl: '/bff/v1/auth/facebook' } } });
   });
-  app.post('/bff/v1/auth/register', (request, reply) => {
-    const result = deps.registerUser.execute(registerSchema.parse(request.body), guestId(request));
-    setSession(reply, result.user.id);
-    return reply.code(201).send(success({ ...result, ...snapshots(result.user.id) }));
+  app.post('/bff/v1/auth/register', async (request, reply) => {
+    const result = await deps.registerUser.execute(registerSchema.parse(request.body));
+    return reply.code(201).send(success(result));
   });
+  app.post('/bff/v1/auth/verify-email', (request, reply) => {
+    const result = deps.verifyEmail.execute(verifySchema.parse(request.body), guestId(request));
+    setSession(reply, result.user.id);
+    return success({ ...result, ...snapshots(result.user.id) });
+  });
+  app.post('/bff/v1/auth/resend-verification', async request => success(await deps.resendVerification.execute(emailOnlySchema.parse(request.body))));
+  app.post('/bff/v1/auth/forgot-password', async request => success(await deps.forgotPassword.execute(emailOnlySchema.parse(request.body))));
+  app.post('/bff/v1/auth/reset-password', request => success(deps.resetPassword.execute(resetSchema.parse(request.body))));
   app.post('/bff/v1/auth/login', (request, reply) => {
     const result = deps.loginUser.execute(loginSchema.parse(request.body), guestId(request));
     setSession(reply, result.user.id);

@@ -20,7 +20,7 @@ export class ScryptPasswordHasher implements IPasswordHasher {
 
 export const DEFAULT_SECRET_PATH = fileURLToPath(new URL('../../../data/.session-secret', import.meta.url));
 
-function sessionSecret(inMemory: boolean, secretPath: string): string {
+export function resolveSessionSecret(inMemory: boolean, secretPath = DEFAULT_SECRET_PATH): string {
   if (process.env.AUTH_SESSION_SECRET) return process.env.AUTH_SESSION_SECRET;
   if (process.env.NODE_ENV === 'production') throw new Error('AUTH_SESSION_SECRET must be configured in production');
   const generated = randomBytes(32).toString('base64url');
@@ -36,7 +36,7 @@ function sessionSecret(inMemory: boolean, secretPath: string): string {
 export class HmacSessionSigner implements ISessionSigner {
   private readonly secret: string;
   constructor(options: { secret?: string; inMemory?: boolean; secretPath?: string; now?: () => Date } = {}) {
-    this.secret = options.secret ?? sessionSecret(options.inMemory ?? false, options.secretPath ?? DEFAULT_SECRET_PATH);
+    this.secret = options.secret ?? resolveSessionSecret(options.inMemory ?? false, options.secretPath ?? DEFAULT_SECRET_PATH);
     this.now = options.now ?? (() => new Date());
   }
   private readonly now: () => Date;

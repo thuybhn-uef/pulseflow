@@ -2,9 +2,12 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { ZodError } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { ConflictError, UnauthorizedError } from '../domain/entities/auth.js';
-import { AuthenticateOAuthUser, GetCurrentAuthUser, LoginUser, RegisterUser } from '../application/use-cases/auth.js';
-import { HmacSessionSigner, ScryptPasswordHasher } from '../infrastructure/auth/crypto.js';
+import { ConflictError, EmailNotVerifiedError, RateLimitError, UnauthorizedError } from '../domain/entities/auth.js';
+import type { IEmailSender } from '../domain/ports/auth.js';
+import { AuthenticateOAuthUser, EmailOtpService, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../application/use-cases/auth.js';
+import { HmacSessionSigner, resolveSessionSecret, ScryptPasswordHasher } from '../infrastructure/auth/crypto.js';
+import { EmailSender } from '../infrastructure/auth/email-sender.js';
+import { SqliteEmailOtpRepository } from '../infrastructure/repositories/sqlite-email-otp-repository.js';
 import { OAuthHttpExchangeClient } from '../infrastructure/auth/oauth-client.js';
 import { SqliteGuestMergeRepository, SqliteOAuthAccountRepository, SqliteUserRepository } from '../infrastructure/repositories/sqlite-auth-repositories.js';
 import { registerAuthSession } from './auth-session.js';
@@ -28,6 +31,7 @@ export interface AppOptions {
   ids?: IdGenerator;
   oauthHttpClient?: typeof fetch;
   sessionSecret?: string;
+  emailSender?: IEmailSender;
 }
 
 export function buildApp(options: AppOptions = {}) {
@@ -43,9 +47,10 @@ export function buildApp(options: AppOptions = {}) {
   }
   app.addHook('onClose', async () => { db.close(); });
   let signer: HmacSessionSigner;
+  let secret: string;
   try {
-    signer = new HmacSessionSigner({ ...(options.sessionSecret ? { secret: options.sessionSecret } : {}),
-      inMemory: options.databasePath === ':memory:', now: () => clock.now() });
+    secret = options.sessionSecret ?? resolveSessionSecret(options.databasePath === ':memory:');
+    signer = new HmacSessionSigner({ secret, now: () => clock.now() });
   } catch (error) { db.close(); throw error; }
   const publicApiUrl = (process.env.PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
   const secureCookies = process.env.NODE_ENV === 'production' || publicApiUrl.startsWith('https://');
@@ -68,6 +73,9 @@ export function buildApp(options: AppOptions = {}) {
     if (error instanceof DomainValidationError) return reply.code(400).send(envelope('VALIDATION_ERROR', error.message));
     if (error instanceof UnauthorizedError) return reply.code(401).send(envelope('UNAUTHORIZED', error.message));
     if (error instanceof ConflictError) return reply.code(409).send(envelope('CONFLICT', error.message));
+    if (error instanceof EmailNotVerifiedError) return reply.code(403).send(envelope('EMAIL_NOT_VERIFIED', error.message));
+    if (error instanceof RateLimitError) return reply.code(429).send(envelope('RATE_LIMITED', error.message,
+      error.retryAfterSec === undefined ? [] : [{ retryAfterSec: error.retryAfterSec }]));
     // Normalize Fastify parser/transport errors to the three contract error codes.
     const statusCode = (error as { statusCode?: number }).statusCode;
     if (statusCode && statusCode >= 400 && statusCode < 500) return reply.code(400).send(envelope('VALIDATION_ERROR', 'Invalid request'));
@@ -86,8 +94,11 @@ export function buildApp(options: AppOptions = {}) {
   const users = new SqliteUserRepository(db);
   const guests = new SqliteGuestMergeRepository(db);
   const passwords = new ScryptPasswordHasher();
+  const emailSender = options.emailSender ?? new EmailSender();
+  const otps = new EmailOtpService(new SqliteEmailOtpRepository(db), emailSender, ids, secret,
+    process.env.NODE_ENV !== 'production' && process.env.MAIL_DEV_PREVIEW !== 'false');
   registerAuthSession(app, signer, secureCookies);
-  registerAuthRoutes(app, { clock, signer, secureCookies, dashboard,
+  registerAuthRoutes(app, { clock, signer, secureCookies, dashboard, emailDelivery: emailSender.getDeliveryInfo(),
     publicAppUrl: (process.env.PUBLIC_APP_URL ?? 'http://localhost:3005').replace(/\/$/, ''),
     providers: {
       google: { clientId: process.env.GOOGLE_CLIENT_ID ?? '', clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '', callbackUrl: `${publicApiUrl}/bff/v1/auth/google/callback` },
@@ -95,7 +106,11 @@ export function buildApp(options: AppOptions = {}) {
     },
     oauthClient: new OAuthHttpExchangeClient(options.oauthHttpClient),
     currentUser: new GetCurrentAuthUser(users),
-    registerUser: new RegisterUser(users, passwords, guests, ids, clock, unitOfWork),
+    registerUser: new RegisterUser(users, passwords, ids, clock, unitOfWork, otps),
+    verifyEmail: new VerifyEmail(users, guests, clock, unitOfWork, otps),
+    resendVerification: new ResendVerification(users, clock, unitOfWork, otps),
+    forgotPassword: new ForgotPassword(users, clock, unitOfWork, otps),
+    resetPassword: new ResetPassword(users, passwords, clock, unitOfWork, otps),
     loginUser: new LoginUser(users, passwords, guests, unitOfWork),
     authenticateOAuth: new AuthenticateOAuthUser(users, new SqliteOAuthAccountRepository(db), guests, ids, clock, unitOfWork),
   });

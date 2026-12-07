@@ -11,7 +11,7 @@ export class SqliteUserRepository implements IUserRepository {
     const oauth = this.db.prepare('SELECT DISTINCT provider FROM oauth_accounts WHERE user_id = ? ORDER BY provider').all(row.id!);
     return { id: String(row.id), email: String(row.email), name: String(row.name), avatarUrl: row.avatar_url === null ? null : String(row.avatar_url),
       providers: [...(row.password_hash === null ? [] : ['password' as const]), ...oauth.map(account => String(account.provider) as OAuthProvider)],
-      createdAt: String(row.created_at) };
+      createdAt: String(row.created_at), emailVerified: row.email_verified_at !== null };
   }
   findById(id: string): AuthUser | null {
     const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id);
@@ -22,8 +22,18 @@ export class SqliteUserRepository implements IUserRepository {
     return row ? { user: this.fromRow(row), passwordHash: row.password_hash === null ? null : String(row.password_hash) } : null;
   }
   create(user: AuthUser, passwordHash: string | null): void {
-    this.db.prepare('INSERT INTO users(id,email,name,avatar_url,password_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?)')
-      .run(user.id, user.email.toLowerCase(), user.name, user.avatarUrl, passwordHash, user.createdAt, user.createdAt);
+    this.db.prepare('INSERT INTO users(id,email,name,avatar_url,password_hash,created_at,updated_at,email_verified_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(user.id, user.email.toLowerCase(), user.name, user.avatarUrl, passwordHash, user.createdAt, user.createdAt, user.emailVerified ? user.createdAt : null);
+  }
+  updateUnverifiedUser(userId: string, name: string, passwordHash: string, now: string): void {
+    this.db.prepare('UPDATE users SET name = ?, password_hash = ?, updated_at = ? WHERE id = ? AND email_verified_at IS NULL')
+      .run(name, passwordHash, now, userId);
+  }
+  markEmailVerified(userId: string, now: string): void {
+    this.db.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').run(now, now, userId);
+  }
+  updatePasswordHash(userId: string, passwordHash: string | null, now: string): void {
+    this.db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(passwordHash, now, userId);
   }
 }
 
