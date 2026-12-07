@@ -1,0 +1,69 @@
+import type {
+  DashboardViewModel,
+  DrinkType,
+  IntakeRecord,
+  LandingViewModel,
+  LiveActivityViewModel,
+  Snapshots,
+  UserSettings,
+} from "./types";
+
+export const BFF_URL = (process.env.NEXT_PUBLIC_BFF_URL || "http://localhost:3001").replace(/\/$/, "");
+
+interface Envelope<T> {
+  ok: boolean;
+  data: T | null;
+  error: { code: string; message: string; details?: unknown[] } | null;
+}
+
+export class BffError extends Error {
+  constructor(public code: string, message: string, public status?: number) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BFF_URL}/bff/v1${path}`, {
+      ...init,
+      headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+      cache: "no-store",
+    });
+  } catch {
+    throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${BFF_URL}`);
+  }
+  let body: Envelope<T> | null = null;
+  try {
+    body = (await res.json()) as Envelope<T>;
+  } catch {
+    /* non-JSON response */
+  }
+  if (!res.ok || !body?.ok || body.data == null) {
+    throw new BffError(body?.error?.code ?? "INTERNAL_ERROR", body?.error?.message ?? `HTTP ${res.status}`, res.status);
+  }
+  return body.data;
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+export const bff = {
+  landing: () => call<LandingViewModel>("/landing"),
+  dashboard: () => call<DashboardViewModel>("/dashboard"),
+  liveActivity: () => call<LiveActivityViewModel>("/live-activity"),
+  logIntake: (drinkType: DrinkType, volumeMl: number) =>
+    call<Snapshots & { intake: IntakeRecord }>("/intakes", json("POST", { drinkType, volumeMl })),
+  deleteIntake: (id: string) =>
+    call<Snapshots & { deletedId: string }>(`/intakes/${encodeURIComponent(id)}`, json("DELETE")),
+  completeEyeBreak: (durationSec = 20) =>
+    call<Snapshots & { eyeBreak: { id: string; durationSec: number; completedAt: string } }>(
+      "/eye-breaks/complete",
+      json("POST", { durationSec }),
+    ),
+  updateSettings: (patch: Partial<UserSettings>) =>
+    call<Snapshots & { settings: UserSettings }>("/settings", json("PATCH", patch)),
+  resetDay: () => call<Snapshots & { reset: true }>("/day/reset", json("POST", {})),
+};
