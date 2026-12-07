@@ -96,3 +96,67 @@ Giữ nguyên 10 endpoints V2:
     - Response `200`: `{ task: DailyTaskRecord, shellsEarned: number, dashboard, liveActivity }` *(trả `404 NOT_FOUND` nếu không tồn tại)*
 14. **`DELETE /bff/v1/tasks/:id`**
     - Response `200`: `{ deletedId: string, dashboard, liveActivity }` *(trả `404 NOT_FOUND` nếu không tồn tại)*
+
+
+---
+
+## 4. Hợp đồng Xác thực & Tài khoản V4 (Guest-to-User Merge + Email/Password + Google & Facebook OAuth 2.0)
+
+### 4.1. Cơ chế Phiên & Cô lập Người dùng (`pf_session` HttpOnly Cookie)
+- **Cookie phiên:** `pf_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=2592000`, `Secure` khi `NODE_ENV=production` hoặc `PUBLIC_API_URL` là `https://`). Ký HMAC-SHA256 bằng `AUTH_SESSION_SECRET`.
+- **CORS:** Bật `credentials: true` cho danh sách origins (`http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:3005`, `http://127.0.0.1:3005`, và thêm từ env `CORS_ORIGINS` phân tách bằng dấu phẩy).
+- **Frontend:** Mọi `fetch()` tới BFF BẮT BUỘC đặt `credentials: "include"`.
+- **Phân giải người dùng ở BFF:**
+  1. Nếu có cookie `pf_session` hợp lệ → dùng `session.userId` (`isGuest: session.isGuest`).
+  2. Nếu không có cookie nhưng có header `x-user-id` và `NODE_ENV !== "production"` (và `ALLOW_DEV_USER_HEADER !== "false"`) → giữ tương thích ngược cho bộ test tự động V1–V3.
+  3. Nếu không có cả hai (trình duyệt mới mở lần đầu) → BFF tự sinh `guest_<uuid>`, đặt cookie `pf_session` (`isGuest: true`) và trả dữ liệu riêng cho khách đó!
+- **Mã lỗi bổ sung:** `UNAUTHORIZED` (401), `CONFLICT` (409).
+
+### 4.2. Kiểu dữ liệu Auth (`AuthViewModel`)
+```ts
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  providers: Array<"password" | "google" | "facebook">;
+  createdAt: string;
+}
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+  isGuest: boolean;
+  guestId: string | null;
+  user: AuthUser | null;
+  providers: {
+    google: { enabled: boolean; loginUrl: string };
+    facebook: { enabled: boolean; loginUrl: string };
+  };
+}
+```
+
+### 4.3. 7 Endpoints Auth MỚI trong V4 (`/bff/v1/auth/*`)
+15. **`GET /bff/v1/auth/me`**
+    - Response `200`: `AuthMeResponse` (nếu là trình duyệt mới chưa có cookie, tự cấp guest cookie `pf_session` luôn).
+16. **`POST /bff/v1/auth/register`**
+    - Body: `{ name: string (trim, 1..80), email: string (valid email, normalized lowercase), password: string (8..128) }`
+    - Hash mật khẩu bằng Node built-in `crypto.scrypt` + random 16-byte salt (KHÔNG lưu plain text!).
+    - Nếu request đang mang guest cookie (`guest_<uuid>`), **tự động gộp toàn bộ dữ liệu khách** (`intakes`, `eye_breaks`, `focus_sessions`, `daily_tasks`, `companion_state` vỏ sò + phụ kiện mở khóa, `settings`) sang tài khoản mới trong 1 transaction!
+    - Đặt cookie `pf_session` cho tài khoản thật.
+    - Response `201`: `{ user: AuthUser, mergedFromGuest: boolean, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
+    - Trả `409 CONFLICT` (`"Email is already registered"`) nếu email đã tồn tại.
+17. **`POST /bff/v1/auth/login`**
+    - Body: `{ email: string, password: string }`
+    - So sánh mật khẩu bằng `crypto.timingSafeEqual`. Nếu đang mang guest cookie có dữ liệu, tự động gộp dữ liệu khách vào tài khoản vừa đăng nhập (`mergedFromGuest: boolean`).
+    - Đặt cookie `pf_session` cho tài khoản thật.
+    - Response `200`: `{ user: AuthUser, mergedFromGuest: boolean, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
+    - Trả `401 UNAUTHORIZED` (`"Invalid email or password"`) nếu sai.
+18. **`POST /bff/v1/auth/logout`**
+    - Xóa cookie `pf_session` (`Max-Age=0`).
+    - Response `200`: `{ loggedOut: true }`
+19. **`GET /bff/v1/auth/google`** & **`GET /bff/v1/auth/google/callback`**
+    - Đọc `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_API_URL` (mặc định `http://localhost:3001`), `PUBLIC_APP_URL` (mặc định `http://localhost:3005`).
+    - Nếu chưa cấu hình key: chuyển hướng về `${PUBLIC_APP_URL}/login?oauth_error=google_not_configured` (hoặc trả JSON `400 VALIDATION_ERROR` nếu client gửi `Accept: application/json`).
+    - Khi đã có key: tạo `state` ngẫu nhiên lưu trong `HttpOnly` cookie `pf_oauth_state` (10 phút) kèm `guestId`, redirect sang `https://accounts.google.com/o/oauth2/v2/auth` (`scope=openid email profile`). Callback kiểm tra `state`, đổi `code` lấy token, lấy profile từ Google, tạo/liên kết `users` + `oauth_accounts`, gộp dữ liệu guest, đặt cookie `pf_session` và redirect về `${PUBLIC_APP_URL}/app?auth=google_ok`.
+20. **`GET /bff/v1/auth/facebook`** & **`GET /bff/v1/auth/facebook/callback`**
+    - Tương tự Google OAuth 2.0 với `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `https://www.facebook.com/v21.0/dialog/oauth` (`scope=public_profile,email`), đổi token qua `https://graph.facebook.com/v21.0/oauth/access_token`, lấy profile `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)`, gộp dữ liệu guest, đặt cookie `pf_session` và redirect về `${PUBLIC_APP_URL}/app?auth=facebook_ok`.
