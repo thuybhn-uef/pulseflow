@@ -24,25 +24,29 @@ Use this runbook whenever the user wants **Antigravity + Claude Code + Codex (Ch
 1. Verify Orca runtime is ready:
    `orca status --json`
 2. Ensure `docs/SPEC.md` and `docs/API_CONTRACT.md` define clear acceptance criteria, endpoints, and schemas, and are committed to the base branch so every worktree inherits them.
-3. Find the target repo selector via `orca repo list --json`.
-4. Create an orchestration Run:
-   `orca orchestration run-create --objective "<clear goal>" --json`
+3. Find the target repo & base worktree via `orca repo list --json` and `orca worktree list --repo id:<repo_id> --json`.
+4. When running from outside an Orca terminal (such as Antigravity Desktop), create a dedicated coordinator handle on the base worktree first:
+   `orca terminal create --worktree "id:<base_worktree_id>" --title "antigravity-coordinator" --json`
+5. Create an orchestration Run bound to that coordinator handle:
+   `orca orchestration run-create --from <coord_handle> --objective "<clear goal>" --json`
 
 ### Phase 2: Parallel Execution (Wave 1)
-Launch independent workers in isolated worktrees using the `run_id` from Phase 1:
+Launch independent workers in isolated worktrees using `<run_id>` and `--from <coord_handle>` from Phase 1:
 
 ```powershell
-orca orchestration worker-start --run <run_id> --repo <repo_selector> --worktree new-top-level --name feat-frontend --agent claude --task-title "Frontend implementation" --spec "Read AGENTS.md, docs/SPEC.md, docs/API_CONTRACT.md. Only modify frontend/. Implement the UI and connect to the documented API. Run build/lint before reporting worker_done." --json
+orca orchestration worker-start --run <run_id> --from <coord_handle> --repo id:<repo_id> --worktree new-top-level --name feat-frontend --agent claude --task-title "Frontend implementation" --spec "Read AGENTS.md, docs/SPEC.md, docs/API_CONTRACT.md. Only modify frontend/. Implement the UI and connect to the documented API. Run build/lint before reporting worker_done." --json
 
-orca orchestration worker-start --run <run_id> --repo <repo_selector> --worktree new-top-level --name feat-backend --agent codex --task-title "Backend & tests" --spec "Read AGENTS.md, docs/SPEC.md, docs/API_CONTRACT.md. Only modify backend/ and tests/. Implement the API and automated tests. Verify all tests pass before reporting worker_done." --json
+orca orchestration worker-start --run <run_id> --from <coord_handle> --repo id:<repo_id> --worktree new-top-level --name feat-backend --agent codex --task-title "Backend & tests" --spec "Read AGENTS.md, docs/SPEC.md, docs/API_CONTRACT.md. Only modify backend/ and tests/. Implement the API and automated tests. Verify all tests pass before reporting worker_done." --json
 ```
+
+If a brand-new repo or CLI version stops at `agent_readiness` (`agent-trust-workspace` or `agent-update-prompt`), ask the user to confirm the one-time prompt directly in Orca Desktop, then retry the failed task with `--retry-of <dispatch_id> --task <task_id>`.
 
 Monitor the coordinator mailbox until all dispatches settle:
 ```powershell
-orca orchestration check --run <run_id> --wait --types "worker_done,escalation,question" --timeout-ms 300000 --json
+orca orchestration check --run <run_id> --terminal <coord_handle> --wait --types "worker_done,escalation,question" --timeout-ms 300000 --json
 ```
-- Answer worker `question` messages with `orca orchestration reply --id <msg_id> --body "<answer>" --json`.
-- Acknowledge each processed delivery with `orca orchestration check --run <run_id> --ack <delivery_id> --json`.
+- Answer worker `question` messages with `orca orchestration reply --from <coord_handle> --id <msg_id> --body "<answer>" --json`.
+- Acknowledge each processed delivery with `orca orchestration check --run <run_id> --terminal <coord_handle> --ack <delivery_id> --json`.
 - If a high-impact product/cost decision arises, pause and ask the user.
 
 ### Phase 3: Cross-Review & Integration QA (Wave 2)
