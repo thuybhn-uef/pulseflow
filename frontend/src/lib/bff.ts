@@ -10,6 +10,9 @@ import type {
   IntakeRecord,
   LandingViewModel,
   LiveActivityViewModel,
+  OtpSentResponse,
+  RegisterPendingResponse,
+  ResetPasswordResponse,
   Snapshots,
   UserSettings,
 } from "./types";
@@ -85,8 +88,14 @@ export const bff = {
   // V4 auth
   authMe: () => call<AuthMeResponse>("/auth/me"),
   register: (body: { name: string; email: string; password: string }) =>
-    call<AuthMutationResponse>("/auth/register", json("POST", body)),
+    call<RegisterPendingResponse>("/auth/register", json("POST", body)),
   login: (body: { email: string; password: string }) => call<AuthMutationResponse>("/auth/login", json("POST", body)),
+  // V5 email OTP & password reset
+  verifyEmail: (body: { email: string; code: string }) => call<AuthMutationResponse>("/auth/verify-email", json("POST", body)),
+  resendVerification: (body: { email: string }) => call<OtpSentResponse>("/auth/resend-verification", json("POST", body)),
+  forgotPassword: (body: { email: string }) => call<OtpSentResponse>("/auth/forgot-password", json("POST", body)),
+  resetPassword: (body: { email: string; code: string; newPassword: string }) =>
+    call<ResetPasswordResponse>("/auth/reset-password", json("POST", body)),
   logout: () => call<{ loggedOut: true }>("/auth/logout", json("POST", {})),
 };
 

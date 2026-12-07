@@ -242,6 +242,8 @@ export interface AuthUser {
   name: string;
   avatarUrl: string | null;
   providers: AuthProvider[];
+  /** V5: OAuth & pre-V5 accounts default to true. */
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -254,10 +256,40 @@ export interface AuthMeResponse {
     google: { enabled: boolean; loginUrl: string };
     facebook: { enabled: boolean; loginUrl: string };
   };
+  /** V5 §5.1 */
+  emailDelivery?: { configured: boolean; provider: "resend" | "smtp" | "dev_preview" };
 }
 
-/** Response of POST /auth/register (201) and /auth/login (200). */
+/** Response of POST /auth/login (200) and /auth/verify-email (200). */
 export interface AuthMutationResponse extends Snapshots {
   user: AuthUser;
   mergedFromGuest: boolean;
+}
+
+/* ---------- V5 Email OTP & password reset (docs/API_CONTRACT.md §5.2) ---------- */
+
+export type EmailDelivery = "sent" | "dev_preview";
+
+/** Response of POST /auth/register (201). */
+export interface RegisterPendingResponse {
+  verificationRequired: true;
+  email: string;
+  expiresInSec: number;
+  cooldownSec: number;
+  delivery: EmailDelivery;
+  devPreviewCode?: string;
+}
+
+/** Response of POST /auth/resend-verification and /auth/forgot-password (200). */
+export interface OtpSentResponse {
+  sent: true;
+  expiresInSec: number;
+  cooldownSec: number;
+  delivery: EmailDelivery;
+  devPreviewCode?: string;
+}
+
+/** Response of POST /auth/reset-password (200). */
+export interface ResetPasswordResponse {
+  reset: true;
 }
