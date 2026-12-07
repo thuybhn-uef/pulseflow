@@ -36,7 +36,7 @@ import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, AuthMeResponse, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
 import { AccountMenu, useAuthText } from "./auth";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
-import { FALLBACK_COMPANION, OttiAquarium, OttiAvatar, ShellWardrobe, type OttiDisplayMood } from "./otti";
+import { FALLBACK_COMPANION, OttiAquarium, ShellWardrobe, type OttiDisplayMood } from "./otti";
 import { PhoneStudio, Segmented, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, Ring, caffeineTone, fmtMl } from "./ui";
 
@@ -48,8 +48,6 @@ const STATE_COLOR: Record<DashboardViewModel["energy"]["state"], string> = {
   "No Data Yet": "#94A3B8",
   "Caffeine Caution": "#F43F5E",
 };
-
-const ONBOARD_KEY = "pulseflow-onboarded";
 
 type Toast = { id: number; text: string; tone: "ok" | "err" };
 
@@ -72,7 +70,6 @@ export default function Studio() {
   const [resting, setResting] = useState(false);
   const [paused, setPaused] = useState(false);
   const [demo, setDemo] = useState(false);
-  const [onboardDismissed, setOnboardDismissed] = useState(true);
   const [shareOpen, setShareOpen] = useState(false);
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [nudge, setNudge] = useState(false);
@@ -83,14 +80,6 @@ export default function Studio() {
       e instanceof BffError && e.code === "NETWORK_ERROR" ? t.studio.networkError(BFF_URL) : e instanceof BffError ? tr(e.message) : null,
     [t, tr],
   );
-
-  useEffect(() => {
-    try {
-      setOnboardDismissed(localStorage.getItem(ONBOARD_KEY) === "1");
-    } catch {
-      setOnboardDismissed(false);
-    }
-  }, []);
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     const id = Date.now() + Math.random();
@@ -212,17 +201,6 @@ export default function Studio() {
     return run(() => bff.accessory(action, id), () => (action === "unlock" ? t.otti.toastUnlocked(name) : t.otti.toastEquipped(name)));
   };
 
-  const finishOnboarding = async (answers: { sleepTime: string; drink: DrinkCatalogItem | null } | null) => {
-    setOnboardDismissed(true);
-    try {
-      localStorage.setItem(ONBOARD_KEY, "1");
-    } catch {
-      /* storage unavailable */
-    }
-    await run(() => bff.updateSettings(answers ? { sleepTime: answers.sleepTime, onboardingCompleted: true } : { onboardingCompleted: true }));
-    if (answers?.drink) await logDrink(answers.drink.type, answers.drink.defaultVolumeMl);
-  };
-
   // Local 1s tick for the eye-break countdown between BFF refreshes.
   const [nextSec, setNextSec] = useState(0);
   useEffect(() => setNextSec(dash?.eyeBreak.nextBreakInSec ?? 0), [dash?.eyeBreak.nextBreakInSec, dash?.eyeBreak.completedToday]);
@@ -242,7 +220,6 @@ export default function Studio() {
 
   const companion = dash.companion ?? FALLBACK_COMPANION;
   const ottiMood: OttiDisplayMood = resting ? "resting" : timer.running ? "focusing" : companion.mood;
-  const showOnboarding = !dash.settings.onboardingCompleted && !onboardDismissed;
 
   return (
     <div className="relative min-h-dvh">
@@ -391,18 +368,6 @@ export default function Studio() {
         busy={busy}
         onSave={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
       />
-      <AnimatePresence>
-        {showOnboarding && (
-          <Onboarding
-            catalog={dash.drinkCatalog}
-            defaultSleep={dash.settings.sleepTime}
-            busy={busy}
-            mood={ottiMood}
-            accessory={companion.equippedAccessory}
-            onDone={finishOnboarding}
-          />
-        )}
-      </AnimatePresence>
       <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} dash={dash} />
       <Toasts toasts={toasts} />
     </div>
@@ -535,94 +500,6 @@ function DesktopAlertsBar({
         {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? t.alerts.resume : t.alerts.pause}
       </button>
     </div>
-  );
-}
-
-/* ---------------- Onboarding (2 questions, skippable) ---------------- */
-
-function Onboarding({
-  catalog,
-  defaultSleep,
-  busy,
-  mood,
-  accessory,
-  onDone,
-}: {
-  catalog: DrinkCatalogItem[];
-  defaultSleep: string;
-  busy: boolean;
-  mood: OttiDisplayMood;
-  accessory: AccessoryId;
-  onDone: (a: { sleepTime: string; drink: DrinkCatalogItem | null } | null) => void;
-}) {
-  const { t, drink, lang } = useLanguage();
-  const [sleep, setSleep] = useState(defaultSleep || "23:00");
-  const [pick, setPick] = useState<DrinkCatalogItem | null>(null);
-  return (
-    <motion.div className="fixed inset-0 z-[55] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.onboarding.title}
-        initial={{ y: 24, scale: 0.96 }}
-        animate={{ y: 0, scale: 1 }}
-        exit={{ y: 16, opacity: 0 }}
-        className="w-full max-w-lg rounded-[28px] border border-white/10 bg-[#0a0f1b]/95 p-6 shadow-2xl"
-      >
-        <div className="flex items-center gap-3">
-          <OttiAvatar mood={mood} accessory={accessory} size={52} ring="#22D3EE" />
-          <div>
-            <p className="font-display text-lg font-semibold text-white">{t.onboarding.title}</p>
-            <p className="text-xs text-slate-400">{t.onboarding.sub}</p>
-          </div>
-        </div>
-        <label className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] p-4">
-          <span className="text-sm font-medium text-white">1. {t.onboarding.q1}</span>
-          <input
-            type="time"
-            value={sleep}
-            onChange={(e) => e.target.value && setSleep(e.target.value)}
-            className="rounded-lg bg-black/40 px-3 py-1.5 text-sm text-white outline-none ring-1 ring-white/10 focus:ring-cyan-300"
-          />
-        </label>
-        <div className="mt-3 rounded-2xl bg-white/[0.04] p-4">
-          <p className="text-sm font-medium text-white">2. {t.onboarding.q2}</p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPick(null)}
-              className={`rounded-full px-3 py-1.5 text-xs transition ${pick === null ? "bg-white text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
-            >
-              {t.onboarding.none}
-            </button>
-            {sortCatalog(catalog, lang === "vi").map((d) => (
-              <button
-                key={d.type}
-                type="button"
-                onClick={() => setPick(d)}
-                className={`rounded-full px-3 py-1.5 text-xs transition ${pick?.type === d.type ? "text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
-                style={pick?.type === d.type ? { background: d.accentColor } : undefined}
-              >
-                {drink(d.type, d.label)} · {d.defaultVolumeMl}ml
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => onDone(null)} className="rounded-xl px-4 py-2.5 text-sm text-slate-400 hover:text-white">
-            {t.onboarding.skip}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onDone({ sleepTime: sleep, drink: pick })}
-            className="rounded-xl bg-cyan-300 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"
-          >
-            {t.onboarding.start}
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
   );
 }
 
