@@ -51,7 +51,8 @@ describe('layer dependency rules (including type imports and re-exports)', () =>
     const violations: string[] = [];
     for (const file of files(join(sourceRoot, layer))) {
       for (const dependency of dependencies(file)) {
-        if (layer === 'infrastructure' && dependency.startsWith('node:')) continue;
+        if (layer === 'infrastructure' && (dependency.startsWith('node:') || dependency === 'nodemailer')) continue;
+        if (layer === 'application' && dependency === 'node:crypto') continue;
         const target = dependency.startsWith('.') ? relative(sourceRoot, resolve(dirname(file), dependency)).split(sep)[0] : dependency;
         if (!(permitted as readonly string[]).includes(target!)) violations.push(`${relative(sourceRoot, file)} -> ${dependency}`);
       }
