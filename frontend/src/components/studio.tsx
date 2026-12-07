@@ -119,13 +119,16 @@ export default function Studio() {
   }, [load]);
 
   const at = useAuthText();
-  // OAuth callbacks land on /app?auth=google_ok|facebook_ok: greet once, then clean the URL.
+  // OAuth callbacks (/app?auth=google_ok|facebook_ok) or /register merge (/app?merged=1): greet once, then clean the URL.
   useEffect(() => {
     const url = new URL(window.location.href);
     const ok = url.searchParams.get("auth");
-    if (!ok?.endsWith("_ok")) return;
-    toast(at.toastOAuth(ok.startsWith("facebook") ? "Facebook" : "Google"));
+    const merged = url.searchParams.get("merged");
+    if (!ok?.endsWith("_ok") && merged !== "1") return;
+    if (ok?.endsWith("_ok")) toast(at.toastOAuth(ok.startsWith("facebook") ? "Facebook" : "Google"));
+    else if (merged === "1") toast(at.toastMerged);
     url.searchParams.delete("auth");
+    url.searchParams.delete("merged");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }, []);
 
@@ -251,16 +254,16 @@ export default function Studio() {
 
       <header className="sticky top-0 z-40 border-b border-white/5 bg-[#070b14]/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 text-sm text-slate-400 hover:text-white">
+          <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-slate-400 hover:text-white">
             <ArrowLeft size={16} />
             <span className="flex items-center gap-2 font-display text-base font-semibold text-white">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-cyan-400 via-violet-400 to-amber-400">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-cyan-400 via-violet-400 to-amber-400">
                 <Waves size={15} className="text-slate-950" strokeWidth={2.6} />
               </span>
               <span className="hidden sm:inline">PulseFlow</span>
             </span>
           </Link>
-          <div className="lg:hidden">
+          <div className="shrink-0 lg:hidden">
             <Segmented
               options={[
                 { id: "app", label: t.studio.today },
@@ -271,14 +274,15 @@ export default function Studio() {
               layoutKey="mobile-tab"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-400 to-cyan-300 px-3 text-xs font-bold text-slate-950 transition hover:brightness-110"
+              className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-violet-400 to-cyan-300 px-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 xl:px-3"
               aria-label={t.desk.share}
+              title={t.desk.share}
             >
-              <Share2 size={15} /> <span className="hidden sm:inline">{t.desk.share}</span>
+              <Share2 size={15} className="shrink-0" /> <span className="hidden xl:inline">{t.desk.share}</span>
             </button>
             <AccountMenu auth={auth} shells={companion.shells} onAuthed={onAuthed} onLogout={onLogout} />
             <LangSwitch />

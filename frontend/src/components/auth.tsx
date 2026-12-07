@@ -4,8 +4,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Info, Loader2, LogOut, Shell, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { BffError, OAUTH_URL, bff } from "@/lib/bff";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { BFF_URL, BffError, OAUTH_URL, bff } from "@/lib/bff";
 import { useLanguage, type Lang } from "@/lib/i18n";
 import type { AuthMeResponse, AuthMutationResponse, AuthProvider } from "@/lib/types";
 import { OttiAvatar } from "./otti";
@@ -200,10 +201,12 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
   const oauthBtn = (p: OAuth) => {
     const cfg = providers?.[p];
     const disabled = cfg?.enabled === false;
+    const rawUrl = cfg?.loginUrl;
+    const href = rawUrl ? (rawUrl.startsWith("http") ? rawUrl : `${BFF_URL}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`) : OAUTH_URL[p];
     return (
       <a
         key={p}
-        href={cfg?.loginUrl || OAUTH_URL[p]}
+        href={href}
         onClick={(e) => {
           if (!disabled) return;
           e.preventDefault();
@@ -335,6 +338,8 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
 
 export function AuthModal({ open, onClose, ...card }: AuthCardProps & { open: boolean; onClose: () => void }) {
   const a = useAuthText();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -342,7 +347,9 @@ export function AuthModal({ open, onClose, ...card }: AuthCardProps & { open: bo
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -374,7 +381,8 @@ export function AuthModal({ open, onClose, ...card }: AuthCardProps & { open: bo
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 
@@ -409,7 +417,24 @@ export function AccountMenu({
   const [modal, setModal] = useState(false);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const user = auth?.user ?? null;
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenu(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
 
   if (!user)
     return (
@@ -418,9 +443,9 @@ export function AccountMenu({
           type="button"
           onClick={() => setModal(true)}
           aria-label={a.guestPill}
-          className="flex h-9 items-center gap-1.5 rounded-xl bg-amber-300/10 px-2.5 text-xs font-semibold text-amber-200 shadow-[0_0_18px_-4px_rgba(252,211,77,0.55)] ring-1 ring-amber-300/30 transition hover:bg-amber-300/20"
+          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-300/10 px-2.5 text-xs font-semibold text-amber-200 shadow-[0_0_18px_-4px_rgba(252,211,77,0.55)] ring-1 ring-amber-300/30 transition hover:bg-amber-300/20"
         >
-          <Shell size={14} className="text-amber-300" />
+          <Shell size={14} className="shrink-0 text-amber-300" />
           <span className="hidden sm:inline">{a.guestPill}</span>
         </button>
         <AuthModal
@@ -438,60 +463,57 @@ export function AccountMenu({
     );
 
   return (
-    <div className="relative">
+    <div ref={menuRef} className="relative shrink-0">
       <button
         type="button"
         onClick={() => setMenu((m) => !m)}
         aria-expanded={menu}
-        className="flex h-9 items-center gap-2 rounded-xl bg-white/5 pl-1 pr-2 text-xs font-semibold text-white ring-1 ring-white/10 transition hover:bg-white/10"
+        className="flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-white/5 pl-1 pr-2 text-xs font-semibold text-white ring-1 ring-white/10 transition hover:bg-white/10"
       >
         <Avatar name={user.name} url={user.avatarUrl} />
         <span className="hidden max-w-[8rem] truncate sm:inline">{user.name}</span>
-        <ChevronDown size={14} className="text-slate-400" />
+        <ChevronDown size={14} className="shrink-0 text-slate-400" />
       </button>
       <AnimatePresence>
         {menu && (
-          <>
-            <button type="button" aria-label={a.close} className="fixed inset-0 z-40 cursor-default" onClick={() => setMenu(false)} />
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.97 }}
-              className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-[#0b1220]/95 p-4 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl"
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            className="absolute right-0 top-full z-[65] mt-2 w-64 rounded-2xl bg-[#0b1220]/95 p-4 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl"
+          >
+            <div className="flex items-center gap-3">
+              <Avatar name={user.name} url={user.avatarUrl} size={40} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+                <p className="truncate text-xs text-slate-400">{user.email}</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{a.connected}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {user.providers.map((p) => (
+                <span key={p} className="inline-flex items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <Check size={11} /> {PNAME[p] ?? p}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onLogout();
+                } finally {
+                  setBusy(false);
+                  setMenu(false);
+                }
+              }}
+              className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-white/5 text-xs font-semibold text-slate-200 ring-1 ring-white/10 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-60"
             >
-              <div className="flex items-center gap-3">
-                <Avatar name={user.name} url={user.avatarUrl} size={40} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-                  <p className="truncate text-xs text-slate-400">{user.email}</p>
-                </div>
-              </div>
-              <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{a.connected}</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {user.providers.map((p) => (
-                  <span key={p} className="inline-flex items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                    <Check size={11} /> {PNAME[p] ?? p}
-                  </span>
-                ))}
-              </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await onLogout();
-                  } finally {
-                    setBusy(false);
-                    setMenu(false);
-                  }
-                }}
-                className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-white/5 text-xs font-semibold text-slate-200 ring-1 ring-white/10 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-60"
-              >
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />} {a.logout}
-              </button>
-            </motion.div>
-          </>
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />} {a.logout}
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
@@ -534,7 +556,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
           initialMode={mode}
           providers={auth?.providers}
           oauthError={oauthError}
-          onSuccess={() => router.push("/app")}
+          onSuccess={(res) => router.push(res.mergedFromGuest ? "/app?merged=1" : "/app")}
         />
       </div>
     </main>

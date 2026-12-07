@@ -478,7 +478,7 @@ export function Segmented<T extends string>({
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className="relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-300 transition hover:text-white aria-selected:text-slate-950"
+          className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:text-white aria-selected:text-slate-950"
         >
           {value === o.id && (
             <motion.span layoutId={layoutKey} className="absolute inset-0 rounded-full bg-cyan-300" transition={spring} />
