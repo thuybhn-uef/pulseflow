@@ -33,7 +33,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
-import type { AccessoryId, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
+import type { AccessoryId, AuthMeResponse, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
+import { AccountMenu, useAuthText } from "./auth";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
 import { FALLBACK_COMPANION, OttiAquarium, OttiAvatar, ShellWardrobe, type OttiDisplayMood } from "./otti";
 import { PhoneStudio, Segmented, type IslandMode, type PhoneScreen } from "./phone";
@@ -61,6 +62,7 @@ export default function Studio() {
   const [dash, setDash] = useState<DashboardViewModel | null>(null);
   const [live, setLive] = useState<LiveActivityViewModel | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
+  const [auth, setAuth] = useState<AuthMeResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -98,9 +100,11 @@ export default function Studio() {
 
   const load = useCallback(async () => {
     try {
-      const [d, l] = await Promise.all([bff.dashboard(), bff.liveActivity()]);
+      // authMe is best-effort so an older (pre-V4) BFF still renders the dashboard.
+      const [d, l, me] = await Promise.all([bff.dashboard(), bff.liveActivity(), bff.authMe().catch(() => null)]);
       setDash(d);
       setLive(l);
+      if (me) setAuth(me);
       setLoadError(null);
     } catch (e) {
       setLoadError(e ?? new Error());
@@ -113,6 +117,36 @@ export default function Studio() {
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
   }, [load]);
+
+  const at = useAuthText();
+  // OAuth callbacks land on /app?auth=google_ok|facebook_ok: greet once, then clean the URL.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const ok = url.searchParams.get("auth");
+    if (!ok?.endsWith("_ok")) return;
+    toast(at.toastOAuth(ok.startsWith("facebook") ? "Facebook" : "Google"));
+    url.searchParams.delete("auth");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
+
+  const onAuthed = (r: AuthMutationResponse) => {
+    setAuth((prev) => (prev ? { ...prev, authenticated: true, isGuest: false, guestId: null, user: r.user } : prev));
+    setDash(r.dashboard);
+    setLive(r.liveActivity);
+    toast(r.mergedFromGuest ? at.toastMerged : at.toastWelcome(r.user.name));
+    bff.authMe().then(setAuth, () => {});
+  };
+
+  const onLogout = async () => {
+    try {
+      await bff.logout();
+    } catch (e) {
+      toast(errText(e) ?? t.studio.somethingWrong, "err");
+      return;
+    }
+    await load();
+    toast(at.toastLoggedOut);
+  };
 
   /** Runs a write command and applies the snapshots it returns. */
   const run = useCallback(
@@ -246,6 +280,7 @@ export default function Studio() {
             >
               <Share2 size={15} /> <span className="hidden sm:inline">{t.desk.share}</span>
             </button>
+            <AccountMenu auth={auth} shells={companion.shells} onAuthed={onAuthed} onLogout={onLogout} />
             <LangSwitch />
             <button
               type="button"

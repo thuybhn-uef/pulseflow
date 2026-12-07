@@ -231,3 +231,33 @@ export interface Snapshots {
   dashboard: DashboardViewModel;
   liveActivity: LiveActivityViewModel;
 }
+
+/* ---------- V4 Auth (docs/API_CONTRACT.md §4.2–4.3) ---------- */
+
+export type AuthProvider = "password" | "google" | "facebook";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  providers: AuthProvider[];
+  createdAt: string;
+}
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+  isGuest: boolean;
+  guestId: string | null;
+  user: AuthUser | null;
+  providers: {
+    google: { enabled: boolean; loginUrl: string };
+    facebook: { enabled: boolean; loginUrl: string };
+  };
+}
+
+/** Response of POST /auth/register (201) and /auth/login (200). */
+export interface AuthMutationResponse extends Snapshots {
+  user: AuthUser;
+  mergedFromGuest: boolean;
+}

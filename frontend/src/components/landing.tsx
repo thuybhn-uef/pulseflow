@@ -25,7 +25,8 @@ import { useEffect, useState } from "react";
 import { bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import { SAMPLE_CATALOG, SAMPLE_LIVE } from "@/lib/sample";
-import type { DrinkCatalogItem, DrinkType, LandingViewModel } from "@/lib/types";
+import type { AuthMeResponse, DrinkCatalogItem, DrinkType, LandingViewModel } from "@/lib/types";
+import { AccountMenu } from "./auth";
 import { OttiAvatar, OttiSvg, type OttiDisplayMood } from "./otti";
 import { DynamicIsland, PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, Ring, SectionTitle } from "./ui";
@@ -63,6 +64,8 @@ const FALLBACK_FAQS = [
 export default function Landing() {
   const [data, setData] = useState<LandingViewModel | null>(null);
   const [source, setSource] = useState<Source>("loading");
+  const [auth, setAuth] = useState<AuthMeResponse | null>(null);
+  const refreshAuth = () => bff.authMe().then(setAuth, () => {});
 
   useEffect(() => {
     let alive = true;
@@ -74,6 +77,7 @@ export default function Landing() {
         setSource("live");
       })
       .catch(() => alive && setSource("offline"));
+    bff.authMe().then((me) => alive && setAuth(me), () => {});
     return () => {
       alive = false;
     };
@@ -84,7 +88,19 @@ export default function Landing() {
 
   return (
     <main className="relative overflow-x-clip">
-      <Nav source={source} />
+      <Nav
+        source={source}
+        account={
+          <AccountMenu
+            auth={auth}
+            onAuthed={refreshAuth}
+            onLogout={async () => {
+              await bff.logout().catch(() => {});
+              await refreshAuth();
+            }}
+          />
+        }
+      />
       <Hero live={live} tagline={data?.brand.tagline} />
       <DeskCompanion />
       <BedtimeEstimator catalog={catalog} />
@@ -129,7 +145,7 @@ function SourceChip({ source }: { source: Source }) {
   );
 }
 
-function Nav({ source }: { source: Source }) {
+function Nav({ source, account }: { source: Source; account: React.ReactNode }) {
   const { t } = useLanguage();
   return (
     <header className="fixed inset-x-0 top-0 z-50">
@@ -144,6 +160,7 @@ function Nav({ source }: { source: Source }) {
         </nav>
         <div className="flex items-center gap-2.5 sm:gap-3">
           <SourceChip source={source} />
+          {account}
           <LangSwitch />
           <Link href="/app" className="rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">
             {t.nav.openApp}
