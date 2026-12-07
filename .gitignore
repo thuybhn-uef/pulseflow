@@ -14,6 +14,12 @@ venv/
 .env.*
 !.env.example
 
+# SQLite Runtime DB
+backend/data/*.sqlite
+backend/data/*.sqlite-*
+*.db
+*.db-*
+
 # OS & Editor
 .DS_Store
 Thumbs.db

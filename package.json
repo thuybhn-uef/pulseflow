@@ -1,0 +1,12 @@
+{
+  "name": "pulseflow-monorepo",
+  "private": true,
+  "description": "PulseFlow — Circadian Hydration, Caffeine & 20-20-20 Energy Assistant built with Layered Architecture + BFF by 3-AI Orca Team",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend run test"
+  }
+}
