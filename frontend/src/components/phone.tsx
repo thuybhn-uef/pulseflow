@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { Droplet, Eye, Lock, Plus, Smartphone, LayoutGrid, Zap, Coffee, Flashlight, Camera } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
+import { useLanguage } from "@/lib/i18n";
 import type { LiveActivityViewModel } from "@/lib/types";
 import { ACCENT, Ring, caffeineTone, fmtMl } from "./ui";
 
@@ -12,7 +13,6 @@ export type PhoneScreen = "app" | "lock" | "home";
 
 const spring = { type: "spring", stiffness: 380, damping: 32 } as const;
 const statusIcons = { drop: Droplet, bolt: Zap, eye: Eye };
-const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /* ---------------- Dynamic Island ---------------- */
 
@@ -32,9 +32,10 @@ export function DynamicIsland({
   const next: Record<IslandMode, IslandMode> = { minimal: "compact", compact: "expanded", expanded: "minimal" };
   const { minimal, compact, expanded } = live.dynamicIsland;
   const StatusIcon = statusIcons[minimal.statusIcon];
+  const { t, tr } = useLanguage();
 
   if (!live.enabled) {
-    return <div className="mx-auto h-[34px] w-[118px] rounded-full bg-black" aria-label="Dynamic Island (Live Activity off)" />;
+    return <div className="mx-auto h-[34px] w-[118px] rounded-full bg-black" aria-label={t.phone.islandOff} />;
   }
 
   return (
@@ -56,7 +57,7 @@ export function DynamicIsland({
             onModeChange(next[mode]);
           }
         }}
-        aria-label={`Dynamic Island, ${mode} view. Tap to switch.`}
+        aria-label={t.phone.islandAria(t.modes[mode])}
         className="relative cursor-pointer overflow-hidden bg-black text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 shadow-[0_8px_30px_rgb(0_0_0/0.6)]"
       >
         <AnimatePresence mode="popLayout" initial={false}>
@@ -76,7 +77,8 @@ export function DynamicIsland({
               </span>
               <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-violet-300">
                 <Eye size={13} />
-                {compact.trailingText}
+                {/* trailingText is "<n>m" from the BFF; re-render the unit in the UI language */}
+                {Number.isNaN(parseInt(compact.trailingText, 10)) ? compact.trailingText : t.min(parseInt(compact.trailingText, 10))}
               </span>
             </motion.div>
           )}
@@ -89,8 +91,8 @@ export function DynamicIsland({
               className="p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{expanded.title}</span>
-                <span className="text-[11px] text-slate-400">{expanded.energyState}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr(expanded.title)}</span>
+                <span className="text-[11px] text-slate-400">{tr(expanded.energyState)}</span>
               </div>
               <div className="mt-3 flex items-center gap-3">
                 <Ring value={expanded.energyScore / 100} size={58} stroke={5} color={ACCENT.hydra}>
@@ -102,26 +104,26 @@ export function DynamicIsland({
                     icon={<Coffee size={12} />}
                     color={caffeineTone[expanded.caffeineStatus].color}
                     value={`${expanded.activeCaffeineMg}mg`}
-                    sub={caffeineTone[expanded.caffeineStatus].label}
+                    sub={t.caffeine[expanded.caffeineStatus]}
                   />
-                  <Stat icon={<Eye size={12} />} color={ACCENT.eye} value={`${expanded.nextEyeBreakMin}m`} sub="eye break" />
+                  <Stat icon={<Eye size={12} />} color={ACCENT.eye} value={t.min(expanded.nextEyeBreakMin)} sub={t.phone.eyeBreak} />
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-between">
-                <div className="flex gap-1" aria-label="Weekly goal days">
+                <div className="flex gap-1" aria-label={t.phone.weeklyAria}>
                   {expanded.weeklyCompletedDays.map((done, i) => (
                     <span
                       key={i}
                       className="grid h-5 w-5 place-items-center rounded-full text-[9px] font-semibold"
                       style={{ background: done ? ACCENT.hydra : "rgb(255 255 255 / 0.08)", color: done ? "#04111a" : "#94a3b8" }}
                     >
-                      {DAYS[i]}
+                      {t.phone.weekLetters[i]}
                     </span>
                   ))}
                 </div>
-                <QuickAction label={expanded.quickActionLabel} onQuickLog={onQuickLog} busy={busy} />
+                <QuickAction label={tr(expanded.quickActionLabel)} onQuickLog={onQuickLog} busy={busy} />
               </div>
-              <p className="mt-2 text-[10px] text-slate-500">Next drink nudge in {expanded.nextDrinkReminderMin}m</p>
+              <p className="mt-2 text-[10px] text-slate-500">{t.phone.nextNudge(expanded.nextDrinkReminderMin)}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -135,7 +137,7 @@ export function DynamicIsland({
             exit={{ opacity: 0, scale: 0.4, x: -24 }}
             transition={spring}
             onClick={() => onModeChange("compact")}
-            aria-label={`Hydration ${minimal.hydrationPct}%`}
+            aria-label={t.phone.hydrationAria(minimal.hydrationPct)}
             className="grid h-[34px] w-[34px] place-items-center rounded-full bg-black"
           >
             <Ring value={minimal.hydrationPct / 100} size={26} stroke={3} color={minimal.accentColor}>
@@ -191,9 +193,12 @@ function QuickAction({ label, onQuickLog, busy }: { label: string; onQuickLog?: 
 export function LockScreenActivity({ live }: { live: LiveActivityViewModel }) {
   const ls = live.lockScreen;
   const tone = caffeineTone[live.dynamicIsland.expanded.caffeineStatus];
+  const { t, tr } = useLanguage();
+  // Rebuilt from structured fields so the copy follows the UI language (BFF sends English).
+  const headline = `${fmtMl(live.homeWidget.effectiveHydrationMl)} / ${fmtMl(live.homeWidget.goalMl)} ml · ${tr(live.dynamicIsland.expanded.energyState)}`;
   return (
     <div className="flex h-full flex-col items-center px-4 pt-16">
-      <p className="text-sm font-medium text-white/70">Monday, December 7</p>
+      <p className="text-sm font-medium text-white/70">{t.phone.lockDate}</p>
       <p className="font-display text-7xl font-semibold tracking-tight text-white/90">9:41</p>
       <div className="flex-1" />
       {live.enabled ? (
@@ -208,8 +213,8 @@ export function LockScreenActivity({ live }: { live: LiveActivityViewModel }) {
               <Droplet size={16} className="text-cyan-300" />
             </Ring>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold">{ls.headline}</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-300">{ls.subline}</p>
+              <p className="truncate text-[13px] font-semibold">{headline}</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-300">{t.phone.subline(ls.nextBreakMin, ls.caffeineMg)}</p>
             </div>
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
@@ -221,13 +226,13 @@ export function LockScreenActivity({ live }: { live: LiveActivityViewModel }) {
             />
           </div>
           <div className="mt-2.5 flex justify-between text-[10.5px] text-slate-300">
-            <span className="flex items-center gap-1"><Zap size={11} className="text-cyan-300" /> Energy {ls.energyScore}</span>
+            <span className="flex items-center gap-1"><Zap size={11} className="text-cyan-300" /> {t.phone.energy} {ls.energyScore}</span>
             <span className="flex items-center gap-1"><Coffee size={11} style={{ color: tone.color }} /> {ls.caffeineMg}mg</span>
-            <span className="flex items-center gap-1"><Eye size={11} className="text-violet-300" /> {ls.nextBreakMin}m</span>
+            <span className="flex items-center gap-1"><Eye size={11} className="text-violet-300" /> {t.min(ls.nextBreakMin)}</span>
           </div>
         </motion.div>
       ) : (
-        <p className="mb-28 rounded-full bg-black/40 px-4 py-2 text-xs text-slate-400">Live Activity is turned off</p>
+        <p className="mb-28 rounded-full bg-black/40 px-4 py-2 text-xs text-slate-400">{t.phone.liveOff}</p>
       )}
       <div className="absolute inset-x-8 bottom-10 flex justify-between">
         <span className="grid h-11 w-11 place-items-center rounded-full bg-white/10 backdrop-blur"><Flashlight size={18} /></span>
@@ -260,6 +265,7 @@ export function HomeScreen({ live, onQuickLog, busy }: { live: LiveActivityViewM
 export function SquareWidget({ live, onQuickLog, busy }: { live: LiveActivityViewModel; onQuickLog?: () => void; busy?: boolean }) {
   const w = live.homeWidget;
   const pct = Math.min(100, w.hydrationPct);
+  const { t } = useLanguage();
   const btn =
     "relative z-10 mt-auto flex w-full items-center justify-center gap-1 rounded-xl bg-white/15 py-1.5 text-[12px] font-bold text-white backdrop-blur transition hover:bg-white/25 active:scale-95 disabled:opacity-60";
   return (
@@ -283,7 +289,7 @@ export function SquareWidget({ live, onQuickLog, busy }: { live: LiveActivityVie
       <p className="relative z-10 text-[10px] text-slate-300">
         {fmtMl(w.effectiveHydrationMl)} / {fmtMl(w.goalMl)} ml
       </p>
-      <p className="relative z-10 mb-1.5 mt-0.5 truncate text-[10px] text-violet-200">{w.nextCountdownLabel}</p>
+      <p className="relative z-10 mb-1.5 mt-0.5 truncate text-[10px] text-violet-200">{t.phone.countdown(live.lockScreen.nextBreakMin)}</p>
       {onQuickLog ? (
         <button type="button" disabled={busy} onClick={onQuickLog} className={btn}>
           <Plus size={13} /> {w.quickLogDrink.label}
@@ -345,10 +351,11 @@ export function PhoneStudio({
   appScreen?: React.ReactNode;
 }) {
   const groupId = useId(); // namespace layoutId so multiple studios on one page don't collide
+  const { t } = useLanguage();
   const screens: Array<{ id: PhoneScreen; label: string; icon: React.ReactNode }> = [
-    { id: "app", label: "Dynamic Island", icon: <Smartphone size={14} /> },
-    { id: "lock", label: "Lock Screen", icon: <Lock size={14} /> },
-    { id: "home", label: "Widget", icon: <LayoutGrid size={14} /> },
+    { id: "app", label: t.phone.screens.app, icon: <Smartphone size={14} /> },
+    { id: "lock", label: t.phone.screens.lock, icon: <Lock size={14} /> },
+    { id: "home", label: t.phone.screens.home, icon: <LayoutGrid size={14} /> },
   ];
   const handleScreenChange = (nextScreen: PhoneScreen) => {
     onScreenChange(nextScreen);
@@ -386,7 +393,7 @@ export function PhoneStudio({
       </IPhoneFrame>
       {screen !== "lock" && (
         <Segmented
-          options={(["minimal", "compact", "expanded"] as const).map((m) => ({ id: m, label: m[0].toUpperCase() + m.slice(1) }))}
+          options={(["minimal", "compact", "expanded"] as const).map((m) => ({ id: m, label: t.modes[m] }))}
           value={mode}
           onChange={onModeChange}
           layoutKey={`${groupId}-mode`}
@@ -398,13 +405,14 @@ export function PhoneStudio({
 
 function DefaultAppScreen({ live }: { live: LiveActivityViewModel }) {
   const e = live.dynamicIsland.expanded;
+  const { t } = useLanguage();
   return (
     <div className="space-y-3 text-white">
-      <p className="text-center text-xs text-slate-400">Any app — PulseFlow keeps pulsing above it</p>
+      <p className="text-center text-xs text-slate-400">{t.phone.anyApp}</p>
       {[
-        { l: "Hydration", v: `${e.hydrationPct}%`, c: ACCENT.hydra, p: e.hydrationPct / 100 },
-        { l: "Caffeine active", v: `${e.activeCaffeineMg}mg`, c: ACCENT.caff, p: Math.min(1, e.activeCaffeineMg / 300) },
-        { l: "Eye break in", v: `${e.nextEyeBreakMin}m`, c: ACCENT.eye, p: 1 - Math.min(1, e.nextEyeBreakMin / 20) },
+        { l: t.phone.hydration, v: `${e.hydrationPct}%`, c: ACCENT.hydra, p: e.hydrationPct / 100 },
+        { l: t.phone.caffeineActive, v: `${e.activeCaffeineMg}mg`, c: ACCENT.caff, p: Math.min(1, e.activeCaffeineMg / 300) },
+        { l: t.phone.eyeBreakIn, v: t.min(e.nextEyeBreakMin), c: ACCENT.eye, p: 1 - Math.min(1, e.nextEyeBreakMin / 20) },
       ].map((r) => (
         <div key={r.l} className="glass rounded-2xl p-3">
           <div className="flex justify-between text-xs">

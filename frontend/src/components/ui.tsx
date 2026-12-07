@@ -1,15 +1,39 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useLanguage, type Lang } from "@/lib/i18n";
 import type { CaffeineStatus } from "@/lib/types";
 
 export const ACCENT = { hydra: "#22D3EE", caff: "#F59E0B", eye: "#A78BFA" } as const;
 
-export const caffeineTone: Record<CaffeineStatus, { color: string; label: string }> = {
-  optimal: { color: "#34D399", label: "Sleep-safe" },
-  moderate: { color: "#F59E0B", label: "Moderate" },
-  caution: { color: "#F43F5E", label: "Caution" },
+/** Labels live in i18n (`t.caffeine[status]`). */
+export const caffeineTone: Record<CaffeineStatus, { color: string }> = {
+  optimal: { color: "#34D399" },
+  moderate: { color: "#F59E0B" },
+  caution: { color: "#F43F5E" },
 };
+
+/** EN | VI segmented switch for the top navigation bars. */
+export function LangSwitch() {
+  const { lang, setLang, t } = useLanguage();
+  return (
+    <div role="radiogroup" aria-label={t.langLabel} className="relative inline-flex rounded-full bg-white/5 p-0.5 ring-1 ring-white/10">
+      {(["en", "vi"] as Lang[]).map((l) => (
+        <button
+          key={l}
+          type="button"
+          role="radio"
+          aria-checked={lang === l}
+          onClick={() => setLang(l)}
+          className={`relative rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide transition ${lang === l ? "text-slate-950" : "text-slate-400 hover:text-white"}`}
+        >
+          {lang === l && <motion.span layoutId="lang-pill" className="absolute inset-0 rounded-full bg-cyan-300" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
+          <span className="relative">{l.toUpperCase()}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Ring({
   value,

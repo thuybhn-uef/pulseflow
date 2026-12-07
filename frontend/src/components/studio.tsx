@@ -24,9 +24,10 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
+import { useLanguage } from "@/lib/i18n";
 import type { DashboardViewModel, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
 import { PhoneStudio, Segmented, type IslandMode, type PhoneScreen } from "./phone";
-import { ACCENT, Ring, caffeineTone, fmtMl } from "./ui";
+import { ACCENT, LangSwitch, Ring, caffeineTone, fmtMl } from "./ui";
 
 const VOLUMES = [150, 250, 350, 500];
 
@@ -42,13 +43,19 @@ type Toast = { id: number; text: string; tone: "ok" | "err" };
 export default function Studio() {
   const [dash, setDash] = useState<DashboardViewModel | null>(null);
   const [live, setLive] = useState<LiveActivityViewModel | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<"app" | "studio">("app");
   const [screen, setScreen] = useState<PhoneScreen>("app");
   const [mode, setMode] = useState<IslandMode>("compact");
+  const { t, drink } = useLanguage();
+  const errText = useCallback(
+    (e: unknown) =>
+      e instanceof BffError && e.code === "NETWORK_ERROR" ? t.studio.networkError(BFF_URL) : e instanceof BffError ? e.message : null,
+    [t],
+  );
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     const id = Date.now() + Math.random();
@@ -63,7 +70,7 @@ export default function Studio() {
       setLive(l);
       setLoadError(null);
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Unknown error");
+      setLoadError(e ?? new Error());
     }
   }, []);
 
@@ -86,20 +93,26 @@ export default function Studio() {
         if (ok) toast(ok(r));
         return r;
       } catch (e) {
-        toast(e instanceof BffError ? e.message : "Something went wrong", "err");
+        toast(errText(e) ?? t.studio.somethingWrong, "err");
         return null;
       } finally {
         setBusy(false);
       }
     },
-    [busy, toast],
+    [busy, toast, errText, t],
   );
 
   const logDrink = (type: DrinkType, ml: number) =>
-    run(() => bff.logIntake(type, ml), (r) => `Logged ${r.intake.volumeMl}ml ${r.intake.label}`);
+    run(() => bff.logIntake(type, ml), (r) => t.studio.toastLogged(r.intake.volumeMl, drink(r.intake.drinkType, r.intake.label)));
   const quickWater = () => logDrink("water", 250);
 
-  if (!dash || !live) return <LoadingOrError error={loadError} onRetry={load} />;
+  if (!dash || !live)
+    return (
+      <LoadingOrError
+        error={loadError === null ? null : errText(loadError) ?? (loadError instanceof Error && loadError.message ? loadError.message : t.studio.unknownError)}
+        onRetry={load}
+      />
+    );
 
   return (
     <div className="relative min-h-dvh">
@@ -123,22 +136,25 @@ export default function Studio() {
           <div className="lg:hidden">
             <Segmented
               options={[
-                { id: "app", label: "Today" },
-                { id: "studio", label: "iPhone Studio" },
+                { id: "app", label: t.studio.today },
+                { id: "studio", label: t.studio.phoneTab },
               ]}
               value={tab}
               onChange={setTab}
               layoutKey="mobile-tab"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-            aria-label="Open settings"
-          >
-            <Settings size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            <LangSwitch />
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              aria-label={t.studio.openSettings}
+            >
+              <Settings size={18} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -151,20 +167,20 @@ export default function Studio() {
             <EyeBreakCard
               dash={dash}
               soundEnabled={dash.settings.soundEnabled}
-              onComplete={() => run(() => bff.completeEyeBreak(20), () => "Eye break logged. Nice reset.")}
+              onComplete={() => run(() => bff.completeEyeBreak(20), () => t.studio.toastEyeLogged)}
             />
           </div>
           <QuickLog dash={dash} busy={busy} onLog={logDrink} />
           <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-            <Timeline dash={dash} busy={busy} onUndo={(id) => run(() => bff.deleteIntake(id), () => "Removed from today")} />
+            <Timeline dash={dash} busy={busy} onUndo={(id) => run(() => bff.deleteIntake(id), () => t.studio.toastRemoved)} />
             <WeeklyStreak dash={dash} />
           </div>
         </section>
 
         <aside className={`lg:sticky lg:top-24 lg:self-start ${tab === "studio" ? "" : "hidden lg:block"}`}>
           <div className="mb-4 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300/80">Live Activity Studio</p>
-            <p className="mt-1 text-sm text-slate-400">iPhone 18 concept · fed by <code className="text-slate-300">/bff/v1/live-activity</code></p>
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300/80">{t.showcase.eyebrow}</p>
+            <p className="mt-1 text-sm text-slate-400">{t.studio.studioSub} <code className="text-slate-300">/bff/v1/live-activity</code></p>
           </div>
           <PhoneStudio
             live={live}
@@ -181,10 +197,10 @@ export default function Studio() {
             enabled={live.enabled}
             onWater={quickWater}
             onEspresso={() => logDrink("espresso", 60)}
-            onEyeBreak={() => run(() => bff.completeEyeBreak(20), () => "Eye break completed")}
+            onEyeBreak={() => run(() => bff.completeEyeBreak(20), () => t.studio.toastEyeDone)}
             onReset={() => {
-              if (window.confirm("Clear today's drinks and eye breaks? Settings stay as they are.")) {
-                run(() => bff.resetDay(), () => "Today reset to zero");
+              if (window.confirm(t.studio.confirmReset)) {
+                run(() => bff.resetDay(), () => t.studio.toastReset);
               }
             }}
           />
@@ -196,7 +212,7 @@ export default function Studio() {
         onClose={() => setSettingsOpen(false)}
         settings={dash.settings}
         busy={busy}
-        onSave={(patch) => run(() => bff.updateSettings(patch), () => "Settings saved")}
+        onSave={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
       />
       <Toasts toasts={toasts} />
     </div>
@@ -206,12 +222,13 @@ export default function Studio() {
 /* ---------------- Loading / error ---------------- */
 
 function LoadingOrError({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  const { t } = useLanguage();
   if (!error)
     return (
       <div className="grid min-h-dvh place-items-center">
         <div className="flex flex-col items-center gap-3 text-slate-400">
           <Loader2 className="animate-spin text-cyan-300" size={28} />
-          <p className="text-sm">Syncing your rhythm…</p>
+          <p className="text-sm">{t.studio.syncing}</p>
         </div>
       </div>
     );
@@ -219,16 +236,16 @@ function LoadingOrError({ error, onRetry }: { error: string | null; onRetry: () 
     <div className="grid min-h-dvh place-items-center px-5">
       <div className="glass max-w-md rounded-3xl p-8 text-center">
         <AlertTriangle className="mx-auto text-amber-300" size={32} />
-        <h1 className="mt-4 font-display text-xl font-semibold text-white">Can&apos;t reach the PulseFlow BFF</h1>
+        <h1 className="mt-4 font-display text-xl font-semibold text-white">{t.studio.cantReach}</h1>
         <p className="mt-2 text-sm text-slate-400">{error}</p>
         <p className="mt-4 rounded-xl bg-black/30 px-3 py-2 font-mono text-xs text-slate-300">
-          Expected at {BFF_URL} · start it with <span className="text-cyan-300">npm run dev:backend</span>
+          {t.studio.expectedAt} {BFF_URL} · {t.studio.startWith} <span className="text-cyan-300">npm run dev:backend</span>
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <button type="button" onClick={onRetry} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950">
-            <RefreshCw size={15} /> Retry
+            <RefreshCw size={15} /> {t.studio.retry}
           </button>
-          <Link href="/" className="rounded-xl bg-white/5 px-4 py-2 text-sm text-white">Back home</Link>
+          <Link href="/" className="rounded-xl bg-white/5 px-4 py-2 text-sm text-white">{t.studio.backHome}</Link>
         </div>
       </div>
     </div>
@@ -238,6 +255,7 @@ function LoadingOrError({ error, onRetry }: { error: string | null; onRetry: () 
 /* ---------------- Energy score with liquid wave ---------------- */
 
 function LiquidOrb({ score, color, size = 200 }: { score: number; color: string; size?: number }) {
+  const { t } = useLanguage();
   const level = Math.max(0, Math.min(100, score));
   const wave = (fill: string, cls: string, offset: number) => (
     <svg className={`${cls} absolute left-0 w-[200%]`} style={{ top: -10 + offset, height: 20 }} viewBox="0 0 200 20" preserveAspectRatio="none">
@@ -264,7 +282,7 @@ function LiquidOrb({ score, color, size = 200 }: { score: number; color: string;
           <motion.p key={level} initial={{ scale: 0.85, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-6xl font-bold tabular-nums text-white drop-shadow">
             {level}
           </motion.p>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">Energy</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">{t.studio.energy}</p>
         </div>
       </div>
     </div>
@@ -274,24 +292,25 @@ function LiquidOrb({ score, color, size = 200 }: { score: number; color: string;
 function EnergyHero({ dash }: { dash: DashboardViewModel }) {
   const e = dash.energy;
   const color = STATE_COLOR[e.state] ?? ACCENT.hydra;
+  const { t, tr } = useLanguage();
   const parts = [
-    { l: "Hydration", v: e.hydrationPoints, max: 50, c: ACCENT.hydra },
-    { l: "Eye breaks", v: e.eyeBreakPoints, max: 25, c: ACCENT.eye },
-    { l: "Caffeine", v: e.caffeinePoints, max: 25, c: ACCENT.caff },
+    { l: t.studio.parts.hydration, v: e.hydrationPoints, max: 50, c: ACCENT.hydra },
+    { l: t.studio.parts.eye, v: e.eyeBreakPoints, max: 25, c: ACCENT.eye },
+    { l: t.studio.parts.caffeine, v: e.caffeinePoints, max: 25, c: ACCENT.caff },
   ];
   return (
     <div className="glass flex flex-col items-center gap-7 rounded-[32px] p-6 sm:flex-row sm:p-8">
       <LiquidOrb score={e.score} color={color} />
       <div className="w-full flex-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">Energy Rhythm Score</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">{t.studio.scoreLabel}</p>
         <motion.h1 key={e.state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 font-display text-3xl font-semibold" style={{ color }}>
-          {e.state}
+          {tr(e.state)}
         </motion.h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-300">{e.nextActionTip}</p>
+        <p className="mt-2 text-sm leading-relaxed text-slate-300">{tr(e.nextActionTip)}</p>
         <div className="mt-5 space-y-2.5">
           {parts.map((p) => (
             <div key={p.l} className="flex items-center gap-3 text-xs">
-              <span className="w-20 text-slate-400">{p.l}</span>
+              <span className="w-20 truncate text-slate-400">{p.l}</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/5">
                 <motion.div className="h-full rounded-full" style={{ background: p.c }} initial={false} animate={{ width: `${(p.v / p.max) * 100}%` }} />
               </div>
@@ -319,9 +338,10 @@ function Card({ children, accent }: { children: React.ReactNode; accent: string 
 
 function HydrationCard({ dash }: { dash: DashboardViewModel }) {
   const h = dash.hydration;
+  const { t } = useLanguage();
   return (
     <Card accent={ACCENT.hydra}>
-      <p className="flex items-center gap-2 text-sm font-medium text-cyan-300"><Droplet size={16} /> Hydration</p>
+      <p className="flex items-center gap-2 text-sm font-medium text-cyan-300"><Droplet size={16} /> {t.studio.hydration}</p>
       <p className="mt-3 font-display text-3xl font-semibold tabular-nums text-white">
         {fmtMl(h.effectiveHydrationMl)}
         <span className="text-base font-normal text-slate-400"> / {fmtMl(h.goalMl)} ml</span>
@@ -330,9 +350,9 @@ function HydrationCard({ dash }: { dash: DashboardViewModel }) {
         <motion.div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-cyan-300" initial={false} animate={{ width: `${Math.min(100, h.percent)}%` }} transition={{ type: "spring", stiffness: 70, damping: 16 }} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-        <div><dt className="text-slate-500">Poured</dt><dd className="tabular-nums text-slate-200">{fmtMl(h.rawVolumeMl)} ml</dd></div>
-        <div><dt className="text-slate-500">Still to go</dt><dd className="tabular-nums text-slate-200">{fmtMl(h.remainingMl)} ml</dd></div>
-        <div className="col-span-2"><dt className="text-slate-500">Next sip nudge</dt><dd className="text-slate-200">in {h.nextReminderInMin} min</dd></div>
+        <div><dt className="text-slate-500">{t.studio.poured}</dt><dd className="tabular-nums text-slate-200">{fmtMl(h.rawVolumeMl)} ml</dd></div>
+        <div><dt className="text-slate-500">{t.studio.stillToGo}</dt><dd className="tabular-nums text-slate-200">{fmtMl(h.remainingMl)} ml</dd></div>
+        <div className="col-span-2"><dt className="text-slate-500">{t.studio.nextSip}</dt><dd className="text-slate-200">{t.studio.inMin(h.nextReminderInMin)}</dd></div>
       </dl>
     </Card>
   );
@@ -345,8 +365,9 @@ function DecayCurve({ points, limit }: { points: DashboardViewModel["caffeine"][
   const xy = points.map((p, i) => [(i / Math.max(1, points.length - 1)) * w, h - (p.mg / max) * (h - 6) - 2] as const);
   const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   const safeY = h - (50 / max) * (h - 6) - 2;
+  const { t, tr } = useLanguage();
   return (
-    <svg viewBox={`0 0 ${w} ${h + 14}`} className="w-full" role="img" aria-label="Caffeine decay over the next 12 hours">
+    <svg viewBox={`0 0 ${w} ${h + 14}`} className="w-full" role="img" aria-label={t.studio.decayAria}>
       <defs>
         <linearGradient id="decay" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#F59E0B" stopOpacity="0.4" />
@@ -362,7 +383,7 @@ function DecayCurve({ points, limit }: { points: DashboardViewModel["caffeine"][
       )}
       {points.map((p, i) => (
         <text key={p.hourOffset} x={xy[i][0]} y={h + 12} fontSize="9" fill="#64748b" textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}>
-          {p.label}
+          {tr(p.label)}
         </text>
       ))}
     </svg>
@@ -372,11 +393,12 @@ function DecayCurve({ points, limit }: { points: DashboardViewModel["caffeine"][
 function CaffeineCard({ dash }: { dash: DashboardViewModel }) {
   const c = dash.caffeine;
   const tone = caffeineTone[c.status];
+  const { t } = useLanguage();
   return (
     <Card accent={ACCENT.caff}>
       <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-sm font-medium text-amber-300"><Coffee size={16} /> Active caffeine</p>
-        <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `${tone.color}22`, color: tone.color }}>{tone.label}</span>
+        <p className="flex items-center gap-2 text-sm font-medium text-amber-300"><Coffee size={16} /> {t.studio.activeCaffeine}</p>
+        <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `${tone.color}22`, color: tone.color }}>{t.caffeine[c.status]}</span>
       </div>
       <p className="mt-3 font-display text-3xl font-semibold tabular-nums text-white">
         {c.activeCaffeineMg}
@@ -384,9 +406,9 @@ function CaffeineCard({ dash }: { dash: DashboardViewModel }) {
       </p>
       <div className="mt-2"><DecayCurve points={c.decayCurve} limit={c.limitMg} /></div>
       <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
-        <div><dt className="text-slate-500">At {c.sleepTime}</dt><dd className="tabular-nums text-slate-200">{c.projectedAtBedtimeMg} mg</dd></div>
-        <div><dt className="text-slate-500">Last safe cup</dt><dd className="tabular-nums text-slate-200">{c.safeCutoffTime}</dd></div>
-        <div className="col-span-2"><dt className="text-slate-500">Logged today</dt><dd className="tabular-nums text-slate-200">{c.totalLoggedMg} / {c.limitMg} mg</dd></div>
+        <div><dt className="text-slate-500">{t.studio.atTime(c.sleepTime)}</dt><dd className="tabular-nums text-slate-200">{c.projectedAtBedtimeMg} mg</dd></div>
+        <div><dt className="text-slate-500">{t.studio.lastSafe}</dt><dd className="tabular-nums text-slate-200">{c.safeCutoffTime}</dd></div>
+        <div className="col-span-2"><dt className="text-slate-500">{t.studio.loggedToday}</dt><dd className="tabular-nums text-slate-200">{c.totalLoggedMg} / {c.limitMg} mg</dd></div>
       </dl>
     </Card>
   );
@@ -451,21 +473,22 @@ function EyeBreakCard({ dash, onComplete, soundEnabled }: { dash: DashboardViewM
   }, [left]);
 
   const running = left !== null;
+  const { t } = useLanguage();
   return (
     <Card accent={ACCENT.eye}>
-      <p className="flex items-center gap-2 text-sm font-medium text-violet-300"><Eye size={16} /> Eye break 20-20-20</p>
+      <p className="flex items-center gap-2 text-sm font-medium text-violet-300"><Eye size={16} /> {t.studio.eyeTitle}</p>
       <div className="mt-3 flex items-center gap-4">
         <Ring value={running ? left / 20 : 1 - nextSec / Math.max(1, eb.intervalMin * 60)} size={76} stroke={6} color={ACCENT.eye}>
           <span className="font-display text-lg font-semibold tabular-nums text-white">{running ? left : fmtClock(nextSec)}</span>
         </Ring>
         <div className="text-xs">
-          <p className="text-slate-400">{running ? "Look ~6 m away. Relax your focus." : nextSec === 0 ? "Break due now" : "until next break"}</p>
-          <div className="mt-2 flex flex-wrap gap-1" aria-label={`${eb.completedToday} of ${eb.targetToday} breaks done`}>
+          <p className="text-slate-400">{running ? t.studio.lookAway : nextSec === 0 ? t.studio.dueNow : t.studio.untilNext}</p>
+          <div className="mt-2 flex flex-wrap gap-1" aria-label={t.studio.breaksAria(eb.completedToday, eb.targetToday)}>
             {Array.from({ length: eb.targetToday }, (_, i) => (
               <span key={i} className={`h-2 w-2 rounded-full ${i < eb.completedToday ? "bg-violet-400" : "bg-white/10"}`} />
             ))}
           </div>
-          <p className="mt-1 tabular-nums text-slate-500">{eb.completedToday}/{eb.targetToday} today</p>
+          <p className="mt-1 tabular-nums text-slate-500">{t.studio.todayCount(eb.completedToday, eb.targetToday)}</p>
         </div>
       </div>
       <button
@@ -476,7 +499,7 @@ function EyeBreakCard({ dash, onComplete, soundEnabled }: { dash: DashboardViewM
           running ? "bg-white/5 text-slate-300 hover:bg-white/10" : "bg-violet-400 text-slate-950 hover:bg-violet-300"
         }`}
       >
-        {running ? <><X size={15} /> Cancel</> : <><Play size={15} /> Start 20s Eye Break</>}
+        {running ? <><X size={15} /> {t.studio.cancel}</> : <><Play size={15} /> {t.studio.startEye}</>}
       </button>
     </Card>
   );
@@ -486,10 +509,11 @@ function EyeBreakCard({ dash, onComplete, soundEnabled }: { dash: DashboardViewM
 
 function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boolean; onLog: (t: DrinkType, ml: number) => void }) {
   const [vol, setVol] = useState(250);
+  const { t, drink } = useLanguage();
   return (
     <div className="glass rounded-[26px] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-display text-lg font-semibold text-white">Quick log</p>
+        <p className="font-display text-lg font-semibold text-white">{t.studio.quickLog}</p>
         <div className="flex gap-1 rounded-full bg-black/30 p-1">
           {VOLUMES.map((v) => (
             <button
@@ -517,7 +541,7 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
             <span className="relative flex items-center gap-1.5 text-xs font-semibold" style={{ color: d.accentColor }}>
               {d.defaultCaffeineMg > 0 ? <Coffee size={13} /> : <Droplet size={13} />} ×{d.hydrationFactor.toFixed(2)}
             </span>
-            <span className="relative mt-1.5 block text-[13px] font-medium leading-tight text-white">{d.label}</span>
+            <span className="relative mt-1.5 block text-[13px] font-medium leading-tight text-white">{drink(d.type, d.label)}</span>
             <span className="relative mt-0.5 flex items-center gap-1 text-[11px] text-slate-400"><Plus size={10} /> {vol}ml</span>
           </motion.button>
         ))}
@@ -529,12 +553,13 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
 /* ---------------- Timeline & streak ---------------- */
 
 function Timeline({ dash, busy, onUndo }: { dash: DashboardViewModel; busy: boolean; onUndo: (id: string) => void }) {
+  const { t, drink, locale } = useLanguage();
   return (
     <div className="glass rounded-[26px] p-5">
-      <p className="font-display text-lg font-semibold text-white">Today&apos;s timeline</p>
+      <p className="font-display text-lg font-semibold text-white">{t.studio.timeline}</p>
       {dash.recentIntakes.length === 0 ? (
         <p className="mt-6 rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">
-          Nothing logged yet. Start with a glass of water.
+          {t.studio.empty}
         </p>
       ) : (
         <ul className="relative mt-4 space-y-2">
@@ -550,9 +575,9 @@ function Timeline({ dash, busy, onUndo }: { dash: DashboardViewModel; busy: bool
               >
                 <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: it.accentColor }} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-white">{it.label}</p>
+                  <p className="truncate text-sm font-medium text-white">{drink(it.drinkType, it.label)}</p>
                   <p className="text-[11px] tabular-nums text-slate-400">
-                    {new Date(it.loggedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {it.volumeMl}ml → {it.effectiveHydrationMl}ml absorbed
+                    {new Date(it.loggedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })} · {t.studio.absorbed(it.volumeMl, it.effectiveHydrationMl)}
                     {it.caffeineMg > 0 && <span className="text-amber-300"> · {it.caffeineMg}mg</span>}
                   </p>
                 </div>
@@ -561,9 +586,9 @@ function Timeline({ dash, busy, onUndo }: { dash: DashboardViewModel; busy: bool
                   disabled={busy}
                   onClick={() => onUndo(it.id)}
                   className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-400 transition hover:bg-white/5 hover:text-white disabled:opacity-50"
-                  aria-label={`Undo ${it.label}`}
+                  aria-label={t.studio.undoAria(drink(it.drinkType, it.label))}
                 >
-                  <Undo2 size={13} /> Undo
+                  <Undo2 size={13} /> {t.studio.undo}
                 </button>
               </motion.li>
             ))}
@@ -576,6 +601,7 @@ function Timeline({ dash, busy, onUndo }: { dash: DashboardViewModel; busy: bool
 
 function WeeklyStreak({ dash }: { dash: DashboardViewModel }) {
   const days = dash.weeklyStreak;
+  const { t } = useLanguage();
   const streak = (() => {
     let n = 0;
     for (let i = days.length - 1; i >= 0; i--) {
@@ -587,9 +613,9 @@ function WeeklyStreak({ dash }: { dash: DashboardViewModel }) {
   return (
     <div className="glass rounded-[26px] p-5">
       <div className="flex items-center justify-between">
-        <p className="font-display text-lg font-semibold text-white">7-day rhythm</p>
+        <p className="font-display text-lg font-semibold text-white">{t.studio.weekly}</p>
         <span className="flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-xs font-semibold text-amber-300">
-          <Flame size={13} /> {streak}-day streak
+          <Flame size={13} /> {t.studio.streak(streak)}
         </span>
       </div>
       <div className="mt-5 flex h-36 items-end justify-between gap-2">
@@ -604,7 +630,7 @@ function WeeklyStreak({ dash }: { dash: DashboardViewModel }) {
               />
               {d.goalMet && <Check size={12} className="absolute left-1/2 top-1.5 -translate-x-1/2 text-cyan-200" />}
             </div>
-            <span className={`text-[11px] ${d.isToday ? "font-bold text-cyan-300" : "text-slate-500"}`}>{d.dayLabel}</span>
+            <span className={`text-[11px] ${d.isToday ? "font-bold text-cyan-300" : "text-slate-500"}`}>{t.days[d.dayLabel] ?? d.dayLabel}</span>
           </div>
         ))}
       </div>
@@ -616,10 +642,11 @@ function WeeklyStreak({ dash }: { dash: DashboardViewModel }) {
 
 function MiniApp({ dash }: { dash: DashboardViewModel }) {
   const color = STATE_COLOR[dash.energy.state] ?? ACCENT.hydra;
+  const { tr } = useLanguage();
   return (
     <div className="flex flex-col items-center text-white">
       <LiquidOrb score={dash.energy.score} color={color} size={150} />
-      <p className="mt-3 font-display text-lg font-semibold" style={{ color }}>{dash.energy.state}</p>
+      <p className="mt-3 font-display text-lg font-semibold" style={{ color }}>{tr(dash.energy.state)}</p>
       <div className="mt-4 grid w-full grid-cols-3 gap-2 text-center text-[11px]">
         <div className="glass rounded-xl p-2"><Droplet size={13} className="mx-auto text-cyan-300" /><p className="mt-1 tabular-nums">{dash.hydration.percent}%</p></div>
         <div className="glass rounded-xl p-2"><Coffee size={13} className="mx-auto text-amber-300" /><p className="mt-1 tabular-nums">{dash.caffeine.activeCaffeineMg}mg</p></div>
@@ -631,17 +658,18 @@ function MiniApp({ dash }: { dash: DashboardViewModel }) {
 
 function SimulateControls(p: { busy: boolean; enabled: boolean; onWater: () => void; onEspresso: () => void; onEyeBreak: () => void; onReset: () => void }) {
   const btn = "flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition disabled:opacity-50";
+  const { t } = useLanguage();
   return (
     <div className="glass mx-auto mt-6 max-w-[360px] rounded-[22px] p-4">
       <p className="mb-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
-        <span className="flex items-center gap-1.5"><Smartphone size={13} /> Simulate</span>
-        {!p.enabled && <span className="normal-case tracking-normal text-amber-300">Live Activity off</span>}
+        <span className="flex items-center gap-1.5"><Smartphone size={13} /> {t.studio.simulate}</span>
+        {!p.enabled && <span className="normal-case tracking-normal text-amber-300">{t.studio.liveOff}</span>}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={p.busy} onClick={p.onWater} className={`${btn} bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25`}><Droplet size={14} /> +250ml Water</button>
-        <button type="button" disabled={p.busy} onClick={p.onEspresso} className={`${btn} bg-amber-400/15 text-amber-200 hover:bg-amber-400/25`}><Coffee size={14} /> +Espresso</button>
-        <button type="button" disabled={p.busy} onClick={p.onEyeBreak} className={`${btn} bg-violet-400/15 text-violet-200 hover:bg-violet-400/25`}><Eye size={14} /> Complete Eye Break</button>
-        <button type="button" disabled={p.busy} onClick={p.onReset} className={`${btn} bg-rose-400/10 text-rose-200 hover:bg-rose-400/20`}><RotateCcw size={14} /> Reset Today</button>
+        <button type="button" disabled={p.busy} onClick={p.onWater} className={`${btn} bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25`}><Droplet size={14} /> {t.studio.water}</button>
+        <button type="button" disabled={p.busy} onClick={p.onEspresso} className={`${btn} bg-amber-400/15 text-amber-200 hover:bg-amber-400/25`}><Coffee size={14} /> {t.studio.espresso}</button>
+        <button type="button" disabled={p.busy} onClick={p.onEyeBreak} className={`${btn} bg-violet-400/15 text-violet-200 hover:bg-violet-400/25`}><Eye size={14} /> {t.studio.completeEye}</button>
+        <button type="button" disabled={p.busy} onClick={p.onReset} className={`${btn} bg-rose-400/10 text-rose-200 hover:bg-rose-400/20`}><RotateCcw size={14} /> {t.studio.reset}</button>
       </div>
     </div>
   );
@@ -649,11 +677,12 @@ function SimulateControls(p: { busy: boolean; enabled: boolean; onWater: () => v
 
 /* ---------------- Settings ---------------- */
 
-const NUMERIC: Array<{ key: keyof UserSettings; label: string; min: number; max: number; step: number; unit: string }> = [
-  { key: "dailyWaterGoalMl", label: "Daily water goal", min: 500, max: 6000, step: 100, unit: "ml" },
-  { key: "caffeineLimitMg", label: "Caffeine limit", min: 50, max: 600, step: 10, unit: "mg" },
-  { key: "eyeBreakIntervalMin", label: "Eye-break cycle", min: 5, max: 60, step: 1, unit: "min" },
-  { key: "reminderIntervalMin", label: "Drink reminder", min: 15, max: 180, step: 5, unit: "min" },
+type SettingsCopy = ReturnType<typeof useLanguage>["t"]["settings"];
+const NUMERIC: Array<{ key: keyof UserSettings; label: keyof SettingsCopy; min: number; max: number; step: number; unit: "ml" | "mg" | "min" }> = [
+  { key: "dailyWaterGoalMl", label: "goal", min: 500, max: 6000, step: 100, unit: "ml" },
+  { key: "caffeineLimitMg", label: "cafLimit", min: 50, max: 600, step: 10, unit: "mg" },
+  { key: "eyeBreakIntervalMin", label: "eyeCycle", min: 5, max: 60, step: 1, unit: "min" },
+  { key: "reminderIntervalMin", label: "reminder", min: 15, max: 180, step: 5, unit: "min" },
 ];
 
 function Toggle({ checked, onChange, label, sub, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; sub: string; disabled?: boolean }) {
@@ -692,6 +721,7 @@ function SettingsDrawer({
   onSave: (patch: Partial<UserSettings>) => Promise<unknown>;
 }) {
   const [draft, setDraft] = useState(settings);
+  const { t } = useLanguage();
   useEffect(() => {
     if (open) setDraft(settings);
   }, [open, settings]);
@@ -717,7 +747,7 @@ function SettingsDrawer({
           <motion.aside
             role="dialog"
             aria-modal="true"
-            aria-label="Settings"
+            aria-label={t.settings.title}
             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-white/10 bg-[#0a0f1b]/95 backdrop-blur-xl"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
@@ -725,25 +755,25 @@ function SettingsDrawer({
             transition={{ type: "spring", stiffness: 320, damping: 34 }}
           >
             <div className="flex items-center justify-between border-b border-white/5 px-6 py-4">
-              <p className="font-display text-lg font-semibold text-white">Settings</p>
-              <button type="button" onClick={onClose} aria-label="Close settings" className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-slate-300 hover:text-white">
+              <p className="font-display text-lg font-semibold text-white">{t.settings.title}</p>
+              <button type="button" onClick={onClose} aria-label={t.settings.close} className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-slate-300 hover:text-white">
                 <X size={18} />
               </button>
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <Toggle
-                label="Live Activity & Dynamic Island"
-                sub="Show your rhythm on the island and lock screen"
+                label={t.settings.liveT}
+                sub={t.settings.liveSub}
                 checked={settings.liveActivityEnabled}
                 disabled={busy}
                 onChange={(v) => onSave({ liveActivityEnabled: v })}
               />
-              <Toggle label="Sounds" sub="Chime when an eye break ends" checked={draft.soundEnabled} onChange={(v) => setDraft({ ...draft, soundEnabled: v })} />
+              <Toggle label={t.settings.soundT} sub={t.settings.soundSub} checked={draft.soundEnabled} onChange={(v) => setDraft({ ...draft, soundEnabled: v })} />
               {NUMERIC.map((f) => (
                 <div key={f.key} className="rounded-2xl bg-white/[0.03] p-4">
                   <div className="flex items-center justify-between text-sm">
-                    <label htmlFor={f.key} className="font-medium text-white">{f.label}</label>
-                    <span className="tabular-nums text-cyan-300">{fmtMl(draft[f.key] as number)} {f.unit}</span>
+                    <label htmlFor={f.key} className="font-medium text-white">{t.settings[f.label] as string}</label>
+                    <span className="tabular-nums text-cyan-300">{fmtMl(draft[f.key] as number)} {f.unit === "min" ? t.settings.minUnit : f.unit}</span>
                   </div>
                   <input
                     id={f.key}
@@ -758,7 +788,7 @@ function SettingsDrawer({
                 </div>
               ))}
               <div className="flex items-center justify-between rounded-2xl bg-white/[0.03] p-4">
-                <label htmlFor="sleepTime" className="text-sm font-medium text-white">Bedtime</label>
+                <label htmlFor="sleepTime" className="text-sm font-medium text-white">{t.settings.bedtime}</label>
                 <input
                   id="sleepTime"
                   type="time"
@@ -768,7 +798,7 @@ function SettingsDrawer({
                 />
               </div>
               <p className="flex items-start gap-2 text-xs text-slate-500">
-                <Zap size={13} className="mt-0.5 shrink-0 text-cyan-300" /> Bedtime drives your caffeine projection and last-safe-cup time.
+                <Zap size={13} className="mt-0.5 shrink-0 text-cyan-300" /> {t.settings.bedtimeNote}
               </p>
             </div>
             <div className="border-t border-white/5 px-6 py-4">
@@ -778,7 +808,7 @@ function SettingsDrawer({
                 onClick={save}
                 className="w-full rounded-xl bg-cyan-300 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-40"
               >
-                {busy ? "Saving…" : "Save changes"}
+                {busy ? t.settings.saving : t.settings.save}
               </button>
             </div>
           </motion.aside>

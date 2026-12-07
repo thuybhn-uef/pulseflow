@@ -23,10 +23,11 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { bff } from "@/lib/bff";
+import { useLanguage } from "@/lib/i18n";
 import { SAMPLE_CATALOG, SAMPLE_LIVE } from "@/lib/sample";
 import type { LandingViewModel } from "@/lib/types";
 import { DynamicIsland, PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
-import { ACCENT, Ring, SectionTitle } from "./ui";
+import { ACCENT, LangSwitch, Ring, SectionTitle } from "./ui";
 
 type Source = "loading" | "live" | "offline";
 
@@ -109,37 +110,40 @@ function Logo() {
 }
 
 function SourceChip({ source }: { source: Source }) {
-  if (source === "loading") return <span className="text-xs text-slate-500">Connecting…</span>;
+  const { t } = useLanguage();
+  if (source === "loading") return <span className="hidden text-xs text-slate-500 sm:inline">{t.nav.connecting}</span>;
   const liveOk = source === "live";
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
         liveOk ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"
-      }`}
-      title={liveOk ? "Data from GET /bff/v1/landing" : "BFF unreachable — showing a static offline sample"}
+      } hidden sm:inline-flex`}
+      title={liveOk ? t.nav.liveTitle : t.nav.offlineTitle}
     >
       {liveOk ? <Wifi size={12} /> : <WifiOff size={12} />}
-      {liveOk ? "Live BFF data" : "Offline sample"}
+      {liveOk ? t.nav.liveData : t.nav.offline}
     </span>
   );
 }
 
 function Nav({ source }: { source: Source }) {
+  const { t } = useLanguage();
   return (
     <header className="fixed inset-x-0 top-0 z-50">
       <div className="mx-auto mt-3 flex max-w-6xl items-center justify-between rounded-2xl bg-[#070b14]/75 px-4 py-2.5 glass sm:px-5">
         <Logo />
         <nav className="hidden items-center gap-6 text-sm text-slate-300 md:flex">
-          <a href="#live" className="hover:text-white">Live Activity</a>
-          <a href="#pillars" className="hover:text-white">Three pillars</a>
-          <a href="#architecture" className="hover:text-white">Architecture</a>
-          <a href="#pricing" className="hover:text-white">Pricing</a>
-          <a href="#faq" className="hover:text-white">FAQ</a>
+          <a href="#live" className="hover:text-white">{t.nav.live}</a>
+          <a href="#pillars" className="hover:text-white">{t.nav.pillars}</a>
+          <a href="#architecture" className="hover:text-white">{t.nav.arch}</a>
+          <a href="#pricing" className="hover:text-white">{t.nav.pricing}</a>
+          <a href="#faq" className="hover:text-white">{t.nav.faq}</a>
         </nav>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <SourceChip source={source} />
+          <LangSwitch />
           <Link href="/app" className="rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">
-            Open app
+            {t.nav.openApp}
           </Link>
         </div>
       </div>
@@ -172,6 +176,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
   const glowY = useTransform(sy, (v) => `${40 + v * 30}%`);
   const glow = useTransform([glowX, glowY], ([gx, gy]) => `radial-gradient(600px circle at ${gx} ${gy}, rgb(34 211 238 / 0.12), transparent 60%)`);
   const [mode, setMode] = useState<IslandMode>("compact");
+  const { t, tr } = useLanguage();
 
   // Auto-cycle the hero island until the visitor touches it.
   const [auto, setAuto] = useState(true);
@@ -209,7 +214,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
             animate={{ opacity: 1, y: 0 }}
             className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300"
           >
-            <Sparkles size={13} className="text-amber-300" /> {tagline ?? "Your workday, in rhythm."}
+            <Sparkles size={13} className="text-amber-300" /> {tagline ? tr(tagline) : t.hero.tagline}
           </motion.p>
           <motion.h1
             initial={{ opacity: 0, y: 18 }}
@@ -217,9 +222,9 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
             transition={{ delay: 0.08 }}
             className="mt-5 font-display text-5xl font-semibold leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-7xl"
           >
-            Third coffee at 4pm?
+            {t.hero.h1a}
             <br />
-            <span className="text-gradient">Your 11pm self noticed.</span>
+            <span className="text-gradient">{t.hero.h1b}</span>
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 18 }}
@@ -227,8 +232,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
             transition={{ delay: 0.16 }}
             className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400"
           >
-            PulseFlow tracks the water you actually absorb, the caffeine still in your system, and the screen breaks your eyes keep
-            asking for, then folds all three into one Energy Rhythm Score on your Dynamic Island.
+            {t.hero.body}
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -240,16 +244,16 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
               href="/app"
               className="group inline-flex items-center gap-2 rounded-2xl bg-cyan-300 px-6 py-3.5 font-semibold text-slate-950 shadow-[0_0_40px_-8px_rgb(34_211_238/0.8)] transition hover:bg-cyan-200"
             >
-              Open PulseFlow <ArrowRight size={18} className="transition group-hover:translate-x-1" />
+              {t.hero.cta} <ArrowRight size={18} className="transition group-hover:translate-x-1" />
             </Link>
             <a href="#live" className="inline-flex items-center gap-2 rounded-2xl border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:bg-white/5">
-              <Play size={16} /> Try the Live Activity
+              <Play size={16} /> {t.hero.try}
             </a>
           </motion.div>
           <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400">
-            <span className="flex items-center gap-2"><Droplet size={15} className="text-cyan-300" /> 7 drinks, 7 hydration factors</span>
-            <span className="flex items-center gap-2"><Coffee size={15} className="text-amber-300" /> 5-hour caffeine half-life</span>
-            <span className="flex items-center gap-2"><Eye size={15} className="text-violet-300" /> 20-20-20 eye breaks</span>
+            <span className="flex items-center gap-2"><Droplet size={15} className="text-cyan-300" /> {t.hero.f1}</span>
+            <span className="flex items-center gap-2"><Coffee size={15} className="text-amber-300" /> {t.hero.f2}</span>
+            <span className="flex items-center gap-2"><Eye size={15} className="text-violet-300" /> {t.hero.f3}</span>
           </div>
         </div>
 
@@ -264,7 +268,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
             <LayoutGroup id="hero-island">
               <DynamicIsland live={live} mode={mode} onModeChange={(m) => { setAuto(false); setMode(m); }} />
             </LayoutGroup>
-            <p className="absolute inset-x-0 bottom-4 text-center text-xs text-slate-500">Tap the island to expand it</p>
+            <p className="absolute inset-x-0 bottom-4 text-center text-xs text-slate-500">{t.hero.tapHint}</p>
           </div>
           <div className="mt-5 flex justify-center gap-2">
             {(["minimal", "compact", "expanded"] as const).map((m) => (
@@ -272,9 +276,9 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
                 key={m}
                 type="button"
                 onClick={() => { setAuto(false); setMode(m); }}
-                className={`rounded-full px-3 py-1 text-xs capitalize transition ${mode === m ? "bg-white text-slate-950" : "bg-white/5 text-slate-400 hover:text-white"}`}
+                className={`rounded-full px-3 py-1 text-xs transition ${mode === m ? "bg-white text-slate-950" : "bg-white/5 text-slate-400 hover:text-white"}`}
               >
-                {m}
+                {t.modes[m]}
               </button>
             ))}
           </div>
@@ -289,17 +293,14 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
 function Showcase({ live, source }: { live: typeof SAMPLE_LIVE; source: Source }) {
   const [screen, setScreen] = useState<PhoneScreen>("app");
   const [mode, setMode] = useState<IslandMode>("expanded");
-  const copy: Record<PhoneScreen, { t: string; d: string }> = {
-    app: { t: "Dynamic Island", d: "Minimal shows a single hydration ring. Compact adds your percentage and the next eye break. Expanded gives you the whole rhythm and a one-tap +250ml." },
-    lock: { t: "Lock Screen, frosted", d: "Glance at your phone between meetings: water absorbed, caffeine still active, minutes until your eyes get a break. No unlock needed." },
-    home: { t: "Square widget", d: "A liquid fill that rises as you drink. The +250ml button logs water straight from the home screen." },
-  };
+  const { t } = useLanguage();
+  const copy: Record<PhoneScreen, { t: string; d: string }> = { app: t.showcase.app, lock: t.showcase.lock, home: t.showcase.home };
   return (
     <section id="live" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-28">
       <SectionTitle
-        eyebrow="Live Activity Studio"
-        title="Your rhythm, one glance away"
-        sub="Switch screens and island sizes below. Everything here is rendered from the same view-model the BFF sends to the app."
+        eyebrow={t.showcase.eyebrow}
+        title={t.showcase.title}
+        sub={t.showcase.sub}
       />
       <div className="mt-16 grid items-center gap-14 lg:grid-cols-[1fr_auto]">
         <div className="order-2 space-y-4 lg:order-1">
@@ -315,8 +316,8 @@ function Showcase({ live, source }: { live: typeof SAMPLE_LIVE; source: Source }
             </button>
           ))}
           <p className="px-6 text-xs text-slate-500">
-            Source: <code className="text-slate-400">GET /bff/v1/landing → previewLiveActivity</code>
-            {source === "offline" && " (BFF offline, static sample shown)"}
+            {t.showcase.source} <code className="text-slate-400">GET /bff/v1/landing → previewLiveActivity</code>
+            {source === "offline" && t.showcase.offlineNote}
           </p>
         </div>
         <div className="order-1 lg:order-2">
@@ -330,9 +331,10 @@ function Showcase({ live, source }: { live: typeof SAMPLE_LIVE; source: Source }
 /* ---------------- 3 Pillars Bento ---------------- */
 
 function Pillars({ catalog }: { catalog: typeof SAMPLE_CATALOG }) {
+  const { t } = useLanguage();
   return (
     <section id="pillars" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-28">
-      <SectionTitle eyebrow="Three pillars, one score" title="Water, caffeine, eyes. Measured properly." />
+      <SectionTitle eyebrow={t.pillars.eyebrow} title={t.pillars.title} />
       <div className="mt-16 grid gap-5 md:grid-cols-6">
         <HydrationCard catalog={catalog} />
         <CaffeineCard />
@@ -358,15 +360,16 @@ function BentoCard({ className = "", children }: { className?: string; children:
 }
 
 function HydrationCard({ catalog }: { catalog: typeof SAMPLE_CATALOG }) {
+  const { t, drink } = useLanguage();
   return (
     <BentoCard className="md:col-span-3">
       <Droplet className="text-cyan-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">Not every cup counts the same</h3>
-      <p className="mt-2 text-sm text-slate-400">Each drink carries a hydration factor. PulseFlow logs the volume and what your body actually keeps.</p>
+      <h3 className="mt-4 font-display text-2xl font-semibold text-white">{t.pillars.hydT}</h3>
+      <p className="mt-2 text-sm text-slate-400">{t.pillars.hydD}</p>
       <div className="mt-6 space-y-2.5">
         {catalog.map((d, i) => (
           <div key={d.type} className="flex items-center gap-3 text-sm">
-            <span className="w-36 shrink-0 truncate text-slate-300">{d.label}</span>
+            <span className="w-36 shrink-0 truncate text-slate-300">{drink(d.type, d.label)}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/5">
               <motion.div
                 className="h-full rounded-full"
@@ -393,12 +396,13 @@ function CaffeineCard() {
   const h = 150;
   const pts = DEMO_CURVE.map((mg, i) => [(i / 6) * w, h - (mg / 200) * (h - 16) - 4] as const);
   const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const { t } = useLanguage();
   return (
     <BentoCard className="md:col-span-3">
       <Coffee className="text-amber-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">Half of that latte is still awake at 7pm</h3>
-      <p className="mt-2 text-sm text-slate-400">Caffeine fades with a ~5-hour half-life. PulseFlow shows what's active now, what's left at bedtime, and your last safe cup.</p>
-      <svg viewBox={`0 0 ${w} ${h + 20}`} className="mt-6 w-full" role="img" aria-label="Illustrative caffeine decay curve from 200mg to 38mg over 12 hours">
+      <h3 className="mt-4 font-display text-2xl font-semibold text-white">{t.pillars.cafT}</h3>
+      <p className="mt-2 text-sm text-slate-400">{t.pillars.cafD}</p>
+      <svg viewBox={`0 0 ${w} ${h + 20}`} className="mt-6 w-full" role="img" aria-label={t.pillars.curveAria}>
         <defs>
           <linearGradient id="cf" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="#F59E0B" stopOpacity="0.35" />
@@ -406,7 +410,7 @@ function CaffeineCard() {
           </linearGradient>
         </defs>
         <line x1="0" x2={w} y1={h - (50 / 200) * (h - 16) - 4} y2={h - (50 / 200) * (h - 16) - 4} stroke="#A78BFA" strokeDasharray="4 4" strokeOpacity="0.6" />
-        <text x={4} y={h - (50 / 200) * (h - 16) + 12} fontSize="10" fill="#C4B5FD">sleep-safe ≤ 50mg</text>
+        <text x={4} y={h - (50 / 200) * (h - 16) + 12} fontSize="10" fill="#C4B5FD">{t.pillars.sleepSafe}</text>
         <motion.path d={`${d} L${w} ${h} L0 ${h}Z`} fill="url(#cf)" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} />
         <motion.path
           d={d}
@@ -419,13 +423,13 @@ function CaffeineCard() {
           viewport={{ once: true }}
           transition={{ duration: 1.4, ease: "easeOut" }}
         />
-        {["2pm", "4pm", "6pm", "8pm", "10pm", "12am", "2am"].map((l, i) => (
+        {t.pillars.curveTimes.map((l, i) => (
           <text key={l} x={(i / 6) * w} y={h + 16} fontSize="10" fill="#64748b" textAnchor={i === 0 ? "start" : i === 6 ? "end" : "middle"}>
             {l}
           </text>
         ))}
       </svg>
-      <p className="mt-1 text-[11px] text-slate-500">Illustration: one 200mg coffee at 2pm.</p>
+      <p className="mt-1 text-[11px] text-slate-500">{t.pillars.curveNote}</p>
     </BentoCard>
   );
 }
@@ -438,11 +442,12 @@ function EyeBreakCard() {
     return () => clearTimeout(t);
   }, [left]);
   const running = left !== null && left > 0;
+  const { t } = useLanguage();
   return (
     <BentoCard className="md:col-span-2">
       <Eye className="text-violet-300" />
       <h3 className="mt-4 font-display text-2xl font-semibold text-white">20 · 20 · 20</h3>
-      <p className="mt-2 text-sm text-slate-400">Every 20 minutes, look 20 feet away for 20 seconds. Try one now.</p>
+      <p className="mt-2 text-sm text-slate-400">{t.pillars.eyeD}</p>
       <div className="mt-6 flex items-center gap-5">
         <Ring value={left === null ? 1 : left / 20} size={96} stroke={7} color={ACCENT.eye}>
           <span className="font-display text-2xl font-semibold tabular-nums text-white">{left === null ? "20" : left}</span>
@@ -453,13 +458,13 @@ function EyeBreakCard() {
           disabled={running}
           className="inline-flex items-center gap-2 rounded-xl bg-violet-400/15 px-4 py-2.5 text-sm font-semibold text-violet-200 transition hover:bg-violet-400/25 disabled:opacity-60"
         >
-          {left === 0 ? <><RotateCcw size={15} /> Again</> : running ? "Look far away…" : <><Play size={15} /> Start 20s</>}
+          {left === 0 ? <><RotateCcw size={15} /> {t.pillars.again}</> : running ? t.pillars.lookFar : <><Play size={15} /> {t.pillars.start20}</>}
         </button>
       </div>
       <AnimatePresence>
         {left === 0 && (
           <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 text-sm text-emerald-300">
-            Nice. Your eyes just got their break.
+            {t.pillars.eyeDone}
           </motion.p>
         )}
       </AnimatePresence>
@@ -468,16 +473,17 @@ function EyeBreakCard() {
 }
 
 function ScoreCard() {
+  const { t } = useLanguage();
   const parts = [
-    { l: "Hydration", pts: 50, c: ACCENT.hydra, d: "absorbed water vs. your daily goal" },
-    { l: "Eye breaks", pts: 25, c: ACCENT.eye, d: "completed breaks out of 8 a day" },
-    { l: "Caffeine balance", pts: 25, c: ACCENT.caff, d: "active load and bedtime projection" },
-  ];
+    { pts: 50, c: ACCENT.hydra },
+    { pts: 25, c: ACCENT.eye },
+    { pts: 25, c: ACCENT.caff },
+  ].map((p, i) => ({ ...p, ...t.pillars.parts[i] }));
   return (
     <BentoCard className="md:col-span-4">
       <Sparkles className="text-cyan-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">One Energy Rhythm Score, 0–100</h3>
-      <p className="mt-2 text-sm text-slate-400">Peak Flow at 80+, Steady Rhythm at 55+, Recharge Soon at 30+. Below that, Low Battery.</p>
+      <h3 className="mt-4 font-display text-2xl font-semibold text-white">{t.pillars.scoreT}</h3>
+      <p className="mt-2 text-sm text-slate-400">{t.pillars.scoreD}</p>
       <div className="mt-6 flex h-4 overflow-hidden rounded-full">
         {parts.map((p, i) => (
           <motion.div
@@ -494,7 +500,7 @@ function ScoreCard() {
         {parts.map((p) => (
           <div key={p.l}>
             <p className="flex items-center gap-2 text-sm font-semibold text-white">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.c }} /> {p.l} · {p.pts} pts
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.c }} /> {p.l} · {p.pts} {t.pillars.pts}
             </p>
             <p className="mt-1 text-xs text-slate-400">{p.d}</p>
           </div>
@@ -519,18 +525,19 @@ function layerStyle(name: string) {
 }
 
 function Architecture({ layers }: { layers: Array<{ layer: string; role: string }> }) {
+  const { t, tr } = useLanguage();
   return (
     <section id="architecture" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-28">
       <SectionTitle
-        eyebrow="Under the hood"
-        title="Layered core, one BFF door"
-        sub="The browser never does the math. Every screen asks the BFF for a ready-made view-model, and every write returns fresh dashboard and Live Activity snapshots in one round-trip."
+        eyebrow={t.arch.eyebrow}
+        title={t.arch.title}
+        sub={t.arch.sub}
       />
       <div className="mx-auto mt-16 max-w-3xl">
         <div className="grid grid-cols-2 gap-4">
           {[
-            { t: "Next.js web", s: "/  and  /app  ·  :3000", icon: <MonitorSmartphone size={18} />, dim: false },
-            { t: "Native iOS (next)", s: "Dynamic Island & widgets", icon: <MonitorSmartphone size={18} />, dim: true },
+            { t: t.arch.web, s: "/  &  /app  ·  :3000", icon: <MonitorSmartphone size={18} />, dim: false },
+            { t: t.arch.ios, s: t.arch.iosSub, icon: <MonitorSmartphone size={18} />, dim: true },
           ].map((c) => (
             <div key={c.t} className={`glass rounded-2xl p-4 ${c.dim ? "opacity-50" : ""}`}>
               <p className="flex items-center gap-2 font-semibold text-white">{c.icon} {c.t}</p>
@@ -556,7 +563,7 @@ function Architecture({ layers }: { layers: Array<{ layer: string; role: string 
                 </span>
                 <div>
                   <p className="font-semibold text-white">{l.layer}</p>
-                  <p className="text-sm text-slate-400">{l.role}</p>
+                  <p className="text-sm text-slate-400">{tr(l.role)}</p>
                 </div>
               </motion.div>
               {i < layers.length - 1 && <Connector />}
@@ -590,32 +597,33 @@ function DemoBadge({ children }: { children: React.ReactNode }) {
 }
 
 function Pricing() {
+  const { t } = useLanguage();
   const tiers = [
-    { n: "Free", p: "$0", d: "Everything you need to find your rhythm.", f: ["All 7 drinks + hydration factors", "Caffeine half-life tracker", "20-20-20 eye-break timer", "7-day streak"], hi: false },
-    { n: "Pro", p: "$3.99", d: "For people who live on their lock screen.", f: ["Everything in Free", "Dynamic Island & Lock Screen Live Activity", "Home Screen widget quick-log", "Custom goals & bedtime cutoff"], hi: true },
-    { n: "Team", p: "$2.49", d: "Per seat, for studios and dev teams.", f: ["Everything in Pro", "Shared break reminders", "Anonymous team rhythm trends", "Priority support"], hi: false },
-  ];
+    { p: "$0", hi: false },
+    { p: "$3.99", hi: true },
+    { p: "$2.49", hi: false },
+  ].map((x, i) => ({ ...x, ...t.pricing.tiers[i] }));
   return (
     <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-28">
-      <SectionTitle eyebrow="Pricing" title="Simple plans, no surprises" />
-      <DemoBadge>Demo preview: illustrative pricing, not on sale yet</DemoBadge>
+      <SectionTitle eyebrow={t.pricing.eyebrow} title={t.pricing.title} />
+      <DemoBadge>{t.pricing.demo}</DemoBadge>
       <div className="mt-12 grid gap-5 md:grid-cols-3">
-        {tiers.map((t) => (
-          <div key={t.n} className={`glass relative rounded-[28px] p-7 ${t.hi ? "ring-1 ring-cyan-300/50" : ""}`}>
-            {t.hi && <span className="absolute -top-3 left-7 rounded-full bg-cyan-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-950">Most picked</span>}
-            <p className="font-display text-lg font-semibold text-white">{t.n}</p>
+        {tiers.map((tier) => (
+          <div key={tier.n} className={`glass relative rounded-[28px] p-7 ${tier.hi ? "ring-1 ring-cyan-300/50" : ""}`}>
+            {tier.hi && <span className="absolute -top-3 left-7 rounded-full bg-cyan-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-950">{t.pricing.popular}</span>}
+            <p className="font-display text-lg font-semibold text-white">{tier.n}</p>
             <p className="mt-3 font-display text-4xl font-semibold text-white">
-              {t.p}
-              <span className="text-sm font-normal text-slate-400">/mo</span>
+              {tier.p}
+              <span className="text-sm font-normal text-slate-400">{t.pricing.perMonth}</span>
             </p>
-            <p className="mt-2 text-sm text-slate-400">{t.d}</p>
+            <p className="mt-2 text-sm text-slate-400">{tier.d}</p>
             <ul className="mt-6 space-y-2.5 text-sm text-slate-300">
-              {t.f.map((f) => (
+              {tier.f.map((f) => (
                 <li key={f} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-cyan-300" /> {f}</li>
               ))}
             </ul>
-            <Link href="/app" className={`mt-7 block rounded-xl py-2.5 text-center text-sm font-semibold transition ${t.hi ? "bg-cyan-300 text-slate-950 hover:bg-cyan-200" : "bg-white/5 text-white hover:bg-white/10"}`}>
-              Try the demo
+            <Link href="/app" className={`mt-7 block rounded-xl py-2.5 text-center text-sm font-semibold transition ${tier.hi ? "bg-cyan-300 text-slate-950 hover:bg-cyan-200" : "bg-white/5 text-white hover:bg-white/10"}`}>
+              {t.pricing.cta}
             </Link>
           </div>
         ))}
@@ -625,15 +633,12 @@ function Pricing() {
 }
 
 function Reviews() {
-  const reviews = [
-    { q: "I stopped ordering the 5pm cold brew once I saw the bedtime number. Sleeping noticeably better.", who: "Backend developer", tag: "Persona A" },
-    { q: "The compact island is the only reminder I don't swipe away. My eyes feel less fried by Friday.", who: "Product designer", tag: "Persona B" },
-    { q: "Matcha counting as 0.88 of a glass finally explained why I was always behind on water.", who: "QA engineer", tag: "Persona C" },
-  ];
+  const { t } = useLanguage();
+  const reviews = t.reviews.items;
   return (
     <section className="mx-auto max-w-6xl px-5 pb-28">
-      <SectionTitle eyebrow="What it feels like" title="Small nudges, calmer evenings" />
-      <DemoBadge>Demo preview: sample personas written by the team, not real customer reviews</DemoBadge>
+      <SectionTitle eyebrow={t.reviews.eyebrow} title={t.reviews.title} />
+      <DemoBadge>{t.reviews.demo}</DemoBadge>
       <div className="mt-12 grid gap-5 md:grid-cols-3">
         {reviews.map((r) => (
           <figure key={r.tag} className="glass rounded-[28px] p-7">
@@ -653,9 +658,10 @@ function Reviews() {
 
 function Faq({ faqs }: { faqs: Array<{ question: string; answer: string }> }) {
   const [open, setOpen] = useState<number | null>(0);
+  const { t, tr } = useLanguage();
   return (
     <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 px-5 py-28">
-      <SectionTitle eyebrow="FAQ" title="Questions worth asking" />
+      <SectionTitle eyebrow={t.faq.eyebrow} title={t.faq.title} />
       <div className="mt-12 space-y-3">
         {faqs.map((f, i) => {
           const isOpen = open === i;
@@ -667,13 +673,13 @@ function Faq({ faqs }: { faqs: Array<{ question: string; answer: string }> }) {
                 onClick={() => setOpen(isOpen ? null : i)}
                 className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium text-white"
               >
-                {f.question}
+                {tr(f.question)}
                 <motion.span animate={{ rotate: isOpen ? 180 : 0 }}><ChevronDown size={18} className="text-slate-400" /></motion.span>
               </button>
               <AnimatePresence initial={false}>
                 {isOpen && (
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-                    <p className="px-5 pb-5 text-sm leading-relaxed text-slate-400">{f.answer}</p>
+                    <p className="px-5 pb-5 text-sm leading-relaxed text-slate-400">{tr(f.answer)}</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -686,12 +692,13 @@ function Faq({ faqs }: { faqs: Array<{ question: string; answer: string }> }) {
 }
 
 function Footer({ version }: { version?: string }) {
+  const { t } = useLanguage();
   return (
     <footer className="border-t border-white/5">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-slate-500 sm:flex-row">
         <Logo />
-        <p>PulseFlow is a wellness habit tool, not medical advice.{version ? ` · ${version}` : ""}</p>
-        <Link href="/app" className="text-cyan-300 hover:text-cyan-200">Open the app →</Link>
+        <p>{t.footer.note}{version ? ` · ${version}` : ""}</p>
+        <Link href="/app" className="text-cyan-300 hover:text-cyan-200">{t.footer.open}</Link>
       </div>
     </footer>
   );
