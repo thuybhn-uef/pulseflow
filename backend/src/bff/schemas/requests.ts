@@ -9,6 +9,7 @@ export const logIntakeSchema = z.strictObject({
   drinkType: drinkTypeSchema,
   volumeMl: z.number().int().min(20).max(2000),
   customCaffeineMg: z.number().int().min(0).max(600).optional(),
+  customSugarG: z.number().min(0).max(150).optional(),
   loggedAt: z.iso.datetime({ offset: true }).optional(),
 });
 export const completeEyeBreakSchema = z.strictObject({ durationSec: z.number().int().min(5).max(300).default(20) });
@@ -24,3 +25,14 @@ export const settingsSchema = z.strictObject({
   onboardingCompleted: z.boolean(),
 });
 export const updateSettingsSchema = settingsSchema.partial();
+
+export const taskIdSchema = z.strictObject({ id: z.string().min(1).max(200) });
+const taskTitleSchema = z.string().trim().min(1).max(120);
+export const createDailyTaskSchema = z.strictObject({ title: taskTitleSchema });
+export const updateDailyTaskSchema = z.strictObject({ title: taskTitleSchema.optional(), done: z.boolean().optional() });
+export const completeFocusSessionSchema = z.strictObject({
+  durationMin: z.number().min(1).max(120),
+  taskId: z.string().min(1).max(200).optional(),
+  taskTitle: z.string().max(120).optional(),
+  markTaskDone: z.boolean().optional(),
+});

@@ -17,13 +17,24 @@ export const drinkCatalogItemSchema = z.strictObject({
   type: drinkTypeSchema, region: z.enum(['global', 'vn']), caffeineRangeMg: z.tuple([nonnegative, nonnegative]),
   label: z.string(), hydrationFactor: z.number().positive(), defaultVolumeMl: nonnegative,
   defaultCaffeineMg: nonnegative, accentColor: z.string().regex(/^#[0-9A-F]{6}$/),
+  defaultSugarG: nonnegative, sugarRangeG: z.tuple([nonnegative, nonnegative]),
 });
 export const intakeRecordSchema = z.strictObject({
   id: z.string(), drinkType: drinkCatalogItemSchema.shape.type, label: z.string(), volumeMl: nonnegative,
   effectiveHydrationMl: nonnegative, caffeineMg: nonnegative, accentColor: z.string(), loggedAt: isoTime,
+  sugarG: z.number().nonnegative(),
 });
 export const eyeBreakRecordSchema = z.strictObject({ id: z.string(), durationSec: nonnegative, completedAt: isoTime });
+const sugarStatus = z.enum(['low', 'moderate', 'crash_risk']);
+export const sugarSummarySchema = z.strictObject({ totalSugarG: z.number().nonnegative(), limitG: z.literal(36), status: sugarStatus });
+export const focusSessionRecordSchema = z.strictObject({ id: z.string(), durationMin: z.number().min(1).max(120),
+  taskId: z.string().nullable(), taskTitle: z.string().max(120).nullable(), completedAt: isoTime });
+export const dailyTaskRecordSchema = z.strictObject({ id: z.string(), title: z.string().trim().min(1).max(120),
+  done: z.boolean(), focusMinutes: z.number().nonnegative(), createdAt: isoTime, completedAt: isoTime.nullable() });
 export const dashboardSchema = z.strictObject({
+  sugar: sugarSummarySchema,
+  focus: z.strictObject({ completedSessionsToday: nonnegative, totalFocusMinutesToday: z.number().nonnegative(), recentSessions: z.array(focusSessionRecordSchema) }),
+  tasks: z.array(dailyTaskRecordSchema).max(3),
   energy: z.strictObject({ score: percent, state: energyState, hydrationPoints: nonnegative.max(60), eyeBreakPoints: nonnegative.max(25), caffeinePoints: nonnegative.max(15), nextActionTip: z.string(), isInsufficientData: z.boolean() }),
   hydration: z.strictObject({ rawVolumeMl: nonnegative, effectiveHydrationMl: nonnegative, goalMl: nonnegative, percent, remainingMl: nonnegative, nextReminderInMin: nonnegative, expectedByNowMl: nonnegative }),
   caffeine: z.strictObject({
@@ -44,6 +55,8 @@ export const liveActivitySchema = z.strictObject({
     minimal: z.strictObject({ hydrationPct: percent, accentColor: z.string(), statusIcon: z.enum(['drop','bolt','eye']) }),
     compact: z.strictObject({ leadingText: z.string(), trailingText: z.string(), progress: z.number().min(0).max(1), accentColor: z.string() }),
     expanded: z.strictObject({ title: z.literal('PulseFlow Rhythm'), energyScore: percent, energyState,
+      focusMinutesToday: z.number().nonnegative(), tasksCompleted: nonnegative.max(3), tasksTotal: nonnegative.max(3),
+      sugarG: z.number().nonnegative(), sugarStatus,
       effectiveHydrationMl: nonnegative, goalMl: nonnegative, hydrationPct: percent, activeCaffeineMg: nonnegative,
       caffeineStatus, nextEyeBreakMin: nonnegative, nextDrinkReminderMin: nonnegative,
       weeklyCompletedDays: z.array(z.boolean()).length(7), quickActionLabel: z.literal('+250ml Water') }),
@@ -70,6 +83,10 @@ export const completeEyeBreakResponseSchema = z.strictObject({ eyeBreak: eyeBrea
 export const manageAccessoryResponseSchema = z.strictObject({ companion: companionSchema, ...snapshots });
 export const updateSettingsResponseSchema = z.strictObject({ settings: settingsSchema, ...snapshots });
 export const resetDayResponseSchema = z.strictObject({ reset: z.literal(true), ...snapshots });
+export const completeFocusSessionResponseSchema = z.strictObject({ focusSession: focusSessionRecordSchema, shellsEarned: nonnegative.max(30), ...snapshots });
+export const createDailyTaskResponseSchema = z.strictObject({ task: dailyTaskRecordSchema, ...snapshots });
+export const updateDailyTaskResponseSchema = z.strictObject({ task: dailyTaskRecordSchema, shellsEarned: nonnegative.max(15), ...snapshots });
+export const deleteDailyTaskResponseSchema = z.strictObject({ deletedId: z.string(), ...snapshots });
 
 export function successEnvelopeSchema<T extends z.ZodType>(data: T) {
   return z.strictObject({ ok: z.literal(true), data, meta: z.strictObject({ timestamp: isoTime, layer: z.literal('bff'), version: z.literal('v1') }), error: z.null() });

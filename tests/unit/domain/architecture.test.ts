@@ -59,9 +59,19 @@ describe('layer dependency rules (including type imports and re-exports)', () =>
     expect(violations).toEqual([]);
   });
 
-  it('keeps BFF routes and presenters independent from concrete persistence', () => {
+  it('keeps all V3 BFF routes, schemas and presenters independent from concrete persistence', () => {
     const violations = ['routes', 'presenters', 'schemas'].flatMap(directory => files(join(sourceRoot, 'bff', directory)))
       .flatMap(file => dependencies(file).filter(dependency => dependency.includes('infrastructure') || dependency === 'node:sqlite').map(dependency => `${file} -> ${dependency}`));
     expect(violations).toEqual([]);
+  });
+
+  it('keeps presenters free of HTTP frameworks and request schemas free of application commands', () => {
+    const violations = files(join(sourceRoot, 'bff', 'presenters')).flatMap(file => dependencies(file)
+      .filter(dependency => !dependency.startsWith('.') || dependency.includes('/routes/') || dependency.includes('/schemas/'))
+      .map(dependency => `${file} -> ${dependency}`));
+    const schemaViolations = files(join(sourceRoot, 'bff', 'schemas')).flatMap(file => dependencies(file)
+      .filter(dependency => dependency !== 'zod' && !dependency.startsWith('./'))
+      .map(dependency => `${file} -> ${dependency}`));
+    expect([...violations, ...schemaViolations]).toEqual([]);
   });
 });

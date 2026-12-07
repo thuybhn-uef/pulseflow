@@ -15,10 +15,10 @@ export class OttiCompanion {
     return { shells: 20, totalEarnedShells: 0, unlockedAccessories: ['none'], equippedAccessory: 'none', dailyRewards: {} };
   }
 
-  static reward(state: CompanionState, day: string, kind: 'drink' | 'eyeBreak') {
-    const daily = state.dailyRewards[day] ?? { drink: 0, eyeBreak: 0 };
-    const amount = kind === 'drink' ? 5 : 10;
-    const cap = kind === 'drink' ? 40 : 80;
+  static reward(state: CompanionState, day: string, kind: 'drink' | 'eyeBreak' | 'focus' | 'task') {
+    const daily = { drink: 0, eyeBreak: 0, focus: 0, task: 0, ...state.dailyRewards[day] };
+    const amount = { drink: 5, eyeBreak: 10, focus: 15, task: 15 }[kind];
+    const cap = { drink: 40, eyeBreak: 80, focus: 90, task: 45 }[kind];
     const shellsEarned = Math.max(0, Math.min(amount, cap - daily[kind]));
     return { shellsEarned, state: {
       ...state, shells: state.shells + shellsEarned, totalEarnedShells: state.totalEarnedShells + shellsEarned,

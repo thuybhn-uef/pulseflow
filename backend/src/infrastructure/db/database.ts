@@ -47,6 +47,34 @@ const MIGRATIONS = [
     equipped_accessory TEXT NOT NULL,
     daily_rewards TEXT NOT NULL
   );`,
+  `ALTER TABLE intakes ADD COLUMN sugar_g REAL NOT NULL DEFAULT 0 CHECK(sugar_g >= 0);
+  CREATE TABLE daily_shell_caps (
+    user_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    daily_focus_shells INTEGER NOT NULL DEFAULT 0 CHECK(daily_focus_shells BETWEEN 0 AND 90),
+    daily_task_shells INTEGER NOT NULL DEFAULT 0 CHECK(daily_task_shells BETWEEN 0 AND 45),
+    PRIMARY KEY(user_id, day)
+  );
+  CREATE TABLE focus_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    duration_min REAL NOT NULL CHECK(duration_min BETWEEN 1 AND 120),
+    task_id TEXT,
+    task_title TEXT,
+    completed_at TEXT NOT NULL
+  );
+  CREATE INDEX focus_sessions_user_time ON focus_sessions(user_id, completed_at DESC);
+  CREATE TABLE daily_tasks (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+    done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1)),
+    focus_minutes REAL NOT NULL DEFAULT 0 CHECK(focus_minutes >= 0),
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    completion_reward_claimed INTEGER NOT NULL DEFAULT 0 CHECK(completion_reward_claimed IN (0,1))
+  );
+  CREATE INDEX daily_tasks_user_time ON daily_tasks(user_id, created_at);`,
 ];
 
 export class SqliteUnitOfWork implements IUnitOfWork {
