@@ -1,7 +1,7 @@
-# Hợp đồng API BFF — PulseFlow (`docs/API_CONTRACT.md`)
+# Hợp đồng API BFF V2 — PulseFlow + Bé Rái Cá Otti (`docs/API_CONTRACT.md`)
 
 > **Nguồn sự thật duy nhất giữa `frontend/` (Claude Code) và `backend/` (Codex).**
-> Mọi thay đổi URL, trường JSON hoặc mã lỗi phải đi qua Coordinator (Antigravity).
+> Phiên bản **V2** áp dụng đầy đủ kết luận từ Hội đồng 3 AI (`docs/COUNCIL_DECISION_V2.md`) và bổ sung linh vật nguyên bản **Otti (Bé Rái Cá Văn Phòng)** cùng hệ thống vỏ sò & phụ kiện.
 
 ---
 
@@ -9,358 +9,207 @@
 
 - **Base URL (Local):** `http://localhost:3001`
 - **Prefix BFF:** `/bff/v1`
-- **CORS:** Cho phép `http://localhost:3000` và `http://127.0.0.1:3000` (các methods `GET, POST, PATCH, DELETE, OPTIONS`).
-- **Header định danh người dùng (tùy chọn):** `x-user-id: <string>` — nếu không gửi, BFF mặc định dùng `"demo-user"`.
-- **Content-Type:** `application/json; charset=utf-8`
-
-### Response Envelope chuẩn
-
-**Thành công (`200` / `201`):**
-```json
-{
-  "ok": true,
-  "data": {},
-  "meta": {
-    "timestamp": "2026-12-07T09:55:00.000Z",
-    "layer": "bff",
-    "version": "v1"
-  },
-  "error": null
-}
-```
-
-**Lỗi (`400` / `404` / `500`):**
-```json
-{
-  "ok": false,
-  "data": null,
-  "meta": {
-    "timestamp": "2026-12-07T09:55:00.000Z",
-    "layer": "bff",
-    "version": "v1"
-  },
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Human readable error message",
-    "details": []
-  }
-}
-```
-
-Mã lỗi chuẩn: `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `INTERNAL_ERROR` (500).
+- **CORS:** Cho phép `http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:3005`, `http://127.0.0.1:3005` (`GET, POST, PATCH, DELETE, OPTIONS`, headers `Content-Type, x-user-id`).
+- **Header định danh (tùy chọn):** `x-user-id: <string>` (mặc định `"demo-user"`).
+- **Response Envelope chuẩn (giữ nguyên cấu trúc V1):**
+  - Thành công (`200` / `201`): `{ ok: true, data: T, meta: { timestamp, layer: "bff", version: "v1" }, error: null }`
+  - Lỗi (`400` / `404` / `500`): `{ ok: false, data: null, meta: { timestamp, layer: "bff", version: "v1" }, error: { code, message, details } }`
+  - Mã lỗi: `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `INTERNAL_ERROR` (500).
 
 ---
 
-## 2. Danh mục đồ uống & Công thức Domain chuẩn (Backend tính, Frontend hiển thị)
+## 2. Danh mục 12 đồ uống miễn phí (Việt Nam + Global) & Công thức Khoa học V2
 
-### 2.1. Drink Catalog (`DrinkType`)
-| `type` | `label` | `hydrationFactor` | `defaultVolumeMl` | `caffeineMgPer250ml` | `accentColor` |
-|---|---|---:|---:|---:|---|
-| `water` | Pure Water | `1.00` | `250` | `0` | `#22D3EE` |
-| `electrolyte` | Electrolyte Mix | `1.15` | `350` | `0` | `#34D399` |
-| `herbal_tea` | Herbal Infusion | `1.00` | `250` | `0` | `#2DD4BF` |
-| `green_tea` | Sencha Green Tea | `0.90` | `250` | `35` | `#84CC16` |
-| `matcha` | Ceremonial Matcha | `0.88` | `200` | `70` | `#4ADE80` |
-| `espresso` | Double Espresso | `0.80` | `60` | `125` | `#F59E0B` |
-| `cold_brew` | Cold Brew Coffee | `0.82` | `250` | `165` | `#FB923C` |
+### 2.1. Drink Catalog (`DrinkType` — 12 món, 100% miễn phí)
+Mỗi món có **khẩu phần mặc định riêng (`defaultVolumeMl`)** để bấm 1 chạm luôn ra liều hợp lý (sửa triệt để lỗi Espresso 250ml = 521mg!).
 
-*(Ghi chú: với `espresso` mặc định `60ml` = `125mg` caffeine; công thức chung nếu không truyền `customCaffeineMg`: `caffeineMg = Math.round((volumeMl / defaultVolumeMl) * defaultCaffeineMg)` với `defaultCaffeineMg` của bảng trên là: `water: 0`, `electrolyte: 0`, `herbal_tea: 0`, `green_tea: 35`, `matcha: 70`, `espresso: 125`, `cold_brew: 165`.)*
+| `type` | `label` | `region` | `hydrationFactor` | `defaultVolumeMl` | `defaultCaffeineMg` | `caffeineRangeMg` | `accentColor` |
+|---|---|---|---:|---:|---:|---|---|
+| `water` | Pure Water | `global` | `1.00` | `250` | `0` | `[0, 0]` | `#22D3EE` |
+| `electrolyte` | Electrolyte Mix | `global` | `1.05` | `350` | `0` | `[0, 0]` | `#34D399` |
+| `coconut_water` | Fresh Coconut Water | `vn` | `1.05` | `330` | `0` | `[0, 0]` | `#5EEAD4` |
+| `herbal_tea` | Herbal Infusion | `global` | `1.00` | `250` | `0` | `[0, 0]` | `#2DD4BF` |
+| `iced_tea_vn` | Vietnamese Iced Tea | `vn` | `0.95` | `300` | `20` | `[10, 35]` | `#A3E635` |
+| `green_tea` | Sencha Green Tea | `global` | `0.95` | `250` | `35` | `[25, 50]` | `#84CC16` |
+| `matcha` | Matcha Latte | `global` | `0.92` | `240` | `70` | `[55, 85]` | `#4ADE80` |
+| `milk_tea` | Boba Milk Tea | `vn` | `0.90` | `400` | `55` | `[35, 80]` | `#F472B6` |
+| `ca_phe_sua_da` | Phin Iced Milk Coffee | `vn` | `0.85` | `200` | `150` | `[110, 200]` | `#D97706` |
+| `bac_xiu` | Bac Xiu Coffee | `vn` | `0.90` | `220` | `75` | `[50, 105]` | `#FBBF24` |
+| `espresso` | Double Espresso | `global` | `0.85` | `60` | `125` | `[100, 150]` | `#F59E0B` |
+| `cold_brew` | Cold Brew Coffee | `global` | `0.85` | `250` | `165` | `[130, 210]` | `#FB923C` |
 
-### 2.2. Công thức Domain bắt buộc
-1. **Effective Hydration:**
-   `effectiveHydrationMl = Math.round(volumeMl * hydrationFactor)`
-2. **Caffeine Active & Decay (Half-life = 5 giờ):**
-   - Với mỗi lần uống caffeine `c0` vào thời điểm `t_intake`, tại thời điểm `t >= t_intake`:
-     `remaining(t) = c0 * Math.pow(0.5, elapsedHours / 5)`
-   - `activeCaffeineMg = Math.round(sum(remaining(now)))`
-   - `projectedAtBedtimeMg`: tổng caffeine còn lại tại giờ đi ngủ (`settings.sleepTime`, định dạng `"HH:mm"`, mặc định `"23:00"`).
-   - `caffeineStatus`:
-     - `"optimal"`: `activeCaffeineMg <= dailyLimit * 0.75 && projectedAtBedtimeMg <= 50`
-     - `"moderate"`: `activeCaffeineMg <= dailyLimit && projectedAtBedtimeMg <= 80`
-     - `"caution"`: vượt ngưỡng trên
-   - `decayCurve`: mảng 7 điểm cách nhau 2 giờ tính từ hiện tại (`+0h, +2h, +4h, +6h, +8h, +10h, +12h`), mỗi điểm `{ hourOffset: number, label: string, mg: number }`.
-3. **Eye-Break 20-20-20:**
-   - Mục tiêu trong ngày (8 tiếng làm việc): `targetBreaks = 8`.
-   - `nextBreakInSec`: số giây còn lại từ lần nghỉ gần nhất (hoặc đầu phiên) theo `settings.eyeBreakIntervalMin` (mặc định `20` phút), tối thiểu `0`.
-4. **Energy Rhythm Score (0–100):**
-   - Thành phần Hydration (`0..50` điểm): `Math.min(50, Math.round((effectiveHydrationMl / dailyWaterGoalMl) * 50))`
-   - Thành phần Eye-Break (`0..25` điểm): `Math.min(25, Math.round((completedEyeBreaks / 8) * 25))`
-   - Thành phần Caffeine Balance (`0..25` điểm): `25` nếu `optimal`, `16` nếu `moderate`, `6` nếu `caution`.
-   - Tổng: `score = clamp(0, 100, hydrationPts + eyePts + caffeinePts)`
-   - `state`:
-     - `score >= 80`: `"Peak Flow"`
-     - `score >= 55`: `"Steady Rhythm"`
-     - `score >= 30`: `"Recharge Soon"`
-     - `score < 30`: `"Low Battery"`
+- `effectiveHydrationMl = Math.round(volumeMl * hydrationFactor)` — gọi là **ước tính quy đổi bù nước (estimated hydration equivalent)**, KHÔNG gọi là "hấp thu sinh lý 100%".
+- Nếu `customCaffeineMg` không truyền: `caffeineMg = Math.round((volumeMl / defaultVolumeMl) * defaultCaffeineMg)`.
+
+### 2.2. Công thức Caffeine trung thực (3 kịch bản bán rã & cộng dồn tồn dư)
+- Mô hình hàm mũ: $C(t) = C_0 \cdot 0.5^{\Delta t / t_{1/2}}$ với 3 kịch bản:
+  - `fast3_5h` ($t_{1/2} = 3.5\text{h}$), `typical5h` ($t_{1/2} = 5.0\text{h}$), `slow7h` ($t_{1/2} = 7.0\text{h}$).
+- `activeCaffeineMg`: tính theo kịch bản `typical5h` (làm tròn nguyên).
+- `activeRangeMg`: `[active_at_3.5h, active_at_7h]` (dải bất định cho Progressive Disclosure).
+- `projectedAtBedtimeMg`: ước tính còn lại tại giờ đi ngủ theo `typical5h`.
+- `projectedRangeAtBedtimeMg`: `[bedtime_at_3.5h, bedtime_at_7h]`.
+- `caffeineStatus` (**tách biệt** tổng nạp ngày và tồn dư lúc ngủ!):
+  - `"caution"`: `totalLoggedMg > settings.caffeineLimitMg || projectedAtBedtimeMg > 80`
+  - `"moderate"`: không phải caution và `(totalLoggedMg > settings.caffeineLimitMg * 0.75 || projectedAtBedtimeMg > 50)`
+  - `"optimal"`: còn lại.
+- `safeCutoffTime` (**cộng cả caffeine tồn dư hiện tại!**):
+  - Tính giờ muộn nhất trong ngày để uống thêm 1 liều tham chiếu `125 mg` (cộng với tồn dư hiện có) vẫn giảm xuống `<= 50 mg` lúc đi ngủ (`typical5h`). Nếu tồn dư hiện tại đã khiến lúc ngủ `> 50 mg` hoặc đã qua giờ cắt, vẫn trả về `"HH:mm"` hợp lệ kèm cờ `cutoffPassed: boolean`.
+- `decayCurve`: 7 điểm cách nhau 2h (`Now, +2h .. +12h`), mỗi điểm `{ hourOffset, label, mg, lowMg, highMg }` (`lowMg` theo `3.5h`, `mg` theo `5h`, `highMg` theo `7h`).
+
+### 2.3. Nhịp theo giờ thức (Time-of-Day Pacing) & Cổng chặn Caffeine
+- Giờ thức (`settings.wakeTime`, mặc định `"07:30"`), giờ ngủ (`settings.sleepTime`, mặc định `"23:00"`).
+- `pacingFraction = clamp((nowMinutes - wakeMinutes) / plannedAwakeMinutes, 0.08, 1)` (nếu trước giờ thức thì `0.08`).
+- `expectedHydrationMl = Math.round(settings.dailyWaterGoalMl * pacingFraction)`.
+- `rhythmPercent`:
+  - Nếu chưa có log nào trong ngày (`rawVolumeMl === 0 && completedEyeBreaks === 0 && totalLoggedMg === 0`) và `pacingFraction < 0.25`: trạng thái là **`"No Data Yet"`** (không phạt đỏ Low Battery!).
+  - Nếu `caffeineStatus === "caution"`: **HARD GATE!** Trạng thái BẮT BUỘC là **`"Caffeine Caution"`**, điểm tối đa bị chặn ở `<= 60` (KHÔNG BAO GIỜ trả `"Peak Flow"`!).
+  - Ngược lại tính tiến độ nhịp theo giờ thức (0..100):
+    - Hydration pacing (`0..60`): `Math.min(60, Math.round((effectiveHydrationMl / Math.max(250, expectedHydrationMl)) * 60))`
+    - Eye-Break pacing (`0..25`): mục tiêu lũy kế theo giờ thức `expectedBreaks = Math.max(1, Math.min(8, Math.round(pacingFraction * 8)))`, `Math.min(25, Math.round((completedEyeBreaks / expectedBreaks) * 25))`
+    - Caffeine balance (`0..15`): `15` nếu `optimal`, `8` nếu `moderate`.
+    - `state`:
+      - `caffeineStatus === "caution"` → `"Caffeine Caution"`
+      - chưa có dữ liệu buổi sáng → `"No Data Yet"`
+      - `score >= 80` → `"Peak Flow"`
+      - `score >= 55` → `"Steady Rhythm"`
+      - `score >= 30` → `"Recharge Soon"`
+      - `< 30` → `"Low Battery"`
+
+### 2.4. Linh vật Bé Rái Cá Otti (`CompanionViewModel`) & Tủ phụ kiện
+- **Cách kiếm Vỏ Sò (`shells`):**
+  - Khởi tạo user mới có sẵn **`20` vỏ sò** để người dùng có thể thử mở ngay món phụ kiện đầu tiên và thấy vui lập tức!
+  - Mỗi lần log đồ uống hợp lệ: `+5` vỏ sò (tối đa `+40` vỏ sò/ngày từ đồ uống để không khuyến khích uống dồn).
+  - Mỗi lần hoàn thành nghỉ mắt 20s: `+10` vỏ sò (tối đa `+80` vỏ sò/ngày).
+  - Nếu xóa/undo đồ uống hoặc reset ngày, giữ nguyên vỏ sò & phụ kiện đã mở khóa (không trừng phạt người dùng).
+- **Cấp độ Otti (`level`):** `1 + Math.floor(totalEarnedShells / 40)` (`xp = totalEarnedShells % 40`, `nextLevelXp = 40`).
+- **Tâm trạng Otti (`mood`):**
+  - `caffeineStatus === "caution"` → `"overcaffeinated"` (ôm cốc run nhẹ, mắt thâm quầng!)
+  - vừa uống caffeine trong 90 phút gần nhất & không caution → `"zoomies"` (đeo kính hào hứng tăng tốc!)
+  - `effectiveHydrationMl >= expectedHydrationMl && effectiveHydrationMl > 0` → `"hydrated"` (bơi tung tăng vui vẻ, bong bóng sáng!)
+  - còn lại → `"chill"` (thả nổi bình yên, nhắc nhẹ uống nước)
+- **Danh mục phụ kiện (`AccessoryId`):**
+  1. `none` — Classic Otti (`0` shells, mở sẵn)
+  2. `sunglasses` — Cool Shades (`15` shells)
+  3. `headphones` — Dev Headphones (`25` shells)
+  4. `bucket_hat` — Beach Bucket Hat (`35` shells)
+  5. `leaf_crown` — Lotus Leaf Crown (`50` shells)
+  6. `boba_float` — Boba Pool Float (`70` shells)
 
 ---
 
-## 3. Shared TypeScript Models (Shape chuẩn của BFF Response)
+## 3. Shared TypeScript Models (V2)
 
 ```ts
 export type DrinkType =
   | "water"
   | "electrolyte"
+  | "coconut_water"
   | "herbal_tea"
+  | "iced_tea_vn"
   | "green_tea"
   | "matcha"
+  | "milk_tea"
+  | "ca_phe_sua_da"
+  | "bac_xiu"
   | "espresso"
   | "cold_brew";
+
+export type AccessoryId =
+  | "none"
+  | "sunglasses"
+  | "headphones"
+  | "bucket_hat"
+  | "leaf_crown"
+  | "boba_float";
+
+export type OttiMood = "chill" | "hydrated" | "zoomies" | "overcaffeinated";
+
+export type EnergyState =
+  | "Peak Flow"
+  | "Steady Rhythm"
+  | "Recharge Soon"
+  | "Low Battery"
+  | "No Data Yet"
+  | "Caffeine Caution";
 
 export interface DrinkCatalogItem {
   type: DrinkType;
   label: string;
+  region: "global" | "vn";
   hydrationFactor: number;
   defaultVolumeMl: number;
   defaultCaffeineMg: number;
+  caffeineRangeMg: [number, number];
   accentColor: string;
+}
+
+export interface AccessoryItem {
+  id: AccessoryId;
+  label: string;
+  costShells: number;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
+export interface CompanionViewModel {
+  name: "Otti";
+  species: "sea_otter";
+  mood: OttiMood;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  shells: number;
+  equippedAccessory: AccessoryId;
+  unlockedAccessories: AccessoryId[];
+  accessories: AccessoryItem[];
+  speechBubble: string;
 }
 
 export interface UserSettings {
-  dailyWaterGoalMl: number;       // default: 2400 (min 500, max 6000)
-  caffeineLimitMg: number;        // default: 300 (min 50, max 600)
+  dailyWaterGoalMl: number;       // default: 2200 (500..6000)
+  caffeineLimitMg: number;        // default: 300 (50..600)
+  wakeTime: string;               // "HH:mm", default: "07:30"
   sleepTime: string;              // "HH:mm", default: "23:00"
-  eyeBreakIntervalMin: number;    // default: 20 (min 5, max 60)
-  reminderIntervalMin: number;    // default: 45 (min 15, max 180)
+  eyeBreakIntervalMin: number;    // default: 20 (5..60)
+  reminderIntervalMin: number;    // default: 45 (15..180)
   liveActivityEnabled: boolean;   // default: true
   soundEnabled: boolean;          // default: true
-}
-
-export interface IntakeRecord {
-  id: string;
-  drinkType: DrinkType;
-  label: string;
-  volumeMl: number;
-  effectiveHydrationMl: number;
-  caffeineMg: number;
-  accentColor: string;
-  loggedAt: string;               // ISO-8601
+  onboardingCompleted: boolean;   // default: false
 }
 
 export interface DecayPoint {
   hourOffset: number;
-  label: string;                  // e.g. "Now", "+2h", "+4h"
+  label: string;
   mg: number;
-}
-
-export interface WeeklyStreakDay {
-  date: string;                   // "YYYY-MM-DD"
-  dayLabel: string;               // "Mon".."Sun"
-  hydrationPct: number;           // 0..100+
-  goalMet: boolean;
-  isToday: boolean;
-}
-
-export interface DashboardViewModel {
-  energy: {
-    score: number;                // 0..100
-    state: "Peak Flow" | "Steady Rhythm" | "Recharge Soon" | "Low Battery";
-    hydrationPoints: number;      // 0..50
-    eyeBreakPoints: number;       // 0..25
-    caffeinePoints: number;       // 0..25
-    nextActionTip: string;
-  };
-  hydration: {
-    rawVolumeMl: number;
-    effectiveHydrationMl: number;
-    goalMl: number;
-    percent: number;              // 0..100 (capped at 100 for progress bar)
-    remainingMl: number;
-    nextReminderInMin: number;
-  };
-  caffeine: {
-    totalLoggedMg: number;
-    activeCaffeineMg: number;
-    limitMg: number;
-    projectedAtBedtimeMg: number;
-    sleepTime: string;
-    safeCutoffTime: string;       // "HH:mm" recommended last coffee time
-    status: "optimal" | "moderate" | "caution";
-    decayCurve: DecayPoint[];
-  };
-  eyeBreak: {
-    completedToday: number;
-    targetToday: number;          // 8
-    intervalMin: number;
-    nextBreakInSec: number;
-    lastBreakAt: string | null;
-  };
-  weeklyStreak: WeeklyStreakDay[];
-  recentIntakes: IntakeRecord[];
-  drinkCatalog: DrinkCatalogItem[];
-  settings: UserSettings;
-}
-
-export interface LiveActivityViewModel {
-  enabled: boolean;
-  updatedAt: string;
-  dynamicIsland: {
-    minimal: {
-      hydrationPct: number;
-      accentColor: string;
-      statusIcon: "drop" | "bolt" | "eye";
-    };
-    compact: {
-      leadingText: string;        // e.g. "62%"
-      trailingText: string;       // e.g. "18m" (next eye break or drink countdown)
-      progress: number;           // 0..1
-      accentColor: string;
-    };
-    expanded: {
-      title: string;              // "PulseFlow Rhythm"
-      energyScore: number;
-      energyState: string;
-      effectiveHydrationMl: number;
-      goalMl: number;
-      hydrationPct: number;
-      activeCaffeineMg: number;
-      caffeineStatus: "optimal" | "moderate" | "caution";
-      nextEyeBreakMin: number;
-      nextDrinkReminderMin: number;
-      weeklyCompletedDays: boolean[]; // 7 booleans Mon..Sun
-      quickActionLabel: string;   // "+250ml Water"
-    };
-  };
-  lockScreen: {
-    headline: string;             // e.g. "1,480 / 2,400 ml · Peak Flow"
-    subline: string;              // e.g. "Next eye break in 14m · 78mg caffeine active"
-    hydrationPct: number;
-    energyScore: number;
-    nextBreakMin: number;
-    caffeineMg: number;
-    theme: "frosted-obsidian";
-  };
-  homeWidget: {
-    hydrationPct: number;
-    effectiveHydrationMl: number;
-    goalMl: number;
-    energyScore: number;
-    nextCountdownLabel: string;   // e.g. "Eye break · 14m"
-    quickLogDrink: {
-      drinkType: "water";
-      volumeMl: 250;
-      label: "+250ml";
-    };
-  };
+  lowMg: number;
+  highMg: number;
 }
 ```
+
+- `DashboardViewModel` giữ toàn bộ nhóm `energy`, `hydration`, `caffeine`, `eyeBreak`, `weeklyStreak`, `recentIntakes`, `drinkCatalog`, `settings` **và bổ sung**:
+  - `companion: CompanionViewModel`
+  - trong `hydration`: bổ sung `expectedByNowMl: number`
+  - trong `caffeine`: bổ sung `activeRangeMg: [number, number]`, `projectedRangeAtBedtimeMg: [number, number]`, `cutoffPassed: boolean`
+  - trong `energy`: `hydrationPoints` (`0..60`), `eyeBreakPoints` (`0..25`), `caffeinePoints` (`0..15`), `state: EnergyState`, `isInsufficientData: boolean`
+- `LiveActivityViewModel` bổ sung `companion: { name: "Otti"; mood: OttiMood; equippedAccessory: AccessoryId; shells: number; level: number }` để Dynamic Island, Lock Screen & Widget hiển thị Otti trực tiếp!
 
 ---
 
 ## 4. Danh sách Endpoints BFF (`/bff/v1/*`)
 
-### 4.1. `GET /bff/v1/health`
-Kiểm tra tình trạng sống của cả 4 tầng.
-- **Response `200`:**
-  ```json
-  {
-    "ok": true,
-    "data": {
-      "status": "healthy",
-      "service": "pulseflow-bff",
-      "layers": {
-        "bff": "ready",
-        "application": "ready",
-        "domain": "ready",
-        "infrastructure": "sqlite-ready"
-      }
-    },
-    "meta": { "timestamp": "...", "layer": "bff", "version": "v1" },
-    "error": null
-  }
-  ```
+Giữ nguyên 9 endpoints V1 + nâng cấp nhẹ và thêm **1 endpoint phụ kiện cho Otti**:
 
-### 4.2. `GET /bff/v1/landing`
-Trả về dữ liệu tổng hợp riêng cho Landing Page `/`.
-- **Response `200`:** `data` chứa:
-  ```ts
-  {
-    brand: { name: "PulseFlow"; tagline: string; version: string };
-    drinkCatalog: DrinkCatalogItem[];
-    previewLiveActivity: LiveActivityViewModel;
-    architectureSummary: Array<{ layer: string; role: string }>;
-    faqs: Array<{ question: string; answer: string }>;
-  }
-  ```
-
-### 4.3. `GET /bff/v1/dashboard`
-Trả về toàn bộ `DashboardViewModel` cho `/app`.
-- **Response `200`:** `data: DashboardViewModel`
-
-### 4.4. `GET /bff/v1/live-activity`
-Trả về `LiveActivityViewModel` tối ưu gọn nhẹ cho Dynamic Island, Lock Screen & Widget.
-- **Response `200`:** `data: LiveActivityViewModel`
-
-### 4.5. `POST /bff/v1/intakes`
-Ghi nhận một lần uống mới.
-- **Request Body:**
-  ```json
-  {
-    "drinkType": "water",
-    "volumeMl": 250,
-    "customCaffeineMg": 0
-  }
-  ```
-  - `drinkType`: bắt buộc, 1 trong 7 giá trị `DrinkType`.
-  - `volumeMl`: bắt buộc, số nguyên `20..2000`.
-  - `customCaffeineMg`: tùy chọn, số nguyên `0..600`.
-- **Response `201`:**
-  ```ts
-  {
-    intake: IntakeRecord;
-    dashboard: DashboardViewModel;
-    liveActivity: LiveActivityViewModel;
-  }
-  ```
-
-### 4.6. `DELETE /bff/v1/intakes/:id`
-Xóa (Undo) một bản ghi đồ uống. Trả `404 NOT_FOUND` nếu không tồn tại.
-- **Response `200`:**
-  ```ts
-  {
-    deletedId: string;
-    dashboard: DashboardViewModel;
-    liveActivity: LiveActivityViewModel;
-  }
-  ```
-
-### 4.7. `POST /bff/v1/eye-breaks/complete`
-Ghi nhận hoàn thành 1 lượt nghỉ mắt 20-20-20.
-- **Request Body:**
-  ```json
-  {
-    "durationSec": 20
-  }
-  ```
-  - `durationSec`: tùy chọn (mặc định `20`, số nguyên `5..300`).
-- **Response `201`:**
-  ```ts
-  {
-    eyeBreak: { id: string; durationSec: number; completedAt: string };
-    dashboard: DashboardViewModel;
-    liveActivity: LiveActivityViewModel;
-  }
-  ```
-
-### 4.8. `PATCH /bff/v1/settings`
-Cập nhật một hoặc nhiều trường trong `UserSettings` (partial update).
-- **Request Body:** bất kỳ tập con hợp lệ nào của `UserSettings`.
-- **Response `200`:**
-  ```ts
-  {
-    settings: UserSettings;
-    dashboard: DashboardViewModel;
-    liveActivity: LiveActivityViewModel;
-  }
-  ```
-
-### 4.9. `POST /bff/v1/day/reset`
-Xóa toàn bộ log uống nước và nghỉ mắt trong ngày hôm nay của user hiện tại (giữ nguyên `UserSettings`) để tiện test/demo animation từ 0%.
-- **Response `200`:**
-  ```ts
-  {
-    reset: true,
-    dashboard: DashboardViewModel;
-    liveActivity: LiveActivityViewModel;
-  }
-  ```
+1. `GET /bff/v1/health` → `{ status: "healthy", service: "pulseflow-bff", layers: { ... } }`
+2. `GET /bff/v1/landing` → `{ brand, drinkCatalog, previewLiveActivity, architectureSummary, faqs }`
+3. `GET /bff/v1/dashboard` → `DashboardViewModel` (kèm `companion`)
+4. `GET /bff/v1/live-activity` → `LiveActivityViewModel` (kèm `companion`)
+5. `POST /bff/v1/intakes` → body `{ drinkType, volumeMl, customCaffeineMg?, loggedAt? }` → `201` `{ intake, shellsEarned, dashboard, liveActivity }`
+6. `DELETE /bff/v1/intakes/:id` → `200` `{ deletedId, dashboard, liveActivity }`
+7. `POST /bff/v1/eye-breaks/complete` → body `{ durationSec? }` → `201` `{ eyeBreak, shellsEarned, dashboard, liveActivity }`
+8. `PATCH /bff/v1/settings` → partial `UserSettings` (bao gồm `wakeTime`, `onboardingCompleted`) → `200` `{ settings, dashboard, liveActivity }`
+9. `POST /bff/v1/day/reset` → `200` `{ reset: true, dashboard, liveActivity }` *(giữ nguyên `settings` + vỏ sò/phụ kiện của Otti)*
+10. **`POST /bff/v1/companion/accessories`** *(MỚI trong V2)*:
+    - Request Body: `{ "action": "unlock" | "equip", "accessoryId": AccessoryId }`
+    - `unlock`: trừ `costShells` nếu đủ sò và mở khóa + tự động trang bị luôn (nếu không đủ sò trả `400 VALIDATION_ERROR` với message `"Not enough shells"`).
+    - `equip`: trang bị phụ kiện đã mở khóa (nếu chưa mở trả `400 VALIDATION_ERROR`).
+    - Response `200`: `{ companion, dashboard, liveActivity }`
