@@ -1,4 +1,6 @@
 import type {
+  AccessoryId,
+  CompanionViewModel,
   DashboardViewModel,
   DrinkType,
   IntakeRecord,
@@ -54,16 +56,18 @@ export const bff = {
   landing: () => call<LandingViewModel>("/landing"),
   dashboard: () => call<DashboardViewModel>("/dashboard"),
   liveActivity: () => call<LiveActivityViewModel>("/live-activity"),
-  logIntake: (drinkType: DrinkType, volumeMl: number) =>
-    call<Snapshots & { intake: IntakeRecord }>("/intakes", json("POST", { drinkType, volumeMl })),
+  logIntake: (drinkType: DrinkType, volumeMl: number, customCaffeineMg?: number) =>
+    call<Snapshots & { intake: IntakeRecord; shellsEarned: number }>("/intakes", json("POST", { drinkType, volumeMl, customCaffeineMg })),
   deleteIntake: (id: string) =>
     call<Snapshots & { deletedId: string }>(`/intakes/${encodeURIComponent(id)}`, json("DELETE")),
   completeEyeBreak: (durationSec = 20) =>
-    call<Snapshots & { eyeBreak: { id: string; durationSec: number; completedAt: string } }>(
+    call<Snapshots & { eyeBreak: { id: string; durationSec: number; completedAt: string }; shellsEarned: number }>(
       "/eye-breaks/complete",
       json("POST", { durationSec }),
     ),
   updateSettings: (patch: Partial<UserSettings>) =>
     call<Snapshots & { settings: UserSettings }>("/settings", json("PATCH", patch)),
+  accessory: (action: "unlock" | "equip", accessoryId: AccessoryId) =>
+    call<Snapshots & { companion: CompanionViewModel }>("/companion/accessories", json("POST", { action, accessoryId })),
   resetDay: () => call<Snapshots & { reset: true }>("/day/reset", json("POST", {})),
 };

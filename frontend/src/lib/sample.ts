@@ -1,19 +1,25 @@
 import type { DrinkCatalogItem, LiveActivityViewModel } from "./types";
 
 // Static display fallback used ONLY by the marketing page when the BFF is unreachable.
-// Labeled "offline sample" in the UI. Values mirror the catalog table in docs/API_CONTRACT.md §2.1.
+// Labeled "offline sample" in the UI. Values mirror the V2 catalog table in docs/API_CONTRACT.md §2.1.
 export const SAMPLE_CATALOG: DrinkCatalogItem[] = [
-  { type: "water", label: "Pure Water", hydrationFactor: 1, defaultVolumeMl: 250, defaultCaffeineMg: 0, accentColor: "#22D3EE" },
-  { type: "electrolyte", label: "Electrolyte Mix", hydrationFactor: 1.15, defaultVolumeMl: 350, defaultCaffeineMg: 0, accentColor: "#34D399" },
-  { type: "herbal_tea", label: "Herbal Infusion", hydrationFactor: 1, defaultVolumeMl: 250, defaultCaffeineMg: 0, accentColor: "#2DD4BF" },
-  { type: "green_tea", label: "Sencha Green Tea", hydrationFactor: 0.9, defaultVolumeMl: 250, defaultCaffeineMg: 35, accentColor: "#84CC16" },
-  { type: "matcha", label: "Ceremonial Matcha", hydrationFactor: 0.88, defaultVolumeMl: 200, defaultCaffeineMg: 70, accentColor: "#4ADE80" },
-  { type: "espresso", label: "Double Espresso", hydrationFactor: 0.8, defaultVolumeMl: 60, defaultCaffeineMg: 125, accentColor: "#F59E0B" },
-  { type: "cold_brew", label: "Cold Brew Coffee", hydrationFactor: 0.82, defaultVolumeMl: 250, defaultCaffeineMg: 165, accentColor: "#FB923C" },
+  { type: "water", label: "Pure Water", region: "global", hydrationFactor: 1.0, defaultVolumeMl: 250, defaultCaffeineMg: 0, caffeineRangeMg: [0, 0], accentColor: "#22D3EE" },
+  { type: "electrolyte", label: "Electrolyte Mix", region: "global", hydrationFactor: 1.05, defaultVolumeMl: 350, defaultCaffeineMg: 0, caffeineRangeMg: [0, 0], accentColor: "#34D399" },
+  { type: "coconut_water", label: "Fresh Coconut Water", region: "vn", hydrationFactor: 1.05, defaultVolumeMl: 330, defaultCaffeineMg: 0, caffeineRangeMg: [0, 0], accentColor: "#5EEAD4" },
+  { type: "herbal_tea", label: "Herbal Infusion", region: "global", hydrationFactor: 1.0, defaultVolumeMl: 250, defaultCaffeineMg: 0, caffeineRangeMg: [0, 0], accentColor: "#2DD4BF" },
+  { type: "iced_tea_vn", label: "Vietnamese Iced Tea", region: "vn", hydrationFactor: 0.95, defaultVolumeMl: 300, defaultCaffeineMg: 20, caffeineRangeMg: [10, 35], accentColor: "#A3E635" },
+  { type: "green_tea", label: "Sencha Green Tea", region: "global", hydrationFactor: 0.95, defaultVolumeMl: 250, defaultCaffeineMg: 35, caffeineRangeMg: [25, 50], accentColor: "#84CC16" },
+  { type: "matcha", label: "Matcha Latte", region: "global", hydrationFactor: 0.92, defaultVolumeMl: 240, defaultCaffeineMg: 70, caffeineRangeMg: [55, 85], accentColor: "#4ADE80" },
+  { type: "milk_tea", label: "Boba Milk Tea", region: "vn", hydrationFactor: 0.9, defaultVolumeMl: 400, defaultCaffeineMg: 55, caffeineRangeMg: [35, 80], accentColor: "#F472B6" },
+  { type: "ca_phe_sua_da", label: "Phin Iced Milk Coffee", region: "vn", hydrationFactor: 0.85, defaultVolumeMl: 200, defaultCaffeineMg: 150, caffeineRangeMg: [110, 200], accentColor: "#D97706" },
+  { type: "bac_xiu", label: "Bac Xiu Coffee", region: "vn", hydrationFactor: 0.9, defaultVolumeMl: 220, defaultCaffeineMg: 75, caffeineRangeMg: [50, 105], accentColor: "#FBBF24" },
+  { type: "espresso", label: "Double Espresso", region: "global", hydrationFactor: 0.85, defaultVolumeMl: 60, defaultCaffeineMg: 125, caffeineRangeMg: [100, 150], accentColor: "#F59E0B" },
+  { type: "cold_brew", label: "Cold Brew Coffee", region: "global", hydrationFactor: 0.85, defaultVolumeMl: 250, defaultCaffeineMg: 165, caffeineRangeMg: [130, 210], accentColor: "#FB923C" },
 ];
 
 export const SAMPLE_LIVE: LiveActivityViewModel = {
   enabled: true,
+  companion: { name: "Otti", mood: "hydrated", equippedAccessory: "sunglasses", shells: 35, level: 2 },
   updatedAt: "2026-12-07T09:55:00.000Z",
   dynamicIsland: {
     minimal: { hydrationPct: 62, accentColor: "#22D3EE", statusIcon: "drop" },

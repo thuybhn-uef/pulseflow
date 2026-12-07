@@ -25,7 +25,8 @@ import { useEffect, useState } from "react";
 import { bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import { SAMPLE_CATALOG, SAMPLE_LIVE } from "@/lib/sample";
-import type { LandingViewModel } from "@/lib/types";
+import type { DrinkCatalogItem, DrinkType, LandingViewModel } from "@/lib/types";
+import { OttiAvatar, type OttiDisplayMood } from "./otti";
 import { DynamicIsland, PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, Ring, SectionTitle } from "./ui";
 
@@ -85,6 +86,7 @@ export default function Landing() {
     <main className="relative overflow-x-clip">
       <Nav source={source} />
       <Hero live={live} tagline={data?.brand.tagline} />
+      <BedtimeEstimator catalog={catalog} />
       <Showcase live={live} source={source} />
       <Pillars catalog={catalog} />
       <Architecture layers={data?.architectureSummary?.length ? data.architectureSummary : FALLBACK_ARCH} />
@@ -288,6 +290,119 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
   );
 }
 
+/* ---------------- Caffeine bedtime estimator ---------------- */
+
+// Illustrative client-side estimate for the marketing page only; /app uses the BFF's numbers.
+const HALF_LIVES = [3.5, 5, 7] as const;
+const fmtHour = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
+
+function BedtimeEstimator({ catalog }: { catalog: DrinkCatalogItem[] }) {
+  const { t, drink, lang } = useLanguage();
+  const caffeinated = catalog
+    .filter((d) => d.defaultCaffeineMg > 0)
+    .sort((a, b) => (a.region === b.region ? 0 : (a.region === "vn") === (lang === "vi") ? -1 : 1));
+  const [type, setType] = useState<DrinkType>("ca_phe_sua_da");
+  const [cups, setCups] = useState(1);
+  const [drinkAt, setDrinkAt] = useState(15);
+  const [bed, setBed] = useState(23);
+  const d = caffeinated.find((x) => x.type === type) ?? caffeinated[0];
+  if (!d) return null;
+  const mg0 = d.defaultCaffeineMg * cups;
+  const dt = Math.max(0, bed - drinkAt);
+  const [lo, mid, hi] = HALF_LIVES.map((h) => Math.round(mg0 * 0.5 ** (dt / h)));
+  const verdict = mid <= 30 ? "ok" : mid <= 50 ? "mid" : "high";
+  const mood: OttiDisplayMood = verdict === "ok" ? "hydrated" : verdict === "mid" ? "zoomies" : "overcaffeinated";
+  const color = verdict === "ok" ? "#34D399" : verdict === "mid" ? "#F59E0B" : "#F43F5E";
+  const scale = Math.max(100, hi * 1.2);
+  const pct = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
+  const label = "text-[11px] font-semibold uppercase tracking-wider text-slate-400";
+
+  return (
+    <section id="estimator" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
+      <SectionTitle eyebrow={t.estimator.eyebrow} title={t.estimator.title} sub={t.estimator.sub} />
+      <div className="glass mx-auto mt-12 grid max-w-4xl gap-8 rounded-[32px] p-6 sm:p-8 md:grid-cols-2">
+        <div className="space-y-5">
+          <div>
+            <p className={label}>{t.estimator.drink}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {caffeinated.map((x) => (
+                <button
+                  key={x.type}
+                  type="button"
+                  onClick={() => setType(x.type)}
+                  className={`rounded-full px-3 py-1.5 text-xs transition ${x.type === d.type ? "font-semibold text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
+                  style={x.type === d.type ? { background: x.accentColor } : undefined}
+                >
+                  {drink(x.type, x.label)} · ~{x.defaultCaffeineMg}mg
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between">
+            <p className={label}>{t.estimator.cups}</p>
+            <div className="flex items-center gap-2">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setCups(n)}
+                  className={`h-8 w-8 rounded-full text-sm font-semibold transition ${cups === n ? "bg-white text-slate-950" : "bg-white/5 text-slate-300"}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="block">
+            <span className="flex justify-between">
+              <span className={label}>{t.estimator.when}</span>
+              <span className="font-mono text-sm text-amber-300">{fmtHour(drinkAt)}</span>
+            </span>
+            <input type="range" min={6} max={22} step={0.5} value={drinkAt} onChange={(e) => setDrinkAt(Number(e.target.value))} className="mt-2 w-full" />
+          </label>
+          <label className="block">
+            <span className="flex justify-between">
+              <span className={label}>{t.estimator.bed}</span>
+              <span className="font-mono text-sm text-violet-300">{fmtHour(bed)}</span>
+            </span>
+            <input type="range" min={20} max={26} step={0.5} value={bed} onChange={(e) => setBed(Number(e.target.value))} className="mt-2 w-full" />
+          </label>
+        </div>
+        <div className="flex flex-col justify-center rounded-3xl bg-black/25 p-6">
+          <div className="flex items-center gap-3">
+            <OttiAvatar mood={mood} accessory="none" size={56} ring={color} />
+            <div>
+              <p className="text-xs text-slate-400">{t.estimator.left}</p>
+              <p className="font-display text-4xl font-semibold tabular-nums text-white" aria-live="polite">
+                ~{mid}
+                <span className="text-base font-normal text-slate-400"> mg</span>
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {t.estimator.typical} · {t.estimator.range(lo, hi)}
+              </p>
+            </div>
+          </div>
+          <div className="relative mt-6 h-3 rounded-full bg-white/5">
+            <motion.div className="absolute h-full rounded-full" style={{ background: `${color}55` }} animate={{ left: pct(lo), width: `calc(${pct(hi)} - ${pct(lo)})` }} />
+            <motion.span className="absolute -top-1 h-5 w-1 rounded-full" style={{ background: color }} animate={{ left: pct(mid) }} />
+            <span className="absolute -top-2 h-7 w-px bg-violet-300/70" style={{ left: pct(50) }} />
+            <span className="absolute top-5 -translate-x-1/2 whitespace-nowrap text-[10px] text-violet-300" style={{ left: pct(50) }}>
+              50mg
+            </span>
+          </div>
+          <p className="mt-8 text-sm font-medium" style={{ color }}>
+            {t.estimator[verdict]}
+          </p>
+          <p className="mt-3 text-[11px] leading-snug text-slate-500">{t.studio.disclaimer}</p>
+          <Link href="/app" className="mt-5 inline-flex w-fit items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">
+            {t.estimator.cta} <ArrowRight size={16} />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------------- Live Activity Showcase ---------------- */
 
 function Showcase({ live, source }: { live: typeof SAMPLE_LIVE; source: Source }) {
@@ -375,7 +490,7 @@ function HydrationCard({ catalog }: { catalog: typeof SAMPLE_CATALOG }) {
                 className="h-full rounded-full"
                 style={{ background: d.accentColor }}
                 initial={{ width: 0 }}
-                whileInView={{ width: `${(d.hydrationFactor / 1.15) * 100}%` }}
+                whileInView={{ width: `${(d.hydrationFactor / 1.05) * 100}%` }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.06, duration: 0.7 }}
               />
@@ -475,9 +590,9 @@ function EyeBreakCard() {
 function ScoreCard() {
   const { t } = useLanguage();
   const parts = [
-    { pts: 50, c: ACCENT.hydra },
+    { pts: 60, c: ACCENT.hydra },
     { pts: 25, c: ACCENT.eye },
-    { pts: 25, c: ACCENT.caff },
+    { pts: 15, c: ACCENT.caff },
   ].map((p, i) => ({ ...p, ...t.pillars.parts[i] }));
   return (
     <BentoCard className="md:col-span-4">

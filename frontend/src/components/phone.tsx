@@ -6,13 +6,17 @@ import Link from "next/link";
 import { useId } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { LiveActivityViewModel } from "@/lib/types";
+import { OttiAvatar, type OttiDisplayMood } from "./otti";
 import { ACCENT, Ring, caffeineTone, fmtMl } from "./ui";
 
 export type IslandMode = "minimal" | "compact" | "expanded";
 export type PhoneScreen = "app" | "lock" | "home";
 
 const spring = { type: "spring", stiffness: 380, damping: 32 } as const;
-const statusIcons = { drop: Droplet, bolt: Zap, eye: Eye };
+/** Otti's live mood/accessory for the phone surfaces; `override` lets /app show "resting" during a break. */
+function useOtti(live: LiveActivityViewModel, override?: OttiDisplayMood) {
+  return { mood: override ?? live.companion?.mood ?? "chill", accessory: live.companion?.equippedAccessory ?? "none" } as const;
+}
 
 /* ---------------- Dynamic Island ---------------- */
 
@@ -22,16 +26,18 @@ export function DynamicIsland({
   onModeChange,
   onQuickLog,
   busy,
+  ottiMood,
 }: {
   live: LiveActivityViewModel;
   mode: IslandMode;
   onModeChange: (m: IslandMode) => void;
   onQuickLog?: () => void;
   busy?: boolean;
+  ottiMood?: OttiDisplayMood;
 }) {
   const next: Record<IslandMode, IslandMode> = { minimal: "compact", compact: "expanded", expanded: "minimal" };
   const { minimal, compact, expanded } = live.dynamicIsland;
-  const StatusIcon = statusIcons[minimal.statusIcon];
+  const otti = useOtti(live, ottiMood);
   const { t, tr } = useLanguage();
 
   if (!live.enabled) {
@@ -70,7 +76,7 @@ export function DynamicIsland({
               className="flex h-[34px] items-center justify-between px-2.5"
             >
               <span className="flex items-center gap-1.5">
-                <Ring value={compact.progress} size={20} stroke={3} color={compact.accentColor} />
+                <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={24} ring={compact.accentColor} />
                 <span className="text-[13px] font-semibold tabular-nums" style={{ color: compact.accentColor }}>
                   {compact.leadingText}
                 </span>
@@ -91,7 +97,10 @@ export function DynamicIsland({
               className="p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr(expanded.title)}</span>
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={22} />
+                  {tr(expanded.title)}
+                </span>
                 <span className="text-[11px] text-slate-400">{tr(expanded.energyState)}</span>
               </div>
               <div className="mt-3 flex items-center gap-3">
@@ -140,8 +149,8 @@ export function DynamicIsland({
             aria-label={t.phone.hydrationAria(minimal.hydrationPct)}
             className="grid h-[34px] w-[34px] place-items-center rounded-full bg-black"
           >
-            <Ring value={minimal.hydrationPct / 100} size={26} stroke={3} color={minimal.accentColor}>
-              <StatusIcon size={11} color={minimal.accentColor} />
+            <Ring value={minimal.hydrationPct / 100} size={30} stroke={2.5} color={minimal.accentColor}>
+              <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={22} />
             </Ring>
           </motion.button>
         )}
@@ -190,8 +199,9 @@ function QuickAction({ label, onQuickLog, busy }: { label: string; onQuickLog?: 
 
 /* ---------------- Lock Screen ---------------- */
 
-export function LockScreenActivity({ live }: { live: LiveActivityViewModel }) {
+export function LockScreenActivity({ live, ottiMood }: { live: LiveActivityViewModel; ottiMood?: OttiDisplayMood }) {
   const ls = live.lockScreen;
+  const otti = useOtti(live, ottiMood);
   const tone = caffeineTone[live.dynamicIsland.expanded.caffeineStatus];
   const { t, tr } = useLanguage();
   // Rebuilt from structured fields so the copy follows the UI language (BFF sends English).
@@ -209,8 +219,8 @@ export function LockScreenActivity({ live }: { live: LiveActivityViewModel }) {
           className="glass mb-24 w-full rounded-[26px] p-4 text-white"
         >
           <div className="flex items-center gap-3">
-            <Ring value={ls.hydrationPct / 100} size={50} stroke={5} color={ACCENT.hydra}>
-              <Droplet size={16} className="text-cyan-300" />
+            <Ring value={ls.hydrationPct / 100} size={50} stroke={4} color={ACCENT.hydra}>
+              <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={38} />
             </Ring>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold">{headline}</p>
@@ -246,11 +256,11 @@ export function LockScreenActivity({ live }: { live: LiveActivityViewModel }) {
 
 const APP_TINTS = ["#1e293b", "#0f766e", "#4c1d95", "#7c2d12", "#164e63", "#3f3f46", "#1e3a8a", "#831843"];
 
-export function HomeScreen({ live, onQuickLog, busy }: { live: LiveActivityViewModel; onQuickLog?: () => void; busy?: boolean }) {
+export function HomeScreen({ live, onQuickLog, busy, ottiMood }: { live: LiveActivityViewModel; onQuickLog?: () => void; busy?: boolean; ottiMood?: OttiDisplayMood }) {
   return (
     <div className="grid grid-cols-4 gap-x-4 gap-y-5 px-5 pt-16">
       <div className="col-span-2 row-span-2">
-        <SquareWidget live={live} onQuickLog={onQuickLog} busy={busy} />
+        <SquareWidget live={live} onQuickLog={onQuickLog} busy={busy} ottiMood={ottiMood} />
       </div>
       {Array.from({ length: 12 }, (_, i) => (
         <div key={i} className="flex flex-col items-center gap-1">
@@ -262,8 +272,9 @@ export function HomeScreen({ live, onQuickLog, busy }: { live: LiveActivityViewM
   );
 }
 
-export function SquareWidget({ live, onQuickLog, busy }: { live: LiveActivityViewModel; onQuickLog?: () => void; busy?: boolean }) {
+export function SquareWidget({ live, onQuickLog, busy, ottiMood }: { live: LiveActivityViewModel; onQuickLog?: () => void; busy?: boolean; ottiMood?: OttiDisplayMood }) {
   const w = live.homeWidget;
+  const otti = useOtti(live, ottiMood);
   const pct = Math.min(100, w.hydrationPct);
   const { t } = useLanguage();
   const btn =
@@ -283,9 +294,9 @@ export function SquareWidget({ live, onQuickLog, busy }: { live: LiveActivityVie
       </motion.div>
       <div className="relative z-10 flex items-center justify-between text-[10px] font-semibold text-cyan-200">
         <span className="flex items-center gap-1"><Droplet size={11} /> PulseFlow</span>
-        <span className="tabular-nums text-white/80">⚡{w.energyScore}</span>
+        <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={30} ring="rgb(165 243 252 / 0.6)" />
       </div>
-      <p className="relative z-10 mt-0.5 font-display text-2xl font-bold leading-tight tabular-nums">{w.hydrationPct}%</p>
+      <p className="relative z-10 -mt-1 font-display text-2xl font-bold leading-tight tabular-nums">{w.hydrationPct}%</p>
       <p className="relative z-10 text-[10px] text-slate-300">
         {fmtMl(w.effectiveHydrationMl)} / {fmtMl(w.goalMl)} ml
       </p>
@@ -339,6 +350,7 @@ export function PhoneStudio({
   onQuickLog,
   busy,
   appScreen,
+  ottiMood,
 }: {
   live: LiveActivityViewModel;
   screen: PhoneScreen;
@@ -347,6 +359,7 @@ export function PhoneStudio({
   onModeChange: (m: IslandMode) => void;
   onQuickLog?: () => void;
   busy?: boolean;
+  ottiMood?: OttiDisplayMood;
   /** Content shown under the island on the "app" screen. */
   appScreen?: React.ReactNode;
 }) {
@@ -372,7 +385,7 @@ export function PhoneStudio({
             {screen === "lock" ? (
               <div className="mx-auto h-[34px] w-[118px] rounded-full bg-black" />
             ) : (
-              <DynamicIsland live={live} mode={mode} onModeChange={onModeChange} onQuickLog={onQuickLog} busy={busy} />
+              <DynamicIsland live={live} mode={mode} onModeChange={onModeChange} onQuickLog={onQuickLog} busy={busy} ottiMood={ottiMood} />
             )}
           </LayoutGroup>
         </div>
@@ -385,8 +398,8 @@ export function PhoneStudio({
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.28 }}
           >
-            {screen === "lock" && <LockScreenActivity live={live} />}
-            {screen === "home" && <HomeScreen live={live} onQuickLog={onQuickLog} busy={busy} />}
+            {screen === "lock" && <LockScreenActivity live={live} ottiMood={ottiMood} />}
+            {screen === "home" && <HomeScreen live={live} onQuickLog={onQuickLog} busy={busy} ottiMood={ottiMood} />}
             {screen === "app" && <div className="h-full overflow-hidden px-5 pt-[228px]">{appScreen ?? <DefaultAppScreen live={live} />}</div>}
           </motion.div>
         </AnimatePresence>

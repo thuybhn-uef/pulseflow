@@ -1,30 +1,65 @@
-// Mirrors docs/API_CONTRACT.md §3 — do not diverge without Coordinator approval.
+// Mirrors docs/API_CONTRACT.md V2 §3.
 export type DrinkType =
   | "water"
   | "electrolyte"
+  | "coconut_water"
   | "herbal_tea"
+  | "iced_tea_vn"
   | "green_tea"
   | "matcha"
+  | "milk_tea"
+  | "ca_phe_sua_da"
+  | "bac_xiu"
   | "espresso"
   | "cold_brew";
+
+export type AccessoryId = "none" | "sunglasses" | "headphones" | "bucket_hat" | "leaf_crown" | "boba_float";
+
+export type OttiMood = "chill" | "hydrated" | "zoomies" | "overcaffeinated";
 
 export interface DrinkCatalogItem {
   type: DrinkType;
   label: string;
+  region: "global" | "vn";
   hydrationFactor: number;
   defaultVolumeMl: number;
   defaultCaffeineMg: number;
+  caffeineRangeMg: [number, number];
   accentColor: string;
+}
+
+export interface AccessoryItem {
+  id: AccessoryId;
+  label: string;
+  costShells: number;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
+export interface CompanionViewModel {
+  name: "Otti";
+  species: "sea_otter";
+  mood: OttiMood;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  shells: number;
+  equippedAccessory: AccessoryId;
+  unlockedAccessories: AccessoryId[];
+  accessories: AccessoryItem[];
+  speechBubble: string;
 }
 
 export interface UserSettings {
   dailyWaterGoalMl: number;
   caffeineLimitMg: number;
+  wakeTime: string;
   sleepTime: string;
   eyeBreakIntervalMin: number;
   reminderIntervalMin: number;
   liveActivityEnabled: boolean;
   soundEnabled: boolean;
+  onboardingCompleted: boolean;
 }
 
 export interface IntakeRecord {
@@ -42,6 +77,8 @@ export interface DecayPoint {
   hourOffset: number;
   label: string;
   mg: number;
+  lowMg: number;
+  highMg: number;
 }
 
 export interface WeeklyStreakDay {
@@ -52,7 +89,7 @@ export interface WeeklyStreakDay {
   isToday: boolean;
 }
 
-export type EnergyState = "Peak Flow" | "Steady Rhythm" | "Recharge Soon" | "Low Battery";
+export type EnergyState = "Peak Flow" | "Steady Rhythm" | "Recharge Soon" | "Low Battery" | "No Data Yet" | "Caffeine Caution";
 export type CaffeineStatus = "optimal" | "moderate" | "caution";
 
 export interface DashboardViewModel {
@@ -62,6 +99,7 @@ export interface DashboardViewModel {
     hydrationPoints: number;
     eyeBreakPoints: number;
     caffeinePoints: number;
+    isInsufficientData: boolean;
     nextActionTip: string;
   };
   hydration: {
@@ -70,15 +108,19 @@ export interface DashboardViewModel {
     goalMl: number;
     percent: number;
     remainingMl: number;
+    expectedByNowMl: number;
     nextReminderInMin: number;
   };
   caffeine: {
     totalLoggedMg: number;
     activeCaffeineMg: number;
+    activeRangeMg: [number, number];
     limitMg: number;
     projectedAtBedtimeMg: number;
+    projectedRangeAtBedtimeMg: [number, number];
     sleepTime: string;
     safeCutoffTime: string;
+    cutoffPassed: boolean;
     status: CaffeineStatus;
     decayCurve: DecayPoint[];
   };
@@ -93,10 +135,12 @@ export interface DashboardViewModel {
   recentIntakes: IntakeRecord[];
   drinkCatalog: DrinkCatalogItem[];
   settings: UserSettings;
+  companion: CompanionViewModel;
 }
 
 export interface LiveActivityViewModel {
   enabled: boolean;
+  companion: { name: "Otti"; mood: OttiMood; equippedAccessory: AccessoryId; shells: number; level: number };
   updatedAt: string;
   dynamicIsland: {
     minimal: {
