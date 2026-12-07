@@ -1,5 +1,7 @@
 import type {
   AccessoryId,
+  AuthMeResponse,
+  AuthMutationResponse,
   CompanionViewModel,
   DailyTaskRecord,
   DashboardViewModel,
@@ -33,6 +35,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: init?.body ? { "Content-Type": "application/json" } : undefined,
       cache: "no-store",
+      // V4: the HttpOnly `pf_session` cookie must travel cross-origin (:3005 → :3001).
+      credentials: "include",
     });
   } catch {
     throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${BFF_URL}`);
@@ -78,4 +82,16 @@ export const bff = {
     call<Snapshots & { task: DailyTaskRecord; shellsEarned: number }>(`/tasks/${encodeURIComponent(id)}`, json("PATCH", patch)),
   deleteTask: (id: string) => call<Snapshots & { deletedId: string }>(`/tasks/${encodeURIComponent(id)}`, json("DELETE")),
   resetDay: () => call<Snapshots & { reset: true }>("/day/reset", json("POST", {})),
+  // V4 auth
+  authMe: () => call<AuthMeResponse>("/auth/me"),
+  register: (body: { name: string; email: string; password: string }) =>
+    call<AuthMutationResponse>("/auth/register", json("POST", body)),
+  login: (body: { email: string; password: string }) => call<AuthMutationResponse>("/auth/login", json("POST", body)),
+  logout: () => call<{ loggedOut: true }>("/auth/logout", json("POST", {})),
 };
+
+/** Full-page OAuth entry points (fallback when /auth/me has not answered yet). */
+export const OAUTH_URL = {
+  google: `${BFF_URL}/bff/v1/auth/google`,
+  facebook: `${BFF_URL}/bff/v1/auth/facebook`,
+} as const;
