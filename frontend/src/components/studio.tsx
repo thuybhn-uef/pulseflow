@@ -20,6 +20,7 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
+  Share2,
   Shell,
   SlidersHorizontal,
   Smartphone,
@@ -32,7 +33,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
-import type { AccessoryId, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
+import type { AccessoryId, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
+import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
 import { FALLBACK_COMPANION, OttiAquarium, OttiAvatar, ShellWardrobe, type OttiDisplayMood } from "./otti";
 import { PhoneStudio, Segmented, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, Ring, caffeineTone, fmtMl } from "./ui";
@@ -69,6 +71,10 @@ export default function Studio() {
   const [paused, setPaused] = useState(false);
   const [demo, setDemo] = useState(false);
   const [onboardDismissed, setOnboardDismissed] = useState(true);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const [nudge, setNudge] = useState(false);
+  const [breakMode, setBreakMode] = useState<BreakMode>("eye");
   const { t, tr, drink } = useLanguage();
   const errText = useCallback(
     (e: unknown) =>
@@ -130,13 +136,40 @@ export default function Studio() {
   );
 
   const shellsNote = (n?: number) => (n ? t.otti.shellsEarned(n) : "");
-  const logDrink = (type: DrinkType, ml: number, mg?: number) =>
+  const logDrink = (type: DrinkType, ml: number, mg?: number, sugarG?: number) =>
     run(
-      () => bff.logIntake(type, ml, mg),
+      () => bff.logIntake(type, ml, mg, sugarG),
       (r) => t.studio.toastLogged(r.intake.volumeMl, drink(r.intake.drinkType, r.intake.label)) + shellsNote(r.shellsEarned),
     );
   const quickWater = () => logDrink("water", 250);
-  const completeEye = (msg: string) => run(() => bff.completeEyeBreak(20), (r) => msg + shellsNote(r.shellsEarned));
+  const completeEye = (msg: string, sec = 20) => run(() => bff.completeEyeBreak(sec), (r) => msg + shellsNote(r.shellsEarned));
+
+  // V3 desk focus: timer state lives here so Otti, the tab title and the Dynamic Island all follow it.
+  const focusTask = dash?.tasks?.find((x) => x.id === focusTaskId && !x.done) ?? null;
+  const timer = useFocusTimer((elapsedSec) => {
+    const min = Math.min(120, Math.max(1, Math.round(elapsedSec / 60)));
+    if (dash?.settings.soundEnabled) chime();
+    run(
+      () => bff.completeFocus({ durationMin: min, ...(focusTask ? { taskId: focusTask.id, taskTitle: focusTask.title } : {}) }),
+      (r) => t.desk.toastFocus(min) + shellsNote(r.shellsEarned),
+    ).then((r) => r && setNudge(true));
+  });
+  const focusClock = timer.active ? fmtClock(timer.remaining) : null;
+  const addTask = async (title: string) => !!(await run(() => bff.createTask(title), () => t.desk.toastTaskAdded));
+  const toggleTask = async (task: DailyTaskRecord) =>
+    !!(await run(
+      () => bff.updateTask(task.id, { done: !task.done }),
+      (r) => (task.done ? t.desk.toastTaskUndone : t.desk.toastTaskDone) + shellsNote(r.shellsEarned),
+    ));
+  const deleteTask = (task: DailyTaskRecord) => {
+    if (task.id === focusTaskId) setFocusTaskId(null);
+    run(() => bff.deleteTask(task.id), () => t.desk.toastTaskDeleted);
+  };
+  const goStretch = () => {
+    setNudge(false);
+    setBreakMode("stretch");
+    document.getElementById("breaks")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   const onAccessory = (action: "unlock" | "equip", id: AccessoryId) => {
     const name = t.otti.accessories[id];
     return run(() => bff.accessory(action, id), () => (action === "unlock" ? t.otti.toastUnlocked(name) : t.otti.toastEquipped(name)));
@@ -160,7 +193,7 @@ export default function Studio() {
     const id = setInterval(() => setNextSec((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
   }, []);
-  const alerts = useDesktopAlerts({ nextSec, paused, resting, soundEnabled: dash?.settings.soundEnabled ?? false, loaded: !!dash });
+  const alerts = useDesktopAlerts({ nextSec, paused, resting, focusClock, soundEnabled: dash?.settings.soundEnabled ?? false, loaded: !!dash });
 
   if (!dash || !live)
     return (
@@ -171,7 +204,7 @@ export default function Studio() {
     );
 
   const companion = dash.companion ?? FALLBACK_COMPANION;
-  const ottiMood: OttiDisplayMood = resting ? "resting" : companion.mood;
+  const ottiMood: OttiDisplayMood = resting ? "resting" : timer.running ? "focusing" : companion.mood;
   const showOnboarding = !dash.settings.onboardingCompleted && !onboardDismissed;
 
   return (
@@ -205,6 +238,14 @@ export default function Studio() {
             />
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-400 to-cyan-300 px-3 text-xs font-bold text-slate-950 transition hover:brightness-110"
+              aria-label={t.desk.share}
+            >
+              <Share2 size={15} /> <span className="hidden sm:inline">{t.desk.share}</span>
+            </button>
             <LangSwitch />
             <button
               type="button"
@@ -221,16 +262,36 @@ export default function Studio() {
       <main className="mx-auto grid max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:py-10">
         <section className={`space-y-5 ${tab === "app" ? "" : "hidden lg:block"}`}>
           <OttiHero dash={dash} mood={ottiMood} busy={busy} onLog={logDrink} />
+          <AnimatePresence>
+            {nudge && <BreakNudge busy={busy} onWater={() => quickWater().then((r) => r && setNudge(false))} onStretch={goStretch} onDismiss={() => setNudge(false)} />}
+          </AnimatePresence>
+          <div className="grid gap-4 md:grid-cols-2">
+            <FocusDeskCard timer={timer} task={focusTask} dash={dash} />
+            <TopTasksCard
+              tasks={dash.tasks ?? []}
+              selectedId={focusTask?.id ?? null}
+              onSelect={setFocusTaskId}
+              onAdd={addTask}
+              onToggle={toggleTask}
+              onDelete={deleteTask}
+              busy={busy}
+            />
+          </div>
+          <SoundscapeMixer />
           <div className="grid gap-4 md:grid-cols-3">
             <HydrationCard dash={dash} />
             <CaffeineCard dash={dash} />
-            <EyeBreakCard
-              dash={dash}
-              nextSec={nextSec}
-              soundEnabled={dash.settings.soundEnabled}
-              onRunningChange={setResting}
-              onComplete={() => completeEye(t.studio.toastEyeLogged)}
-            />
+            <div id="breaks" className="scroll-mt-24">
+              <EyeBreakCard
+                dash={dash}
+                nextSec={nextSec}
+                mode={breakMode}
+                onModeChange={setBreakMode}
+                soundEnabled={dash.settings.soundEnabled}
+                onRunningChange={setResting}
+                onComplete={(sec) => completeEye(sec === 45 ? t.desk.toastStretch : t.studio.toastEyeLogged, sec)}
+              />
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-[1.5fr_1fr]">
             <Timeline dash={dash} busy={busy} onUndo={(id) => run(() => bff.deleteIntake(id), () => t.studio.toastRemoved)} />
@@ -257,6 +318,7 @@ export default function Studio() {
             onQuickLog={quickWater}
             busy={busy}
             ottiMood={ottiMood}
+            focusClock={focusClock}
             appScreen={<MiniApp dash={dash} mood={ottiMood} />}
           />
           <div className="mx-auto mt-6 max-w-[360px]">
@@ -302,6 +364,7 @@ export default function Studio() {
           />
         )}
       </AnimatePresence>
+      <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} dash={dash} />
       <Toasts toasts={toasts} />
     </div>
   );
@@ -311,7 +374,21 @@ export default function Studio() {
 
 type NotifState = NotificationPermission | "unsupported";
 
-function useDesktopAlerts({ nextSec, paused, resting, soundEnabled, loaded }: { nextSec: number; paused: boolean; resting: boolean; soundEnabled: boolean; loaded: boolean }) {
+function useDesktopAlerts({
+  nextSec,
+  paused,
+  resting,
+  focusClock,
+  soundEnabled,
+  loaded,
+}: {
+  nextSec: number;
+  paused: boolean;
+  resting: boolean;
+  focusClock: string | null;
+  soundEnabled: boolean;
+  loaded: boolean;
+}) {
   const { t } = useLanguage();
   const [perm, setPerm] = useState<NotifState>("default");
   useEffect(() => setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission), []);
@@ -335,8 +412,14 @@ function useDesktopAlerts({ nextSec, paused, resting, soundEnabled, loaded }: { 
   // Live countdown in the browser tab title.
   useEffect(() => {
     if (!loaded) return;
-    document.title = paused ? t.alerts.tabPaused : resting || nextSec > 0 ? `${fmtClock(nextSec)} · Otti · PulseFlow` : t.alerts.tabDue;
-  }, [nextSec, paused, resting, loaded, t]);
+    document.title = focusClock
+      ? `🎯 ${focusClock} · Otti · PulseFlow`
+      : paused
+        ? t.alerts.tabPaused
+        : resting || nextSec > 0
+          ? `${fmtClock(nextSec)} · Otti · PulseFlow`
+          : t.alerts.tabDue;
+  }, [nextSec, paused, resting, focusClock, loaded, t]);
   useEffect(() => {
     const original = document.title;
     return () => {
@@ -751,6 +834,7 @@ function CaffeineCard({ dash }: { dash: DashboardViewModel }) {
         </div>
         <div className="col-span-2"><dt className="text-slate-500">{t.studio.loggedToday}</dt><dd className="tabular-nums text-slate-200">{c.totalLoggedMg} / {c.limitMg} mg</dd></div>
       </dl>
+      <SugarPill dash={dash} />
       <button
         type="button"
         aria-expanded={open}
@@ -808,25 +892,28 @@ function chime() {
   }
 }
 
-function fmtClock(sec: number) {
-  const s = Math.max(0, Math.round(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
+type BreakMode = "eye" | "stretch";
+const BREAK_SEC: Record<BreakMode, number> = { eye: 20, stretch: 45 };
 
 function EyeBreakCard({
   dash,
   nextSec,
+  mode,
+  onModeChange,
   onComplete,
   onRunningChange,
   soundEnabled,
 }: {
   dash: DashboardViewModel;
   nextSec: number;
-  onComplete: () => Promise<unknown>;
+  mode: BreakMode;
+  onModeChange: (m: BreakMode) => void;
+  onComplete: (durationSec: number) => Promise<unknown>;
   onRunningChange: (running: boolean) => void;
   soundEnabled: boolean;
 }) {
   const eb = dash.eyeBreak;
+  const dur = BREAK_SEC[mode];
   // Deadline-based so throttled/background timers can't stretch the 20 seconds.
   const [endAt, setEndAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
@@ -837,8 +924,8 @@ function EyeBreakCard({
     setEndAt(v === null ? null : t + v * 1000);
   };
   const completing = useRef(false);
-  const done = useRef({ onComplete, soundEnabled });
-  done.current = { onComplete, soundEnabled };
+  const done = useRef({ onComplete, soundEnabled, dur });
+  done.current = { onComplete, soundEnabled, dur };
   useEffect(() => {
     onRunningChange(endAt !== null);
   }, [endAt, onRunningChange]);
@@ -851,7 +938,7 @@ function EyeBreakCard({
     if (left !== 0 || completing.current) return;
     completing.current = true;
     if (done.current.soundEnabled) beep();
-    done.current.onComplete().finally(() => {
+    done.current.onComplete(done.current.dur).finally(() => {
       completing.current = false;
       setEndAt(null);
     });
@@ -859,15 +946,46 @@ function EyeBreakCard({
 
   const running = left !== null;
   const { t } = useLanguage();
+  const step = running ? Math.min(3, Math.floor((dur - left) / 15) + 1) : 0;
   return (
     <Card accent={ACCENT.eye}>
       <p className="flex items-center gap-2 text-sm font-medium text-violet-300"><Eye size={16} /> {t.studio.eyeTitle}</p>
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-0.5" role="tablist">
+        {(["eye", "stretch"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            disabled={running}
+            onClick={() => onModeChange(m)}
+            className={`rounded-lg px-1.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed ${mode === m ? "bg-violet-400/25 text-violet-100" : "text-slate-400 hover:text-white"}`}
+          >
+            {m === "eye" ? t.desk.eyeTab : t.desk.stretchTab}
+          </button>
+        ))}
+      </div>
       <div className="mt-3 flex items-center gap-4">
-        <Ring value={running ? left / 20 : 1 - nextSec / Math.max(1, eb.intervalMin * 60)} size={76} stroke={6} color={ACCENT.eye}>
-          <span className="font-display text-lg font-semibold tabular-nums text-white">{running ? left : fmtClock(nextSec)}</span>
+        <Ring value={running ? left / dur : mode === "stretch" ? 1 : 1 - nextSec / Math.max(1, eb.intervalMin * 60)} size={76} stroke={6} color={ACCENT.eye}>
+          <span className="font-display text-lg font-semibold tabular-nums text-white">{running ? left : mode === "stretch" ? "45s" : fmtClock(nextSec)}</span>
         </Ring>
-        <div className="text-xs">
-          <p className="text-slate-400">{running ? t.studio.lookAway : nextSec === 0 ? t.studio.dueNow : t.studio.untilNext}</p>
+        <div className="min-w-0 text-xs">
+          {mode === "stretch" ? (
+            <AnimatePresence mode="wait">
+              <motion.p key={step} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-slate-300">
+                {running ? (
+                  <>
+                    <span className="block font-semibold text-violet-200">{t.desk.step(step)}</span>
+                    {t.desk.stretchSteps[step - 1]}
+                  </>
+                ) : (
+                  t.desk.stretchIdle
+                )}
+              </motion.p>
+            </AnimatePresence>
+          ) : (
+            <p className="text-slate-400">{running ? t.studio.lookAway : nextSec === 0 ? t.studio.dueNow : t.studio.untilNext}</p>
+          )}
           <div className="mt-2 flex flex-wrap gap-1" aria-label={t.studio.breaksAria(eb.completedToday, eb.targetToday)}>
             {Array.from({ length: eb.targetToday }, (_, i) => (
               <span key={i} className={`h-2 w-2 rounded-full ${i < eb.completedToday ? "bg-violet-400" : "bg-white/10"}`} />
@@ -878,13 +996,13 @@ function EyeBreakCard({
       </div>
       <button
         type="button"
-        onClick={() => (running ? setLeft(null) : setLeft(20))}
+        onClick={() => (running ? setLeft(null) : setLeft(dur))}
         disabled={running && left === 0}
         className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${
           running ? "bg-white/5 text-slate-300 hover:bg-white/10" : "bg-violet-400 text-slate-950 hover:bg-violet-300"
         }`}
       >
-        {running ? <><X size={15} /> {t.studio.cancel}</> : <><Play size={15} /> {t.studio.startEye}</>}
+        {running ? <><X size={15} /> {t.studio.cancel}</> : <><Play size={15} /> {mode === "stretch" ? t.desk.startStretch : t.studio.startEye}</>}
       </button>
     </Card>
   );
@@ -892,12 +1010,13 @@ function EyeBreakCard({
 
 /* ---------------- Quick log: each drink logs its own serving ---------------- */
 
-function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boolean; onLog: (t: DrinkType, ml: number, mg?: number) => void }) {
+function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boolean; onLog: (t: DrinkType, ml: number, mg?: number, sugarG?: number) => void }) {
   const { t, drink, lang } = useLanguage();
   const [custom, setCustom] = useState(false);
   const [sel, setSel] = useState<DrinkCatalogItem | null>(null);
   const [vol, setVol] = useState("");
   const [mg, setMg] = useState("");
+  const [sugar, setSugar] = useState("");
   const vnFirst = lang === "vi";
   const groups = (vnFirst ? (["vn", "global"] as const) : (["global", "vn"] as const))
     .map((region) => ({ region, items: dash.drinkCatalog.filter((d) => (d.region ?? "global") === region) }))
@@ -908,10 +1027,18 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
     setSel(d);
     setVol(String(d.defaultVolumeMl));
     setMg(d.defaultCaffeineMg ? String(d.defaultCaffeineMg) : "");
+    setSugar(d.defaultSugarG ? String(d.defaultSugarG) : "");
   };
   const volN = Number(vol);
   const mgN = mg.trim() === "" ? undefined : Number(mg);
-  const valid = !!sel && Number.isFinite(volN) && volN >= 10 && volN <= 2000 && (mgN === undefined || (Number.isFinite(mgN) && mgN >= 0 && mgN <= 1000));
+  const sugarN = sugar.trim() === "" ? undefined : Number(sugar);
+  const valid =
+    !!sel &&
+    Number.isFinite(volN) &&
+    volN >= 10 &&
+    volN <= 2000 &&
+    (mgN === undefined || (Number.isFinite(mgN) && mgN >= 0 && mgN <= 1000)) &&
+    (sugarN === undefined || (Number.isFinite(sugarN) && sugarN >= 0 && sugarN <= 150));
   const input = "w-full rounded-lg bg-black/40 px-3 py-2 text-sm tabular-nums text-white outline-none ring-1 ring-white/10 focus:ring-cyan-300";
 
   return (
@@ -959,6 +1086,7 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
                     <Plus size={10} /> {d.defaultVolumeMl}ml
                     <span className={d.defaultCaffeineMg > 0 ? "text-amber-300" : "text-slate-500"}>· ~{d.defaultCaffeineMg}mg</span>
                   </span>
+                  {(d.defaultSugarG ?? 0) > 0 && <span className="relative mt-0.5 block text-[10.5px] tabular-nums text-fuchsia-300">🍬 {t.desk.sugarG(d.defaultSugarG ?? 0)}</span>}
                 </motion.button>
               );
             })}
@@ -971,10 +1099,10 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
             <div className="mt-4 rounded-2xl bg-black/25 p-4">
               {sel ? (
                 <form
-                  className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                  className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (valid) onLog(sel.type, volN, mgN);
+                    if (valid) onLog(sel.type, volN, mgN, sugarN);
                   }}
                 >
                   <p className="text-sm font-medium text-white sm:pb-2">{drink(sel.type, sel.label)}</p>
@@ -986,11 +1114,18 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
                     {t.quick.mg}
                     <input type="number" inputMode="numeric" min={0} max={1000} value={mg} onChange={(e) => setMg(e.target.value)} className={`${input} mt-1`} />
                   </label>
+                  <label className="text-[11px] text-slate-400">
+                    {t.desk.sugarInput}
+                    <input type="number" inputMode="numeric" min={0} max={150} value={sugar} onChange={(e) => setSugar(e.target.value)} className={`${input} mt-1`} />
+                  </label>
                   <button type="submit" disabled={busy || !valid} className="rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-40">
                     {t.quick.log}
                   </button>
                   {sel.caffeineRangeMg && sel.caffeineRangeMg[1] > 0 && (
-                    <p className="text-[11px] text-slate-500 sm:col-span-4">{t.quick.mgHint(sel.caffeineRangeMg[0], sel.caffeineRangeMg[1])}</p>
+                    <p className="text-[11px] text-slate-500 sm:col-span-5">{t.quick.mgHint(sel.caffeineRangeMg[0], sel.caffeineRangeMg[1])}</p>
+                  )}
+                  {sel.sugarRangeG && sel.sugarRangeG[1] > 0 && (
+                    <p className="text-[11px] text-slate-500 sm:col-span-5">{t.desk.sugarHint(sel.sugarRangeG[0], sel.sugarRangeG[1])}</p>
                   )}
                 </form>
               ) : (
@@ -1136,6 +1271,9 @@ function Timeline({ dash, busy, onUndo }: { dash: DashboardViewModel; busy: bool
                           <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-medium text-amber-200">
                             ⚡ ~{it.caffeineMg}mg caffeine
                           </span>
+                        )}
+                        {(it.sugarG ?? 0) > 0 && (
+                          <span className="rounded-full bg-fuchsia-400/15 px-2 py-0.5 font-medium text-fuchsia-200">🍬 {t.desk.sugarG(it.sugarG ?? 0)}</span>
                         )}
                         <span className="rounded-full bg-pink-400/10 px-2 py-0.5 text-pink-200/90">+5 🐚</span>
                       </div>

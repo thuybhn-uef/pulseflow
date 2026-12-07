@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { Droplet, Eye, Lock, Plus, Smartphone, LayoutGrid, Zap, Coffee, Flashlight, Camera } from "lucide-react";
+import { Droplet, Eye, Lock, Plus, Smartphone, LayoutGrid, Zap, Coffee, Flashlight, Camera, Target } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { useLanguage } from "@/lib/i18n";
@@ -27,6 +27,7 @@ export function DynamicIsland({
   onQuickLog,
   busy,
   ottiMood,
+  focusClock,
 }: {
   live: LiveActivityViewModel;
   mode: IslandMode;
@@ -34,6 +35,8 @@ export function DynamicIsland({
   onQuickLog?: () => void;
   busy?: boolean;
   ottiMood?: OttiDisplayMood;
+  /** "MM:SS" while a focus session is active: the island shows the live focus timer. */
+  focusClock?: string | null;
 }) {
   const next: Record<IslandMode, IslandMode> = { minimal: "compact", compact: "expanded", expanded: "minimal" };
   const { minimal, compact, expanded } = live.dynamicIsland;
@@ -81,11 +84,17 @@ export function DynamicIsland({
                   {compact.leadingText}
                 </span>
               </span>
-              <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-violet-300">
-                <Eye size={13} />
-                {/* trailingText is "<n>m" from the BFF; re-render the unit in the UI language */}
-                {Number.isNaN(parseInt(compact.trailingText, 10)) ? compact.trailingText : t.min(parseInt(compact.trailingText, 10))}
-              </span>
+              {focusClock ? (
+                <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-violet-200">
+                  <Target size={13} className="animate-pulse" /> {focusClock}
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-violet-300">
+                  <Eye size={13} />
+                  {/* trailingText is "<n>m" from the BFF; re-render the unit in the UI language */}
+                  {Number.isNaN(parseInt(compact.trailingText, 10)) ? compact.trailingText : t.min(parseInt(compact.trailingText, 10))}
+                </span>
+              )}
             </motion.div>
           )}
           {mode === "expanded" && (
@@ -132,7 +141,13 @@ export function DynamicIsland({
                 </div>
                 <QuickAction label={tr(expanded.quickActionLabel)} onQuickLog={onQuickLog} busy={busy} />
               </div>
-              <p className="mt-2 text-[10px] text-slate-500">{t.phone.nextNudge(expanded.nextDrinkReminderMin)}</p>
+              {focusClock ? (
+                <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold tabular-nums text-violet-200">
+                  <Target size={12} /> {t.desk.focusTitle} · {focusClock}
+                </p>
+              ) : (
+                <p className="mt-2 text-[10px] text-slate-500">{t.phone.nextNudge(expanded.nextDrinkReminderMin)}</p>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -351,6 +366,7 @@ export function PhoneStudio({
   busy,
   appScreen,
   ottiMood,
+  focusClock,
 }: {
   live: LiveActivityViewModel;
   screen: PhoneScreen;
@@ -360,6 +376,7 @@ export function PhoneStudio({
   onQuickLog?: () => void;
   busy?: boolean;
   ottiMood?: OttiDisplayMood;
+  focusClock?: string | null;
   /** Content shown under the island on the "app" screen. */
   appScreen?: React.ReactNode;
 }) {
@@ -385,7 +402,7 @@ export function PhoneStudio({
             {screen === "lock" ? (
               <div className="mx-auto h-[34px] w-[118px] rounded-full bg-black" />
             ) : (
-              <DynamicIsland live={live} mode={mode} onModeChange={onModeChange} onQuickLog={onQuickLog} busy={busy} ottiMood={ottiMood} />
+              <DynamicIsland live={live} mode={mode} onModeChange={onModeChange} onQuickLog={onQuickLog} busy={busy} ottiMood={ottiMood} focusClock={focusClock} />
             )}
           </LayoutGroup>
         </div>

@@ -1,4 +1,4 @@
-// Mirrors docs/API_CONTRACT.md V2 §3.
+// Mirrors docs/API_CONTRACT.md (V3, backward compatible with V2). V3 fields are optional so an older BFF still renders.
 export type DrinkType =
   | "water"
   | "electrolyte"
@@ -26,6 +26,8 @@ export interface DrinkCatalogItem {
   defaultCaffeineMg: number;
   caffeineRangeMg: [number, number];
   accentColor: string;
+  defaultSugarG?: number;
+  sugarRangeG?: [number, number];
 }
 
 export interface AccessoryItem {
@@ -69,8 +71,28 @@ export interface IntakeRecord {
   volumeMl: number;
   effectiveHydrationMl: number;
   caffeineMg: number;
+  sugarG?: number;
   accentColor: string;
   loggedAt: string;
+}
+
+export type SugarStatus = "low" | "moderate" | "crash_risk";
+
+export interface FocusSessionRecord {
+  id: string;
+  durationMin: number;
+  taskId: string | null;
+  taskTitle: string | null;
+  completedAt: string;
+}
+
+export interface DailyTaskRecord {
+  id: string;
+  title: string;
+  done: boolean;
+  focusMinutes: number;
+  createdAt: string;
+  completedAt: string | null;
 }
 
 export interface DecayPoint {
@@ -136,6 +158,9 @@ export interface DashboardViewModel {
   drinkCatalog: DrinkCatalogItem[];
   settings: UserSettings;
   companion: CompanionViewModel;
+  sugar?: { totalSugarG: number; limitG: number; status: SugarStatus };
+  focus?: { completedSessionsToday: number; totalFocusMinutesToday: number; recentSessions: FocusSessionRecord[] };
+  tasks?: DailyTaskRecord[];
 }
 
 export interface LiveActivityViewModel {
@@ -167,6 +192,11 @@ export interface LiveActivityViewModel {
       nextDrinkReminderMin: number;
       weeklyCompletedDays: boolean[];
       quickActionLabel: string;
+      focusMinutesToday?: number;
+      tasksCompleted?: number;
+      tasksTotal?: number;
+      sugarG?: number;
+      sugarStatus?: SugarStatus;
     };
   };
   lockScreen: {

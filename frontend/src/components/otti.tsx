@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionViewModel, OttiMood } from "@/lib/types";
 
-/** `resting` is UI-only: shown while a 20s eye break is running. */
-export type OttiDisplayMood = OttiMood | "resting";
+/** UI-only moods: `resting` while an eye/stretch break runs, `focusing` while a deep-work timer runs. */
+export type OttiDisplayMood = OttiMood | "resting" | "focusing";
 
 export const FALLBACK_COMPANION: CompanionViewModel = {
   name: "Otti",
@@ -115,6 +115,15 @@ function Eyes({ mood }: { mood: OttiDisplayMood }) {
         ))}
       </g>
     );
+  if (mood === "focusing")
+    return (
+      <g stroke={INK} strokeLinecap="round" fill="none">
+        {/* determined brows + calm, narrowed eyes */}
+        <path d="M45 35.5 L55 37.5 M75 35.5 L65 37.5" strokeWidth="2" />
+        <path d="M47 43 Q51 45 55 43" strokeWidth="2.6" />
+        <path d="M65 43 Q69 45 73 43" strokeWidth="2.6" />
+      </g>
+    );
   if (mood === "hydrated")
     return (
       <g stroke={INK} strokeWidth="2.4" fill="none" strokeLinecap="round">
@@ -184,10 +193,13 @@ export function OttiSvg({
     hydrated: { animate: { y: [0, -6, 0], rotate: [-6, 6, -6] }, transition: { duration: 1.6, repeat: Infinity, ease: "easeInOut" } },
     zoomies: { animate: { y: [0, -12, 0], scaleY: [1, 0.92, 1] }, transition: { duration: 0.5, repeat: Infinity, ease: "easeOut" } },
     overcaffeinated: { animate: { x: [-1.2, 1.2, -1.2] }, transition: { duration: 0.12, repeat: Infinity } },
+    focusing: { animate: { y: [0, -1.5, 0], rotate: [0, 1.5, 0] }, transition: { duration: 0.9, repeat: Infinity, ease: "easeInOut" } },
     resting: { animate: { y: [0, -2, 0], rotate: -78 }, transition: { y: { duration: 5, repeat: Infinity, ease: "easeInOut" }, rotate: { type: "spring", stiffness: 60 } } },
   };
   const m = motionByMood[mood];
   const holdingMug = mood === "overcaffeinated";
+  // Focus mode always wears the dev headphones; body accessories (boba float) stay.
+  const headAccessory = mood === "focusing" ? "headphones" : accessory;
   return (
     <svg viewBox={crop ? "18 4 84 84" : "0 0 120 120"} width={size} height={size} className={className} aria-hidden overflow="visible">
       <motion.g style={{ ...fill, transformOrigin: "50% 60%" }} animate={m.animate} transition={m.transition}>
@@ -230,7 +242,7 @@ export function OttiSvg({
         {/* paws */}
         <ellipse cx={holdingMug ? 47 : 49} cy={holdingMug ? 80 : 70} rx="6" ry="5" fill={FUR_DARK} />
         <ellipse cx={holdingMug ? 73 : 71} cy={holdingMug ? 80 : 70} rx="6" ry="5" fill={FUR_DARK} />
-        <Accessory id={accessory} layer="head" />
+        <Accessory id={headAccessory} layer="head" />
         <Accessory id={accessory} layer="body" />
         {mood === "overcaffeinated" && <path d="M85 30 q3 5 0 8 q-3 -3 0 -8Z" fill="#7DD3FC" />}
       </motion.g>
@@ -289,6 +301,28 @@ function MoodFx({ mood }: { mood: OttiDisplayMood }) {
           >
             <path d="M13 2 L4 14 h7 l-1 8 9-12 h-7 z" fill="#FBBF24" stroke="#F59E0B" strokeWidth="1" />
           </motion.svg>
+        ))}
+      </>
+    );
+  if (mood === "focusing")
+    return (
+      <>
+        <motion.span
+          className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ background: "radial-gradient(circle, rgb(167 139 250 / 0.35), rgb(34 211 238 / 0.12) 55%, transparent 70%)" }}
+          animate={{ opacity: [0.5, 1, 0.5], scale: [0.92, 1.05, 0.92] }}
+          transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        />
+        {["</>", "{ }", "♪"].map((g, i) => (
+          <motion.span
+            key={g}
+            className="absolute font-mono text-[11px] font-bold text-violet-200"
+            style={{ left: `calc(50% + ${[-70, 52, 60][i]}px)`, top: `calc(50% + ${[-20, -44, 10][i]}px)` }}
+            animate={{ opacity: [0, 1, 0], y: [0, -16] }}
+            transition={{ duration: 2.4, delay: i * 0.8, repeat: Infinity }}
+          >
+            {g}
+          </motion.span>
         ))}
       </>
     );

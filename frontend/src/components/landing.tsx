@@ -26,7 +26,7 @@ import { bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import { SAMPLE_CATALOG, SAMPLE_LIVE } from "@/lib/sample";
 import type { DrinkCatalogItem, DrinkType, LandingViewModel } from "@/lib/types";
-import { OttiAvatar, type OttiDisplayMood } from "./otti";
+import { OttiAvatar, OttiSvg, type OttiDisplayMood } from "./otti";
 import { DynamicIsland, PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, Ring, SectionTitle } from "./ui";
 
@@ -86,6 +86,7 @@ export default function Landing() {
     <main className="relative overflow-x-clip">
       <Nav source={source} />
       <Hero live={live} tagline={data?.brand.tagline} />
+      <DeskCompanion />
       <BedtimeEstimator catalog={catalog} />
       <Showcase live={live} source={source} />
       <Pillars catalog={catalog} />
@@ -444,6 +445,39 @@ function Showcase({ live, source }: { live: typeof SAMPLE_LIVE; source: Source }
 }
 
 /* ---------------- 3 Pillars Bento ---------------- */
+
+function DeskCompanion() {
+  const { t } = useLanguage();
+  const icons = ["🎧", "✅", "🌊", "🍬"];
+  return (
+    <section id="desk" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
+      <div className="flex flex-col items-center gap-5 text-center md:flex-row md:text-left">
+        <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full bg-gradient-to-b from-violet-400/25 to-cyan-600/30 ring-1 ring-violet-300/30">
+          <OttiSvg mood="focusing" accessory="headphones" size={104} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-violet-300/90">{t.desk.landingEyebrow}</p>
+          <h2 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">{t.desk.landingTitle}</h2>
+          <p className="mt-3 max-w-2xl text-slate-400">{t.desk.landingSub}</p>
+        </div>
+      </div>
+      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {t.desk.landingCards.map((c, i) => (
+          <BentoCard key={c.t} className="!p-6">
+            <span className="text-2xl">{icons[i]}</span>
+            <h3 className="mt-3 font-display text-lg font-semibold text-white">{c.t}</h3>
+            <p className="mt-2 text-sm text-slate-400">{c.d}</p>
+          </BentoCard>
+        ))}
+      </div>
+      <div className="mt-8 text-center">
+        <Link href="/app" className="inline-flex items-center gap-2 rounded-2xl bg-violet-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-violet-200">
+          {t.hero.cta} <ArrowRight size={16} />
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 function Pillars({ catalog }: { catalog: typeof SAMPLE_CATALOG }) {
   const { t } = useLanguage();

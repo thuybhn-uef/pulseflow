@@ -1,8 +1,10 @@
 import type {
   AccessoryId,
   CompanionViewModel,
+  DailyTaskRecord,
   DashboardViewModel,
   DrinkType,
+  FocusSessionRecord,
   IntakeRecord,
   LandingViewModel,
   LiveActivityViewModel,
@@ -56,8 +58,8 @@ export const bff = {
   landing: () => call<LandingViewModel>("/landing"),
   dashboard: () => call<DashboardViewModel>("/dashboard"),
   liveActivity: () => call<LiveActivityViewModel>("/live-activity"),
-  logIntake: (drinkType: DrinkType, volumeMl: number, customCaffeineMg?: number) =>
-    call<Snapshots & { intake: IntakeRecord; shellsEarned: number }>("/intakes", json("POST", { drinkType, volumeMl, customCaffeineMg })),
+  logIntake: (drinkType: DrinkType, volumeMl: number, customCaffeineMg?: number, customSugarG?: number) =>
+    call<Snapshots & { intake: IntakeRecord; shellsEarned: number }>("/intakes", json("POST", { drinkType, volumeMl, customCaffeineMg, customSugarG })),
   deleteIntake: (id: string) =>
     call<Snapshots & { deletedId: string }>(`/intakes/${encodeURIComponent(id)}`, json("DELETE")),
   completeEyeBreak: (durationSec = 20) =>
@@ -69,5 +71,11 @@ export const bff = {
     call<Snapshots & { settings: UserSettings }>("/settings", json("PATCH", patch)),
   accessory: (action: "unlock" | "equip", accessoryId: AccessoryId) =>
     call<Snapshots & { companion: CompanionViewModel }>("/companion/accessories", json("POST", { action, accessoryId })),
+  completeFocus: (body: { durationMin: number; taskId?: string; taskTitle?: string; markTaskDone?: boolean }) =>
+    call<Snapshots & { focusSession: FocusSessionRecord; shellsEarned: number }>("/focus/complete", json("POST", body)),
+  createTask: (title: string) => call<Snapshots & { task: DailyTaskRecord }>("/tasks", json("POST", { title })),
+  updateTask: (id: string, patch: { title?: string; done?: boolean }) =>
+    call<Snapshots & { task: DailyTaskRecord; shellsEarned: number }>(`/tasks/${encodeURIComponent(id)}`, json("PATCH", patch)),
+  deleteTask: (id: string) => call<Snapshots & { deletedId: string }>(`/tasks/${encodeURIComponent(id)}`, json("DELETE")),
   resetDay: () => call<Snapshots & { reset: true }>("/day/reset", json("POST", {})),
 };
