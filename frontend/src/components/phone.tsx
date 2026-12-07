@@ -42,7 +42,12 @@ export function DynamicIsland({
       <motion.div
         role="button"
         tabIndex={0}
-        layoutId="island"
+        initial={false}
+        animate={{
+          borderRadius: mode === "expanded" ? 36 : 999,
+          width: mode === "expanded" ? 300 : mode === "compact" ? 248 : 118,
+          height: mode === "expanded" ? 202 : 34,
+        }}
         transition={spring}
         onClick={() => onModeChange(next[mode])}
         onKeyDown={(e) => {
@@ -53,11 +58,6 @@ export function DynamicIsland({
         }}
         aria-label={`Dynamic Island, ${mode} view. Tap to switch.`}
         className="relative cursor-pointer overflow-hidden bg-black text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 shadow-[0_8px_30px_rgb(0_0_0/0.6)]"
-        style={{
-          borderRadius: mode === "expanded" ? 40 : 999,
-          width: mode === "expanded" ? 296 : mode === "compact" ? 248 : 118,
-          height: mode === "expanded" ? "auto" : 34,
-        }}
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {mode === "compact" && (
@@ -279,11 +279,11 @@ export function SquareWidget({ live, onQuickLog, busy }: { live: LiveActivityVie
         <span className="flex items-center gap-1"><Droplet size={11} /> PulseFlow</span>
         <span className="tabular-nums text-white/80">⚡{w.energyScore}</span>
       </div>
-      <p className="relative z-10 mt-1 font-display text-3xl font-bold tabular-nums">{w.hydrationPct}%</p>
+      <p className="relative z-10 mt-0.5 font-display text-2xl font-bold leading-tight tabular-nums">{w.hydrationPct}%</p>
       <p className="relative z-10 text-[10px] text-slate-300">
         {fmtMl(w.effectiveHydrationMl)} / {fmtMl(w.goalMl)} ml
       </p>
-      <p className="relative z-10 mt-0.5 truncate text-[10px] text-violet-200">{w.nextCountdownLabel}</p>
+      <p className="relative z-10 mb-1.5 mt-0.5 truncate text-[10px] text-violet-200">{w.nextCountdownLabel}</p>
       {onQuickLog ? (
         <button type="button" disabled={busy} onClick={onQuickLog} className={btn}>
           <Plus size={13} /> {w.quickLogDrink.label}
@@ -350,9 +350,15 @@ export function PhoneStudio({
     { id: "lock", label: "Lock Screen", icon: <Lock size={14} /> },
     { id: "home", label: "Widget", icon: <LayoutGrid size={14} /> },
   ];
+  const handleScreenChange = (nextScreen: PhoneScreen) => {
+    onScreenChange(nextScreen);
+    if (nextScreen === "home" && mode === "expanded") {
+      onModeChange("compact");
+    }
+  };
   return (
     <div className="flex flex-col items-center gap-5">
-      <Segmented options={screens} value={screen} onChange={onScreenChange} layoutKey={`${groupId}-screen`} />
+      <Segmented options={screens} value={screen} onChange={handleScreenChange} layoutKey={`${groupId}-screen`} />
       <IPhoneFrame wallpaper={WALLPAPERS[screen]} statusBar={screen === "lock" || mode === "minimal" || !live.enabled}>
         <div className="absolute inset-x-0 top-[11px] z-20">
           <LayoutGroup id={groupId}>
