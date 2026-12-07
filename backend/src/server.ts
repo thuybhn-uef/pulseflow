@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 try { process.loadEnvFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env')); } catch { /* Optional local configuration. */ }
 
-const app = buildApp({ logger: true, databasePath: process.env.DATABASE_PATH || undefined });
+const app = buildApp({ logger: true, ...(process.env.DATABASE_PATH ? { databasePath: process.env.DATABASE_PATH } : {}) });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

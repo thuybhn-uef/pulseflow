@@ -20,10 +20,9 @@ describe('V5 Email OTP Verification & Forgot/Reset Password HTTP contract', () =
     now = new Date('2026-12-07T08:00:00.000Z');
     sentMessages = [];
     app = buildApp({
-      dbPath: ':memory:',
+      databasePath: ':memory:',
       clock: { now: () => now },
       sessionSecret: 'v5-contract-test-secret-32-chars-ok',
-      allowDevPreview: true,
       emailSender: {
         getDeliveryInfo: () => ({ configured: false, provider: 'dev_preview' }),
         send: async msg => {
