@@ -48,7 +48,7 @@ export function DynamicIsland({
   }
 
   return (
-    <div className="flex items-start justify-center gap-2">
+    <div className="oled flex items-start justify-center gap-2">
       <motion.div
         role="button"
         tabIndex={0}
@@ -67,7 +67,7 @@ export function DynamicIsland({
           }
         }}
         aria-label={t.phone.islandAria(t.modes[mode])}
-        className="relative cursor-pointer overflow-hidden bg-black text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 shadow-[0_8px_30px_rgb(0_0_0/0.6)]"
+        className="relative cursor-pointer overflow-hidden bg-black text-left text-ink outline-none focus-visible:ring-2 focus-visible:ring-teal shadow-[0_8px_24px_rgba(45,35,20,0.35)]"
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {mode === "compact" && (
@@ -85,11 +85,11 @@ export function DynamicIsland({
                 </span>
               </span>
               {focusClock ? (
-                <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-violet-200">
+                <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-sage-ink">
                   <Target size={13} className="animate-pulse" /> {focusClock}
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-violet-300">
+                <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-sage-ink">
                   <Eye size={13} />
                   {/* trailingText is "<n>m" from the BFF; re-render the unit in the UI language */}
                   {Number.isNaN(parseInt(compact.trailingText, 10)) ? compact.trailingText : t.min(parseInt(compact.trailingText, 10))}
@@ -106,11 +106,11 @@ export function DynamicIsland({
               className="p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-2">
                   <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={22} />
                   {tr(expanded.title)}
                 </span>
-                <span className="text-[11px] text-slate-400">{tr(expanded.energyState)}</span>
+                <span className="text-[11px] text-ink-2">{tr(expanded.energyState)}</span>
               </div>
               <div className="mt-3 flex items-center gap-3">
                 <Ring value={expanded.energyScore / 100} size={58} stroke={5} color={ACCENT.hydra}>
@@ -142,11 +142,11 @@ export function DynamicIsland({
                 <QuickAction label={tr(expanded.quickActionLabel)} onQuickLog={onQuickLog} busy={busy} />
               </div>
               {focusClock ? (
-                <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold tabular-nums text-violet-200">
+                <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold tabular-nums text-sage-ink">
                   <Target size={12} /> {t.desk.focusTitle} · {focusClock}
                 </p>
               ) : (
-                <p className="mt-2 text-[10px] text-slate-500">{t.phone.nextNudge(expanded.nextDrinkReminderMin)}</p>
+                <p className="mt-2 text-[10px] text-muted">{t.phone.nextNudge(expanded.nextDrinkReminderMin)}</p>
               )}
             </motion.div>
           )}
@@ -176,12 +176,12 @@ export function DynamicIsland({
 
 function Stat({ icon, color, value, sub }: { icon: React.ReactNode; color: string; value: string; sub: string }) {
   return (
-    <div className="rounded-xl bg-white/[0.06] px-2 py-1.5">
+    <div className="rounded-xl bg-sand px-2 py-1.5">
       <div className="flex items-center gap-1" style={{ color }}>
         {icon}
-        <span className="font-semibold tabular-nums text-white">{value}</span>
+        <span className="font-semibold tabular-nums text-ink">{value}</span>
       </div>
-      <div className="mt-0.5 truncate text-[9.5px] text-slate-400">{sub}</div>
+      <div className="mt-0.5 truncate text-[9.5px] text-ink-2">{sub}</div>
     </div>
   );
 }
@@ -189,7 +189,7 @@ function Stat({ icon, color, value, sub }: { icon: React.ReactNode; color: strin
 /** Real quick-log when a handler is supplied; otherwise links to the app (marketing preview). */
 function QuickAction({ label, onQuickLog, busy }: { label: string; onQuickLog?: () => void; busy?: boolean }) {
   const cls =
-    "inline-flex items-center gap-1 rounded-full bg-cyan-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 disabled:opacity-60";
+    "inline-flex items-center gap-1 rounded-full bg-teal px-3 py-1.5 text-[11px] font-bold text-white transition active:scale-95 disabled:opacity-60";
   if (!onQuickLog)
     return (
       <Link href="/app" className={cls} onClick={(e) => e.stopPropagation()}>
@@ -223,15 +223,15 @@ export function LockScreenActivity({ live, ottiMood }: { live: LiveActivityViewM
   const headline = `${fmtMl(live.homeWidget.effectiveHydrationMl)} / ${fmtMl(live.homeWidget.goalMl)} ml · ${tr(live.dynamicIsland.expanded.energyState)}`;
   return (
     <div className="flex h-full flex-col items-center px-4 pt-16">
-      <p className="text-sm font-medium text-white/70">{t.phone.lockDate}</p>
-      <p className="font-display text-7xl font-semibold tracking-tight text-white/90">9:41</p>
+      <p className="text-sm font-medium text-ink/70">{t.phone.lockDate}</p>
+      <p className="font-display text-7xl font-semibold tracking-tight text-ink/90">9:41</p>
       <div className="flex-1" />
       {live.enabled ? (
         <motion.div
           key={live.updatedAt}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="glass mb-24 w-full rounded-[26px] p-4 text-white"
+          className="glass mb-24 w-full rounded-[26px] p-4 text-ink"
         >
           <div className="flex items-center gap-3">
             <Ring value={ls.hydrationPct / 100} size={50} stroke={4} color={ACCENT.hydra}>
@@ -239,29 +239,29 @@ export function LockScreenActivity({ live, ottiMood }: { live: LiveActivityViewM
             </Ring>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold">{headline}</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-300">{t.phone.subline(ls.nextBreakMin, ls.caffeineMg)}</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{t.phone.subline(ls.nextBreakMin, ls.caffeineMg)}</p>
             </div>
           </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sand-2">
             <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-violet-400"
+              className="h-full rounded-full bg-gradient-to-r from-teal to-sage"
               initial={false}
               animate={{ width: `${Math.min(100, ls.hydrationPct)}%` }}
               transition={{ type: "spring", stiffness: 70, damping: 16 }}
             />
           </div>
-          <div className="mt-2.5 flex justify-between text-[10.5px] text-slate-300">
-            <span className="flex items-center gap-1"><Zap size={11} className="text-cyan-300" /> {t.phone.energy} {ls.energyScore}</span>
+          <div className="mt-2.5 flex justify-between text-[10.5px] text-ink-2">
+            <span className="flex items-center gap-1"><Zap size={11} className="text-teal-ink" /> {t.phone.energy} {ls.energyScore}</span>
             <span className="flex items-center gap-1"><Coffee size={11} style={{ color: tone.color }} /> {ls.caffeineMg}mg</span>
-            <span className="flex items-center gap-1"><Eye size={11} className="text-violet-300" /> {t.min(ls.nextBreakMin)}</span>
+            <span className="flex items-center gap-1"><Eye size={11} className="text-sage-ink" /> {t.min(ls.nextBreakMin)}</span>
           </div>
         </motion.div>
       ) : (
-        <p className="mb-28 rounded-full bg-black/40 px-4 py-2 text-xs text-slate-400">{t.phone.liveOff}</p>
+        <p className="mb-28 rounded-full bg-sand px-4 py-2 text-xs text-ink-2">{t.phone.liveOff}</p>
       )}
       <div className="absolute inset-x-8 bottom-10 flex justify-between">
-        <span className="grid h-11 w-11 place-items-center rounded-full bg-white/10 backdrop-blur"><Flashlight size={18} /></span>
-        <span className="grid h-11 w-11 place-items-center rounded-full bg-white/10 backdrop-blur"><Camera size={18} /></span>
+        <span className="grid h-11 w-11 place-items-center rounded-full bg-sand-2 backdrop-blur"><Flashlight size={18} /></span>
+        <span className="grid h-11 w-11 place-items-center rounded-full bg-sand-2 backdrop-blur"><Camera size={18} /></span>
       </div>
     </div>
   );
@@ -280,7 +280,7 @@ export function HomeScreen({ live, onQuickLog, busy, ottiMood }: { live: LiveAct
       {Array.from({ length: 12 }, (_, i) => (
         <div key={i} className="flex flex-col items-center gap-1">
           <div className="aspect-square w-full rounded-[14px]" style={{ background: `linear-gradient(145deg, ${APP_TINTS[i % 8]}, #0b1220)` }} />
-          <span className="h-1.5 w-8 rounded-full bg-white/15" />
+          <span className="h-1.5 w-8 rounded-full bg-sand-2" />
         </div>
       ))}
     </div>
@@ -293,12 +293,12 @@ export function SquareWidget({ live, onQuickLog, busy, ottiMood }: { live: LiveA
   const pct = Math.min(100, w.hydrationPct);
   const { t } = useLanguage();
   const btn =
-    "relative z-10 mt-auto flex w-full items-center justify-center gap-1 rounded-xl bg-white/15 py-1.5 text-[12px] font-bold text-white backdrop-blur transition hover:bg-white/25 active:scale-95 disabled:opacity-60";
+    "relative z-10 mt-auto flex w-full items-center justify-center gap-1 rounded-xl bg-sand-2 py-1.5 text-[12px] font-bold text-ink backdrop-blur transition hover:bg-sand-2 active:scale-95 disabled:opacity-60";
   return (
-    <div className="relative flex aspect-square flex-col overflow-hidden rounded-[22px] bg-[#0a1726] p-3 text-white ring-1 ring-white/10">
+    <div className="relative flex aspect-square flex-col overflow-hidden rounded-[22px] bg-[#0a1726] p-3 text-ink ring-1 ring-line">
       {/* liquid fill */}
       <motion.div
-        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-cyan-500/50 to-cyan-400/20"
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-teal-soft to-teal-soft"
         initial={false}
         animate={{ height: `${pct}%` }}
         transition={{ type: "spring", stiffness: 60, damping: 14 }}
@@ -307,15 +307,15 @@ export function SquareWidget({ live, onQuickLog, busy, ottiMood }: { live: LiveA
           <path d="M0 5 Q 12.5 0 25 5 T 50 5 T 75 5 T 100 5 T 125 5 T 150 5 T 175 5 T 200 5 V10 H0Z" fill="rgb(34 211 238 / 0.35)" />
         </svg>
       </motion.div>
-      <div className="relative z-10 flex items-center justify-between text-[10px] font-semibold text-cyan-200">
+      <div className="relative z-10 flex items-center justify-between text-[10px] font-semibold text-teal-ink">
         <span className="flex items-center gap-1"><Droplet size={11} /> PulseFlow</span>
         <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={30} ring="rgb(165 243 252 / 0.6)" />
       </div>
       <p className="relative z-10 -mt-1 font-display text-2xl font-bold leading-tight tabular-nums">{w.hydrationPct}%</p>
-      <p className="relative z-10 text-[10px] text-slate-300">
+      <p className="relative z-10 text-[10px] text-ink-2">
         {fmtMl(w.effectiveHydrationMl)} / {fmtMl(w.goalMl)} ml
       </p>
-      <p className="relative z-10 mb-1.5 mt-0.5 truncate text-[10px] text-violet-200">{t.phone.countdown(live.lockScreen.nextBreakMin)}</p>
+      <p className="relative z-10 mb-1.5 mt-0.5 truncate text-[10px] text-sage-ink">{t.phone.countdown(live.lockScreen.nextBreakMin)}</p>
       {onQuickLog ? (
         <button type="button" disabled={busy} onClick={onQuickLog} className={btn}>
           <Plus size={13} /> {w.quickLogDrink.label}
@@ -333,13 +333,13 @@ export function SquareWidget({ live, onQuickLog, busy, ottiMood }: { live: LiveA
 
 export function IPhoneFrame({ children, wallpaper, statusBar = true }: { children: React.ReactNode; wallpaper: string; statusBar?: boolean }) {
   return (
-    <div className="relative mx-auto w-[332px] shrink-0 rounded-[58px] bg-gradient-to-b from-[#3a3f4a] via-[#1d2129] to-[#3a3f4a] p-[7px] shadow-[0_40px_120px_-20px_rgb(34_211_238/0.25),0_0_0_1px_rgb(255_255_255/0.08)]">
+    <div className="relative mx-auto w-[332px] shrink-0 rounded-[58px] bg-gradient-to-b from-[#3a3f4a] via-[#1d2129] to-[#3a3f4a] p-[7px] shadow-[0_2px_6px_rgba(45,35,20,0.12),0_40px_80px_-30px_rgba(45,35,20,0.45),0_0_0_1px_rgb(0_0_0/0.25)]">
       {/* side buttons */}
       <span className="absolute -left-[3px] top-28 h-8 w-[3px] rounded-l bg-[#2a2f38]" />
       <span className="absolute -left-[3px] top-40 h-14 w-[3px] rounded-l bg-[#2a2f38]" />
       <span className="absolute -right-[3px] top-36 h-20 w-[3px] rounded-r bg-[#2a2f38]" />
-      <div className="relative h-[680px] overflow-hidden rounded-[51px] bg-black" style={{ background: wallpaper }}>
-        <div className={`absolute inset-x-0 top-0 z-10 flex justify-between px-8 pt-4 text-[13px] font-semibold text-white transition-opacity ${statusBar ? "" : "opacity-0"}`}>
+      <div className="oled relative h-[680px] overflow-hidden rounded-[51px] bg-black" style={{ background: wallpaper }}>
+        <div className={`absolute inset-x-0 top-0 z-10 flex justify-between px-8 pt-4 text-[13px] font-semibold text-ink transition-opacity ${statusBar ? "" : "opacity-0"}`}>
           <span>9:41</span>
           <span className="flex items-center gap-1 text-[11px]">5G ▮▮▮</span>
         </div>
@@ -437,8 +437,8 @@ function DefaultAppScreen({ live }: { live: LiveActivityViewModel }) {
   const e = live.dynamicIsland.expanded;
   const { t } = useLanguage();
   return (
-    <div className="space-y-3 text-white">
-      <p className="text-center text-xs text-slate-400">{t.phone.anyApp}</p>
+    <div className="space-y-3 text-ink">
+      <p className="text-center text-xs text-ink-2">{t.phone.anyApp}</p>
       {[
         { l: t.phone.hydration, v: `${e.hydrationPct}%`, c: ACCENT.hydra, p: e.hydrationPct / 100 },
         { l: t.phone.caffeineActive, v: `${e.activeCaffeineMg}mg`, c: ACCENT.caff, p: Math.min(1, e.activeCaffeineMg / 300) },
@@ -446,10 +446,10 @@ function DefaultAppScreen({ live }: { live: LiveActivityViewModel }) {
       ].map((r) => (
         <div key={r.l} className="glass rounded-2xl p-3">
           <div className="flex justify-between text-xs">
-            <span className="text-slate-300">{r.l}</span>
+            <span className="text-ink-2">{r.l}</span>
             <span className="font-semibold tabular-nums">{r.v}</span>
           </div>
-          <div className="mt-2 h-1.5 rounded-full bg-white/10">
+          <div className="mt-2 h-1.5 rounded-full bg-sand-2">
             <motion.div className="h-full rounded-full" style={{ background: r.c }} initial={false} animate={{ width: `${r.p * 100}%` }} />
           </div>
         </div>
@@ -478,10 +478,10 @@ export function Segmented<T extends string>({
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:text-white aria-selected:text-slate-950"
+          className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 transition hover:text-ink aria-selected:text-white"
         >
           {value === o.id && (
-            <motion.span layoutId={layoutKey} className="absolute inset-0 rounded-full bg-cyan-300" transition={spring} />
+            <motion.span layoutId={layoutKey} className="absolute inset-0 rounded-full bg-teal" transition={spring} />
           )}
           <span className="relative flex items-center gap-1.5">
             {o.icon}

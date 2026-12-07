@@ -119,9 +119,9 @@ export default function Landing() {
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-      <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-cyan-400 via-violet-400 to-amber-400">
-        <Waves size={17} className="text-slate-950" strokeWidth={2.6} />
+    <Link href="/" className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+      <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-teal">
+        <Waves size={17} className="text-white" strokeWidth={2.6} />
       </span>
       PulseFlow
     </Link>
@@ -130,12 +130,12 @@ function Logo() {
 
 function SourceChip({ source }: { source: Source }) {
   const { t } = useLanguage();
-  if (source === "loading") return <span className="hidden text-xs text-slate-500 sm:inline">{t.nav.connecting}</span>;
+  if (source === "loading") return <span className="hidden text-xs text-muted sm:inline">{t.nav.connecting}</span>;
   const liveOk = source === "live";
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
-        liveOk ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"
+        liveOk ? "bg-sage-soft text-sage-ink" : "bg-terra-soft text-terra-ink"
       } hidden sm:inline-flex`}
       title={liveOk ? t.nav.liveTitle : t.nav.offlineTitle}
     >
@@ -149,20 +149,20 @@ function Nav({ source, account }: { source: Source; account: React.ReactNode }) 
   const { t } = useLanguage();
   return (
     <header className="fixed inset-x-0 top-0 z-50">
-      <div className="mx-auto mt-3 flex max-w-6xl items-center justify-between rounded-2xl bg-[#070b14]/75 px-4 py-2.5 glass sm:px-5">
+      <div className="mx-auto mt-3 flex max-w-6xl items-center justify-between rounded-2xl bg-paper/90 px-4 py-2.5 glass sm:px-5">
         <Logo />
-        <nav className="hidden items-center gap-6 text-sm text-slate-300 md:flex">
-          <a href="#live" className="hover:text-white">{t.nav.live}</a>
-          <a href="#pillars" className="hover:text-white">{t.nav.pillars}</a>
-          <a href="#architecture" className="hover:text-white">{t.nav.arch}</a>
-          <a href="#pricing" className="hover:text-white">{t.nav.pricing}</a>
-          <a href="#faq" className="hover:text-white">{t.nav.faq}</a>
+        <nav className="hidden items-center gap-6 text-sm text-ink-2 md:flex">
+          <a href="#live" className="hover:text-ink">{t.nav.live}</a>
+          <a href="#pillars" className="hover:text-ink">{t.nav.pillars}</a>
+          <a href="#architecture" className="hover:text-ink">{t.nav.arch}</a>
+          <a href="#pricing" className="hover:text-ink">{t.nav.pricing}</a>
+          <a href="#faq" className="hover:text-ink">{t.nav.faq}</a>
         </nav>
         <div className="flex items-center gap-2.5 sm:gap-3">
           <SourceChip source={source} />
           {account}
           <LangSwitch />
-          <Link href="/app" className="rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">
+          <Link href="/app" className="rounded-xl bg-teal px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-teal-deep">
             {t.nav.openApp}
           </Link>
         </div>
@@ -178,7 +178,7 @@ function Orb({ color, size, x, y, depth }: { color: string; size: number; x: str
     <motion.div
       aria-hidden
       className="pointer-events-none absolute rounded-full blur-3xl"
-      style={{ width: size, height: size, left: x, top: y, background: color, opacity: 0.35 }}
+      style={{ width: size, height: size, left: x, top: y, background: color, opacity: 0.12 }}
       animate={{ scale: [1, 1.15, 1] }}
       transition={{ duration: 4 + depth, repeat: Infinity, ease: "easeInOut" }}
     />
@@ -194,7 +194,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
   const far = { x: useTransform(sx, (v) => v * -25), y: useTransform(sy, (v) => v * -25) };
   const glowX = useTransform(sx, (v) => `${50 + v * 30}%`);
   const glowY = useTransform(sy, (v) => `${40 + v * 30}%`);
-  const glow = useTransform([glowX, glowY], ([gx, gy]) => `radial-gradient(600px circle at ${gx} ${gy}, rgb(34 211 238 / 0.12), transparent 60%)`);
+  const glow = useTransform([glowX, glowY], ([gx, gy]) => `radial-gradient(600px circle at ${gx} ${gy}, rgb(14 138 157 / 0.08), transparent 60%)`);
   const [mode, setMode] = useState<IslandMode>("compact");
   const { t, tr } = useLanguage();
 
@@ -232,15 +232,15 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
           <motion.p
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300"
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-sand px-3 py-1 text-xs text-ink-2"
           >
-            <Sparkles size={13} className="text-amber-300" /> {tagline ? tr(tagline) : t.hero.tagline}
+            <Sparkles size={13} className="text-terra-ink" /> {tagline ? tr(tagline) : t.hero.tagline}
           </motion.p>
           <motion.h1
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.08 }}
-            className="mt-5 font-display text-5xl font-semibold leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-7xl"
+            className="mt-5 font-display text-5xl font-semibold leading-[1.04] tracking-tight text-ink sm:text-6xl lg:text-7xl"
           >
             {t.hero.h1a}
             <br />
@@ -250,7 +250,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.16 }}
-            className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400"
+            className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2"
           >
             {t.hero.body}
           </motion.p>
@@ -262,18 +262,18 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
           >
             <Link
               href="/app"
-              className="group inline-flex items-center gap-2 rounded-2xl bg-cyan-300 px-6 py-3.5 font-semibold text-slate-950 shadow-[0_0_40px_-8px_rgb(34_211_238/0.8)] transition hover:bg-cyan-200"
+              className="group inline-flex items-center gap-2 rounded-2xl bg-teal px-6 py-3.5 font-semibold text-white shadow-[0_8px_20px_-8px_rgba(14,138,157,0.55)] transition hover:bg-teal-deep"
             >
               {t.hero.cta} <ArrowRight size={18} className="transition group-hover:translate-x-1" />
             </Link>
-            <a href="#live" className="inline-flex items-center gap-2 rounded-2xl border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:bg-white/5">
+            <a href="#live" className="inline-flex items-center gap-2 rounded-2xl border border-line px-6 py-3.5 font-semibold text-ink transition hover:bg-sand">
               <Play size={16} /> {t.hero.try}
             </a>
           </motion.div>
-          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400">
-            <span className="flex items-center gap-2"><Droplet size={15} className="text-cyan-300" /> {t.hero.f1}</span>
-            <span className="flex items-center gap-2"><Coffee size={15} className="text-amber-300" /> {t.hero.f2}</span>
-            <span className="flex items-center gap-2"><Eye size={15} className="text-violet-300" /> {t.hero.f3}</span>
+          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
+            <span className="flex items-center gap-2"><Droplet size={15} className="text-teal-ink" /> {t.hero.f1}</span>
+            <span className="flex items-center gap-2"><Coffee size={15} className="text-terra-ink" /> {t.hero.f2}</span>
+            <span className="flex items-center gap-2"><Eye size={15} className="text-sage-ink" /> {t.hero.f3}</span>
           </div>
         </div>
 
@@ -284,11 +284,11 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
           className="glass relative rounded-[36px] p-6"
           onPointerDown={() => setAuto(false)}
         >
-          <div className="relative h-[260px] overflow-hidden rounded-[28px] bg-gradient-to-b from-[#0d1b2a] to-[#070b14] pt-4">
+          <div className="relative h-[260px] overflow-hidden rounded-[28px] oled bg-[#14181a] pt-4">
             <LayoutGroup id="hero-island">
               <DynamicIsland live={live} mode={mode} onModeChange={(m) => { setAuto(false); setMode(m); }} />
             </LayoutGroup>
-            <p className="absolute inset-x-0 bottom-4 text-center text-xs text-slate-500">{t.hero.tapHint}</p>
+            <p className="absolute inset-x-0 bottom-4 text-center text-xs text-muted">{t.hero.tapHint}</p>
           </div>
           <div className="mt-5 flex justify-center gap-2">
             {(["minimal", "compact", "expanded"] as const).map((m) => (
@@ -296,7 +296,7 @@ function Hero({ live, tagline }: { live: typeof SAMPLE_LIVE; tagline?: string })
                 key={m}
                 type="button"
                 onClick={() => { setAuto(false); setMode(m); }}
-                className={`rounded-full px-3 py-1 text-xs transition ${mode === m ? "bg-white text-slate-950" : "bg-white/5 text-slate-400 hover:text-white"}`}
+                className={`rounded-full px-3 py-1 text-xs transition ${mode === m ? "bg-teal text-white" : "bg-sand text-ink-2 hover:text-ink"}`}
               >
                 {t.modes[m]}
               </button>
@@ -330,10 +330,10 @@ function BedtimeEstimator({ catalog }: { catalog: DrinkCatalogItem[] }) {
   const [lo, mid, hi] = HALF_LIVES.map((h) => Math.round(mg0 * 0.5 ** (dt / h)));
   const verdict = mid <= 30 ? "ok" : mid <= 50 ? "mid" : "high";
   const mood: OttiDisplayMood = verdict === "ok" ? "hydrated" : verdict === "mid" ? "zoomies" : "overcaffeinated";
-  const color = verdict === "ok" ? "#34D399" : verdict === "mid" ? "#F59E0B" : "#F43F5E";
+  const color = verdict === "ok" ? "#2E7D5B" : verdict === "mid" ? "#D96B38" : "#D1495B";
   const scale = Math.max(100, hi * 1.2);
   const pct = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
-  const label = "text-[11px] font-semibold uppercase tracking-wider text-slate-400";
+  const label = "text-[11px] font-semibold uppercase tracking-wider text-ink-2";
 
   return (
     <section id="estimator" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
@@ -348,7 +348,7 @@ function BedtimeEstimator({ catalog }: { catalog: DrinkCatalogItem[] }) {
                   key={x.type}
                   type="button"
                   onClick={() => setType(x.type)}
-                  className={`rounded-full px-3 py-1.5 text-xs transition ${x.type === d.type ? "font-semibold text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
+                  className={`rounded-full px-3 py-1.5 text-xs transition ${x.type === d.type ? "font-semibold text-white" : "bg-sand text-ink-2 hover:bg-sand-2"}`}
                   style={x.type === d.type ? { background: x.accentColor } : undefined}
                 >
                   {drink(x.type, x.label)} · ~{x.defaultCaffeineMg}mg
@@ -364,7 +364,7 @@ function BedtimeEstimator({ catalog }: { catalog: DrinkCatalogItem[] }) {
                   key={n}
                   type="button"
                   onClick={() => setCups(n)}
-                  className={`h-8 w-8 rounded-full text-sm font-semibold transition ${cups === n ? "bg-white text-slate-950" : "bg-white/5 text-slate-300"}`}
+                  className={`h-8 w-8 rounded-full text-sm font-semibold transition ${cups === n ? "bg-teal text-white" : "bg-sand text-ink-2"}`}
                 >
                   {n}
                 </button>
@@ -374,45 +374,45 @@ function BedtimeEstimator({ catalog }: { catalog: DrinkCatalogItem[] }) {
           <label className="block">
             <span className="flex justify-between">
               <span className={label}>{t.estimator.when}</span>
-              <span className="font-mono text-sm text-amber-300">{fmtHour(drinkAt)}</span>
+              <span className="font-mono text-sm text-terra-ink">{fmtHour(drinkAt)}</span>
             </span>
             <input type="range" min={6} max={22} step={0.5} value={drinkAt} onChange={(e) => setDrinkAt(Number(e.target.value))} className="mt-2 w-full" />
           </label>
           <label className="block">
             <span className="flex justify-between">
               <span className={label}>{t.estimator.bed}</span>
-              <span className="font-mono text-sm text-violet-300">{fmtHour(bed)}</span>
+              <span className="font-mono text-sm text-sage-ink">{fmtHour(bed)}</span>
             </span>
             <input type="range" min={20} max={26} step={0.5} value={bed} onChange={(e) => setBed(Number(e.target.value))} className="mt-2 w-full" />
           </label>
         </div>
-        <div className="flex flex-col justify-center rounded-3xl bg-black/25 p-6">
+        <div className="flex flex-col justify-center rounded-3xl bg-sand p-6">
           <div className="flex items-center gap-3">
             <OttiAvatar mood={mood} accessory="none" size={56} ring={color} />
             <div>
-              <p className="text-xs text-slate-400">{t.estimator.left}</p>
-              <p className="font-display text-4xl font-semibold tabular-nums text-white" aria-live="polite">
+              <p className="text-xs text-ink-2">{t.estimator.left}</p>
+              <p className="font-display text-4xl font-semibold tabular-nums text-ink" aria-live="polite">
                 ~{mid}
-                <span className="text-base font-normal text-slate-400"> mg</span>
+                <span className="text-base font-normal text-ink-2"> mg</span>
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted">
                 {t.estimator.typical} · {t.estimator.range(lo, hi)}
               </p>
             </div>
           </div>
-          <div className="relative mt-6 h-3 rounded-full bg-white/5">
+          <div className="relative mt-6 h-3 rounded-full bg-sand">
             <motion.div className="absolute h-full rounded-full" style={{ background: `${color}55` }} animate={{ left: pct(lo), width: `calc(${pct(hi)} - ${pct(lo)})` }} />
             <motion.span className="absolute -top-1 h-5 w-1 rounded-full" style={{ background: color }} animate={{ left: pct(mid) }} />
-            <span className="absolute -top-2 h-7 w-px bg-violet-300/70" style={{ left: pct(50) }} />
-            <span className="absolute top-5 -translate-x-1/2 whitespace-nowrap text-[10px] text-violet-300" style={{ left: pct(50) }}>
+            <span className="absolute -top-2 h-7 w-px bg-sage" style={{ left: pct(50) }} />
+            <span className="absolute top-5 -translate-x-1/2 whitespace-nowrap text-[10px] text-sage-ink" style={{ left: pct(50) }}>
               50mg
             </span>
           </div>
           <p className="mt-8 text-sm font-medium" style={{ color }}>
             {t.estimator[verdict]}
           </p>
-          <p className="mt-3 text-[11px] leading-snug text-slate-500">{t.studio.disclaimer}</p>
-          <Link href="/app" className="mt-5 inline-flex w-fit items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">
+          <p className="mt-3 text-[11px] leading-snug text-muted">{t.studio.disclaimer}</p>
+          <Link href="/app" className="mt-5 inline-flex w-fit items-center gap-2 rounded-xl bg-teal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-deep">
             {t.estimator.cta} <ArrowRight size={16} />
           </Link>
         </div>
@@ -442,14 +442,14 @@ function Showcase({ live, source }: { live: typeof SAMPLE_LIVE; source: Source }
               key={k}
               type="button"
               onClick={() => setScreen(k)}
-              className={`block w-full rounded-3xl p-6 text-left transition ${screen === k ? "glass ring-1 ring-cyan-300/40" : "hover:bg-white/[0.03]"}`}
+              className={`block w-full rounded-3xl p-6 text-left transition ${screen === k ? "glass ring-1 ring-teal/30" : "hover:bg-sand"}`}
             >
-              <h3 className="font-display text-xl font-semibold text-white">{copy[k].t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">{copy[k].d}</p>
+              <h3 className="font-display text-xl font-semibold text-ink">{copy[k].t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">{copy[k].d}</p>
             </button>
           ))}
-          <p className="px-6 text-xs text-slate-500">
-            {t.showcase.source} <code className="text-slate-400">GET /bff/v1/landing → previewLiveActivity</code>
+          <p className="px-6 text-xs text-muted">
+            {t.showcase.source} <code className="text-ink-2">GET /bff/v1/landing → previewLiveActivity</code>
             {source === "offline" && t.showcase.offlineNote}
           </p>
         </div>
@@ -469,26 +469,26 @@ function DeskCompanion() {
   return (
     <section id="desk" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
       <div className="flex flex-col items-center gap-5 text-center md:flex-row md:text-left">
-        <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full bg-gradient-to-b from-violet-400/25 to-cyan-600/30 ring-1 ring-violet-300/30">
+        <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full bg-sage-soft ring-1 ring-sage/30">
           <OttiSvg mood="focusing" accessory="headphones" size={104} />
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-violet-300/90">{t.desk.landingEyebrow}</p>
-          <h2 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">{t.desk.landingTitle}</h2>
-          <p className="mt-3 max-w-2xl text-slate-400">{t.desk.landingSub}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-sage-ink">{t.desk.landingEyebrow}</p>
+          <h2 className="mt-2 font-display text-3xl font-bold text-ink sm:text-4xl">{t.desk.landingTitle}</h2>
+          <p className="mt-3 max-w-2xl text-ink-2">{t.desk.landingSub}</p>
         </div>
       </div>
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {t.desk.landingCards.map((c, i) => (
           <BentoCard key={c.t} className="!p-6">
             <span className="text-2xl">{icons[i]}</span>
-            <h3 className="mt-3 font-display text-lg font-semibold text-white">{c.t}</h3>
-            <p className="mt-2 text-sm text-slate-400">{c.d}</p>
+            <h3 className="mt-3 font-display text-lg font-semibold text-ink">{c.t}</h3>
+            <p className="mt-2 text-sm text-ink-2">{c.d}</p>
           </BentoCard>
         ))}
       </div>
       <div className="mt-8 text-center">
-        <Link href="/app" className="inline-flex items-center gap-2 rounded-2xl bg-violet-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-violet-200">
+        <Link href="/app" className="inline-flex items-center gap-2 rounded-2xl bg-sage px-5 py-3 text-sm font-semibold text-white transition hover:bg-sage-deep">
           {t.hero.cta} <ArrowRight size={16} />
         </Link>
       </div>
@@ -529,14 +529,14 @@ function HydrationCard({ catalog }: { catalog: typeof SAMPLE_CATALOG }) {
   const { t, drink } = useLanguage();
   return (
     <BentoCard className="md:col-span-3">
-      <Droplet className="text-cyan-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">{t.pillars.hydT}</h3>
-      <p className="mt-2 text-sm text-slate-400">{t.pillars.hydD}</p>
+      <Droplet className="text-teal-ink" />
+      <h3 className="mt-4 font-display text-2xl font-semibold text-ink">{t.pillars.hydT}</h3>
+      <p className="mt-2 text-sm text-ink-2">{t.pillars.hydD}</p>
       <div className="mt-6 space-y-2.5">
         {catalog.map((d, i) => (
           <div key={d.type} className="flex items-center gap-3 text-sm">
-            <span className="w-36 shrink-0 truncate text-slate-300">{drink(d.type, d.label)}</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/5">
+            <span className="w-36 shrink-0 truncate text-ink-2">{drink(d.type, d.label)}</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-sand">
               <motion.div
                 className="h-full rounded-full"
                 style={{ background: d.accentColor }}
@@ -546,7 +546,7 @@ function HydrationCard({ catalog }: { catalog: typeof SAMPLE_CATALOG }) {
                 transition={{ delay: i * 0.06, duration: 0.7 }}
               />
             </div>
-            <span className="w-12 text-right font-mono text-xs tabular-nums text-slate-300">×{d.hydrationFactor.toFixed(2)}</span>
+            <span className="w-12 text-right font-mono text-xs tabular-nums text-ink-2">×{d.hydrationFactor.toFixed(2)}</span>
           </div>
         ))}
       </div>
@@ -565,23 +565,23 @@ function CaffeineCard() {
   const { t } = useLanguage();
   return (
     <BentoCard className="md:col-span-3">
-      <Coffee className="text-amber-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">{t.pillars.cafT}</h3>
-      <p className="mt-2 text-sm text-slate-400">{t.pillars.cafD}</p>
+      <Coffee className="text-terra-ink" />
+      <h3 className="mt-4 font-display text-2xl font-semibold text-ink">{t.pillars.cafT}</h3>
+      <p className="mt-2 text-sm text-ink-2">{t.pillars.cafD}</p>
       <svg viewBox={`0 0 ${w} ${h + 20}`} className="mt-6 w-full" role="img" aria-label={t.pillars.curveAria}>
         <defs>
           <linearGradient id="cf" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#F59E0B" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#F59E0B" stopOpacity="0" />
+            <stop offset="0" stopColor="#D96B38" stopOpacity="0.3" />
+            <stop offset="1" stopColor="#D96B38" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <line x1="0" x2={w} y1={h - (50 / 200) * (h - 16) - 4} y2={h - (50 / 200) * (h - 16) - 4} stroke="#A78BFA" strokeDasharray="4 4" strokeOpacity="0.6" />
-        <text x={4} y={h - (50 / 200) * (h - 16) + 12} fontSize="10" fill="#C4B5FD">{t.pillars.sleepSafe}</text>
+        <line x1="0" x2={w} y1={h - (50 / 200) * (h - 16) - 4} y2={h - (50 / 200) * (h - 16) - 4} stroke="#2E7D5B" strokeDasharray="4 4" strokeOpacity="0.6" />
+        <text x={4} y={h - (50 / 200) * (h - 16) + 12} fontSize="10" fill="#26684B">{t.pillars.sleepSafe}</text>
         <motion.path d={`${d} L${w} ${h} L0 ${h}Z`} fill="url(#cf)" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} />
         <motion.path
           d={d}
           fill="none"
-          stroke="#F59E0B"
+          stroke="#D96B38"
           strokeWidth="3"
           strokeLinecap="round"
           initial={{ pathLength: 0 }}
@@ -590,12 +590,12 @@ function CaffeineCard() {
           transition={{ duration: 1.4, ease: "easeOut" }}
         />
         {t.pillars.curveTimes.map((l, i) => (
-          <text key={l} x={(i / 6) * w} y={h + 16} fontSize="10" fill="#64748b" textAnchor={i === 0 ? "start" : i === 6 ? "end" : "middle"}>
+          <text key={l} x={(i / 6) * w} y={h + 16} fontSize="10" fill="#6F7871" textAnchor={i === 0 ? "start" : i === 6 ? "end" : "middle"}>
             {l}
           </text>
         ))}
       </svg>
-      <p className="mt-1 text-[11px] text-slate-500">{t.pillars.curveNote}</p>
+      <p className="mt-1 text-[11px] text-muted">{t.pillars.curveNote}</p>
     </BentoCard>
   );
 }
@@ -611,25 +611,25 @@ function EyeBreakCard() {
   const { t } = useLanguage();
   return (
     <BentoCard className="md:col-span-2">
-      <Eye className="text-violet-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">20 · 20 · 20</h3>
-      <p className="mt-2 text-sm text-slate-400">{t.pillars.eyeD}</p>
+      <Eye className="text-sage-ink" />
+      <h3 className="mt-4 font-display text-2xl font-semibold text-ink">20 · 20 · 20</h3>
+      <p className="mt-2 text-sm text-ink-2">{t.pillars.eyeD}</p>
       <div className="mt-6 flex items-center gap-5">
         <Ring value={left === null ? 1 : left / 20} size={96} stroke={7} color={ACCENT.eye}>
-          <span className="font-display text-2xl font-semibold tabular-nums text-white">{left === null ? "20" : left}</span>
+          <span className="font-display text-2xl font-semibold tabular-nums text-ink">{left === null ? "20" : left}</span>
         </Ring>
         <button
           type="button"
           onClick={() => setLeft(20)}
           disabled={running}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-400/15 px-4 py-2.5 text-sm font-semibold text-violet-200 transition hover:bg-violet-400/25 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl bg-sage-soft px-4 py-2.5 text-sm font-semibold text-sage-ink transition hover:bg-sage-soft disabled:opacity-60"
         >
           {left === 0 ? <><RotateCcw size={15} /> {t.pillars.again}</> : running ? t.pillars.lookFar : <><Play size={15} /> {t.pillars.start20}</>}
         </button>
       </div>
       <AnimatePresence>
         {left === 0 && (
-          <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 text-sm text-emerald-300">
+          <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 text-sm text-sage-ink">
             {t.pillars.eyeDone}
           </motion.p>
         )}
@@ -647,9 +647,9 @@ function ScoreCard() {
   ].map((p, i) => ({ ...p, ...t.pillars.parts[i] }));
   return (
     <BentoCard className="md:col-span-4">
-      <Sparkles className="text-cyan-300" />
-      <h3 className="mt-4 font-display text-2xl font-semibold text-white">{t.pillars.scoreT}</h3>
-      <p className="mt-2 text-sm text-slate-400">{t.pillars.scoreD}</p>
+      <Sparkles className="text-teal-ink" />
+      <h3 className="mt-4 font-display text-2xl font-semibold text-ink">{t.pillars.scoreT}</h3>
+      <p className="mt-2 text-sm text-ink-2">{t.pillars.scoreD}</p>
       <div className="mt-6 flex h-4 overflow-hidden rounded-full">
         {parts.map((p, i) => (
           <motion.div
@@ -665,10 +665,10 @@ function ScoreCard() {
       <div className="mt-5 grid gap-4 sm:grid-cols-3">
         {parts.map((p) => (
           <div key={p.l}>
-            <p className="flex items-center gap-2 text-sm font-semibold text-white">
+            <p className="flex items-center gap-2 text-sm font-semibold text-ink">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.c }} /> {p.l} · {p.pts} {t.pillars.pts}
             </p>
-            <p className="mt-1 text-xs text-slate-400">{p.d}</p>
+            <p className="mt-1 text-xs text-ink-2">{p.d}</p>
           </div>
         ))}
       </div>
@@ -682,12 +682,12 @@ const LAYER_STYLE: Record<string, { icon: React.ReactNode; color: string }> = {
   bff: { icon: <Server size={18} />, color: ACCENT.hydra },
   application: { icon: <Layers size={18} />, color: ACCENT.eye },
   domain: { icon: <Sparkles size={18} />, color: ACCENT.caff },
-  infrastructure: { icon: <Database size={18} />, color: "#34D399" },
+  infrastructure: { icon: <Database size={18} />, color: "#C98A1A" },
 };
 
 function layerStyle(name: string) {
   const key = Object.keys(LAYER_STYLE).find((k) => name.toLowerCase().includes(k));
-  return key ? LAYER_STYLE[key] : { icon: <Layers size={18} />, color: "#94a3b8" };
+  return key ? LAYER_STYLE[key] : { icon: <Layers size={18} />, color: "#6F7871" };
 }
 
 function Architecture({ layers }: { layers: Array<{ layer: string; role: string }> }) {
@@ -706,8 +706,8 @@ function Architecture({ layers }: { layers: Array<{ layer: string; role: string 
             { t: t.arch.ios, s: t.arch.iosSub, icon: <MonitorSmartphone size={18} />, dim: true },
           ].map((c) => (
             <div key={c.t} className={`glass rounded-2xl p-4 ${c.dim ? "opacity-50" : ""}`}>
-              <p className="flex items-center gap-2 font-semibold text-white">{c.icon} {c.t}</p>
-              <p className="mt-1 text-xs text-slate-400">{c.s}</p>
+              <p className="flex items-center gap-2 font-semibold text-ink">{c.icon} {c.t}</p>
+              <p className="mt-1 text-xs text-ink-2">{c.s}</p>
             </div>
           ))}
         </div>
@@ -728,8 +728,8 @@ function Architecture({ layers }: { layers: Array<{ layer: string; role: string 
                   {st.icon}
                 </span>
                 <div>
-                  <p className="font-semibold text-white">{l.layer}</p>
-                  <p className="text-sm text-slate-400">{tr(l.role)}</p>
+                  <p className="font-semibold text-ink">{l.layer}</p>
+                  <p className="text-sm text-ink-2">{tr(l.role)}</p>
                 </div>
               </motion.div>
               {i < layers.length - 1 && <Connector />}
@@ -743,13 +743,13 @@ function Architecture({ layers }: { layers: Array<{ layer: string; role: string 
 
 function Connector({ label }: { label?: string }) {
   return (
-    <div className="relative mx-auto flex h-10 w-px justify-center bg-gradient-to-b from-cyan-300/60 to-violet-300/40">
+    <div className="relative mx-auto flex h-10 w-px justify-center bg-line">
       <motion.span
-        className="absolute h-2 w-2 -translate-x-[0.5px] rounded-full bg-cyan-300 shadow-[0_0_10px_#22d3ee]"
+        className="absolute h-2 w-2 -translate-x-[0.5px] rounded-full bg-teal"
         animate={{ top: ["0%", "100%"] }}
         transition={{ duration: 1.4, repeat: Infinity, ease: "easeIn" }}
       />
-      {label && <span className="absolute left-4 top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[11px] text-cyan-300">{label}</span>}
+      {label && <span className="absolute left-4 top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[11px] text-teal-ink">{label}</span>}
     </div>
   );
 }
@@ -758,7 +758,7 @@ function Connector({ label }: { label?: string }) {
 
 function DemoBadge({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mx-auto mt-5 w-fit rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-xs font-medium text-amber-200">{children}</p>
+    <p className="mx-auto mt-5 w-fit rounded-full border border-terra/30 bg-terra-soft px-3 py-1 text-xs font-medium text-terra-ink">{children}</p>
   );
 }
 
@@ -775,20 +775,20 @@ function Pricing() {
       <DemoBadge>{t.pricing.demo}</DemoBadge>
       <div className="mt-12 grid gap-5 md:grid-cols-3">
         {tiers.map((tier) => (
-          <div key={tier.n} className={`glass relative rounded-[28px] p-7 ${tier.hi ? "ring-1 ring-cyan-300/50" : ""}`}>
-            {tier.hi && <span className="absolute -top-3 left-7 rounded-full bg-cyan-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-950">{t.pricing.popular}</span>}
-            <p className="font-display text-lg font-semibold text-white">{tier.n}</p>
-            <p className="mt-3 font-display text-4xl font-semibold text-white">
+          <div key={tier.n} className={`glass relative rounded-[28px] p-7 ${tier.hi ? "ring-1 ring-teal/30" : ""}`}>
+            {tier.hi && <span className="absolute -top-3 left-7 rounded-full bg-teal px-2.5 py-0.5 text-[11px] font-bold text-white">{t.pricing.popular}</span>}
+            <p className="font-display text-lg font-semibold text-ink">{tier.n}</p>
+            <p className="mt-3 font-display text-4xl font-semibold text-ink">
               {tier.p}
-              <span className="text-sm font-normal text-slate-400">{t.pricing.perMonth}</span>
+              <span className="text-sm font-normal text-ink-2">{t.pricing.perMonth}</span>
             </p>
-            <p className="mt-2 text-sm text-slate-400">{tier.d}</p>
-            <ul className="mt-6 space-y-2.5 text-sm text-slate-300">
+            <p className="mt-2 text-sm text-ink-2">{tier.d}</p>
+            <ul className="mt-6 space-y-2.5 text-sm text-ink-2">
               {tier.f.map((f) => (
-                <li key={f} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-cyan-300" /> {f}</li>
+                <li key={f} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-teal-ink" /> {f}</li>
               ))}
             </ul>
-            <Link href="/app" className={`mt-7 block rounded-xl py-2.5 text-center text-sm font-semibold transition ${tier.hi ? "bg-cyan-300 text-slate-950 hover:bg-cyan-200" : "bg-white/5 text-white hover:bg-white/10"}`}>
+            <Link href="/app" className={`mt-7 block rounded-xl py-2.5 text-center text-sm font-semibold transition ${tier.hi ? "bg-teal text-white hover:bg-teal-deep" : "bg-sand text-ink hover:bg-sand-2"}`}>
               {t.pricing.cta}
             </Link>
           </div>
@@ -808,10 +808,10 @@ function Reviews() {
       <div className="mt-12 grid gap-5 md:grid-cols-3">
         {reviews.map((r) => (
           <figure key={r.tag} className="glass rounded-[28px] p-7">
-            <div className="flex gap-0.5 text-amber-300">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} fill="currentColor" />)}</div>
-            <blockquote className="mt-4 text-slate-200">&ldquo;{r.q}&rdquo;</blockquote>
-            <figcaption className="mt-5 text-sm text-slate-400">
-              {r.who} · <span className="text-slate-500">{r.tag}</span>
+            <div className="flex gap-0.5 text-terra-ink">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} fill="currentColor" />)}</div>
+            <blockquote className="mt-4 text-ink">&ldquo;{r.q}&rdquo;</blockquote>
+            <figcaption className="mt-5 text-sm text-ink-2">
+              {r.who} · <span className="text-muted">{r.tag}</span>
             </figcaption>
           </figure>
         ))}
@@ -837,15 +837,15 @@ function Faq({ faqs }: { faqs: Array<{ question: string; answer: string }> }) {
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : i)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium text-white"
+                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium text-ink"
               >
                 {tr(f.question)}
-                <motion.span animate={{ rotate: isOpen ? 180 : 0 }}><ChevronDown size={18} className="text-slate-400" /></motion.span>
+                <motion.span animate={{ rotate: isOpen ? 180 : 0 }}><ChevronDown size={18} className="text-ink-2" /></motion.span>
               </button>
               <AnimatePresence initial={false}>
                 {isOpen && (
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-                    <p className="px-5 pb-5 text-sm leading-relaxed text-slate-400">{tr(f.answer)}</p>
+                    <p className="px-5 pb-5 text-sm leading-relaxed text-ink-2">{tr(f.answer)}</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -860,11 +860,11 @@ function Faq({ faqs }: { faqs: Array<{ question: string; answer: string }> }) {
 function Footer({ version }: { version?: string }) {
   const { t } = useLanguage();
   return (
-    <footer className="border-t border-white/5">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-slate-500 sm:flex-row">
+    <footer className="border-t border-line">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-muted sm:flex-row">
         <Logo />
         <p>{t.footer.note}{version ? ` · ${version}` : ""}</p>
-        <Link href="/app" className="text-cyan-300 hover:text-cyan-200">{t.footer.open}</Link>
+        <Link href="/app" className="text-teal-ink hover:text-teal-ink">{t.footer.open}</Link>
       </div>
     </footer>
   );

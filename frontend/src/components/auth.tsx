@@ -257,8 +257,8 @@ function OtpInput({ value, onChange, invalid, label }: { value: string[]; onChan
             } else if (e.key === "ArrowLeft") focus(i - 1);
             else if (e.key === "ArrowRight") focus(i + 1);
           }}
-          className={`h-12 w-full rounded-xl bg-white/[0.04] text-center font-display text-lg font-bold text-white outline-none ring-1 transition focus:bg-white/[0.08] ${
-            invalid ? "ring-rose-400/70" : d ? "ring-cyan-300/40 focus:ring-cyan-300/70" : "ring-white/10 focus:ring-cyan-300/60"
+          className={`h-12 w-full rounded-xl bg-sand text-center font-display text-lg font-bold text-ink outline-none ring-1 transition focus:bg-sand ${
+            invalid ? "ring-coral/30" : d ? "ring-teal/30 focus:ring-teal/30" : "ring-line focus:ring-teal/30"
           }`}
         />
       ))}
@@ -426,7 +426,7 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
       <a
         key={p}
         href={href}
-        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white/[0.06] px-3 text-sm font-semibold text-slate-100 ring-1 ring-white/12 transition hover:bg-white/[0.11] hover:ring-white/20 active:scale-[0.98]"
+        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-sand px-3 text-sm font-semibold text-ink ring-1 ring-line transition hover:bg-sand-2 hover:ring-line active:scale-[0.98]"
       >
         {p === "google" ? <GoogleG /> : <FacebookF />}
         <span>{PNAME[p]}</span>
@@ -438,17 +438,17 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
     const err = touched ? fieldErr[key] : null;
     return (
       <label className="block">
-        <span className="mb-1.5 block text-xs font-medium text-slate-300">{label}</span>
+        <span className="mb-1.5 block text-xs font-medium text-ink-2">{label}</span>
         <input
           {...props}
           value={value}
           onChange={(e) => set(e.target.value)}
           aria-invalid={!!err}
-          className={`h-11 w-full rounded-xl bg-white/[0.04] px-3.5 text-sm text-white placeholder:text-slate-500 outline-none ring-1 transition focus:bg-white/[0.07] ${
-            err ? "ring-rose-400/70" : "ring-white/10 focus:ring-cyan-300/60"
+          className={`h-11 w-full rounded-xl bg-sand px-3.5 text-sm text-ink placeholder:text-muted outline-none ring-1 transition focus:bg-sand ${
+            err ? "ring-coral/30" : "ring-line focus:ring-teal/30"
           }`}
         />
-        {err && <span className="mt-1 block text-[11px] text-rose-300">{err}</span>}
+        {err && <span className="mt-1 block text-[11px] text-coral-ink">{err}</span>}
       </label>
     );
   };
@@ -467,7 +467,7 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
   const submitLabel = { login: a.login, register: a.create, verify: a.verifyBtn, forgot: step === "email" ? a.sendReset : a.resetBtn }[mode];
 
   return (
-    <div className="glass w-full max-w-[420px] rounded-3xl border border-white/10 bg-[#0b1220]/90 p-6 shadow-2xl backdrop-blur-2xl sm:p-8">
+    <div className="glass w-full max-w-[420px] rounded-3xl p-6 sm:p-8">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={`${mode}-${step}`}
@@ -478,19 +478,19 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
         >
           {/* Centered clean Otti header */}
           <div className="flex flex-col items-center text-center">
-            <div className="relative mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-cyan-400/20 via-slate-800/70 to-amber-300/20 ring-1 ring-white/15">
+            <div className="relative mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-teal-soft ring-1 ring-line">
               <OttiAvatar mood="hydrated" accessory="none" size={44} />
               {head.badge && (
-                <span className="absolute -bottom-1.5 -right-1.5 grid h-6 w-6 place-items-center rounded-full bg-cyan-300 text-slate-950 ring-2 ring-[#0b1220]">
+                <span className="absolute -bottom-1.5 -right-1.5 grid h-6 w-6 place-items-center rounded-full bg-teal text-white ring-2 ring-card">
                   {head.badge}
                 </span>
               )}
             </div>
-            <h2 className="font-display text-xl font-bold tracking-tight text-white">{head.title}</h2>
-            <p className="mt-1 max-w-[32ch] text-xs leading-relaxed text-slate-400">
+            <h2 className="font-display text-xl font-bold tracking-tight text-ink">{head.title}</h2>
+            <p className="mt-1 max-w-[32ch] text-xs leading-relaxed text-ink-2">
               {head.sub ?? (
                 <>
-                  {a.sentTo} <strong className="break-all font-semibold text-slate-100">{email}</strong>
+                  {a.sentTo} <strong className="break-all font-semibold text-ink">{email}</strong>
                 </>
               )}
             </p>
@@ -501,10 +501,10 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
               <p
                 role="status"
                 className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs ring-1 ${
-                  flash.tone === "ok" ? "bg-emerald-400/10 text-emerald-100 ring-emerald-300/25" : "bg-sky-400/10 text-sky-100 ring-sky-300/20"
+                  flash.tone === "ok" ? "bg-sage-soft text-sage-ink ring-sage/30" : "bg-teal-soft text-teal-ink ring-teal/30"
                 }`}
               >
-                {flash.tone === "ok" ? <CheckCircle2 size={14} className="shrink-0 text-emerald-300" /> : <Info size={14} className="shrink-0 text-sky-300" />}
+                {flash.tone === "ok" ? <CheckCircle2 size={14} className="shrink-0 text-sage-ink" /> : <Info size={14} className="shrink-0 text-teal-ink" />}
                 <span className="flex-1">{flash.text}</span>
               </p>
             )}
@@ -514,18 +514,18 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
 
             {codeStep && (
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-slate-300">{a.codeLabel}</span>
+                <span className="mb-1.5 block text-xs font-medium text-ink-2">{a.codeLabel}</span>
                 <OtpInput value={otp} onChange={setOtp} invalid={!!codeErr} label={a.digit} />
-                {codeErr && <span className="mt-1 block text-[11px] text-rose-300">{codeErr}</span>}
+                {codeErr && <span className="mt-1 block text-[11px] text-coral-ink">{codeErr}</span>}
                 {devCode && (
                   <button
                     type="button"
                     onClick={() => setOtp(devCode.slice(0, OTP_LEN).split(""))}
-                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-amber-300/10 px-3 py-1.5 text-[11px] font-medium text-amber-100 ring-1 ring-amber-300/25 transition hover:bg-amber-300/20"
+                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-terra-soft px-3 py-1.5 text-[11px] font-medium text-terra-ink ring-1 ring-terra/30 transition hover:bg-terra-soft"
                   >
-                    <Zap size={12} className="shrink-0 text-amber-300" />
-                    {a.devPill} <strong className="font-display tracking-widest text-white">{devCode}</strong>
-                    <span className="text-amber-200/70">· {a.devFill}</span>
+                    <Zap size={12} className="shrink-0 text-terra-ink" />
+                    {a.devPill} <strong className="font-display tracking-widest text-ink">{devCode}</strong>
+                    <span className="text-terra-ink">· {a.devFill}</span>
                   </button>
                 )}
               </div>
@@ -534,7 +534,7 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
             {(isEntry || newPw) && (
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor={pwId} className="text-xs font-medium text-slate-300">
+                  <label htmlFor={pwId} className="text-xs font-medium text-ink-2">
                     {mode === "forgot" ? a.newPassword : a.password}
                   </label>
                   {mode === "login" && (
@@ -544,7 +544,7 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
                         setStep("email");
                         go("forgot");
                       }}
-                      className="text-[11px] font-medium text-slate-400 transition hover:text-cyan-200"
+                      className="text-[11px] font-medium text-ink-2 transition hover:text-teal-ink"
                     >
                       {a.forgotLink}
                     </button>
@@ -560,24 +560,24 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     aria-invalid={!!pwErr}
-                    className={`h-11 w-full rounded-xl bg-white/[0.04] pl-3.5 pr-11 text-sm text-white placeholder:text-slate-500 outline-none ring-1 transition focus:bg-white/[0.07] ${
-                      pwErr ? "ring-rose-400/70" : "ring-white/10 focus:ring-cyan-300/60"
+                    className={`h-11 w-full rounded-xl bg-sand pl-3.5 pr-11 text-sm text-ink placeholder:text-muted outline-none ring-1 transition focus:bg-sand ${
+                      pwErr ? "ring-coral/30" : "ring-line focus:ring-teal/30"
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
                     aria-label={showPw ? a.hidePw : a.showPw}
-                    className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white"
+                    className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-ink-2 transition hover:bg-sand-2 hover:text-ink"
                   >
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
                 {pwErr ? (
-                  <span className="mt-1 block text-[11px] text-rose-300">{pwErr}</span>
+                  <span className="mt-1 block text-[11px] text-coral-ink">{pwErr}</span>
                 ) : newPw && password.length > 0 ? (
-                  <span className={`mt-1.5 flex items-center gap-1.5 text-[11px] ${pwMissing === 0 ? "text-emerald-300" : "text-slate-400"}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${pwMissing === 0 ? "bg-emerald-400" : "bg-amber-300"}`} />
+                  <span className={`mt-1.5 flex items-center gap-1.5 text-[11px] ${pwMissing === 0 ? "text-sage-ink" : "text-ink-2"}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${pwMissing === 0 ? "bg-sage" : "bg-terra"}`} />
                     {pwMissing === 0 ? a.pwReady : a.pwNeed(pwMissing)}
                   </span>
                 ) : null}
@@ -585,15 +585,15 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
             )}
 
             {error && (
-              <p role="alert" className="flex items-center gap-2 rounded-xl bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200 ring-1 ring-rose-400/25">
-                <AlertTriangle size={14} className="shrink-0 text-rose-300" /> {error}
+              <p role="alert" className="flex items-center gap-2 rounded-xl bg-coral-soft px-3 py-2.5 text-xs text-coral-ink ring-1 ring-coral/30">
+                <AlertTriangle size={14} className="shrink-0 text-coral-ink" /> {error}
               </p>
             )}
 
             <button
               type="submit"
               disabled={busy}
-              className="mt-1 flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 text-sm font-bold text-slate-950 shadow-[0_8px_24px_-8px_rgba(34,211,238,0.55)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-70"
+              className="mt-1 flex h-11 items-center justify-center gap-2 rounded-xl bg-teal text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-70"
             >
               {busy ? (
                 <>
@@ -609,7 +609,7 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
                 type="button"
                 disabled={cooldown > 0 || resending}
                 onClick={() => void resend()}
-                className="flex items-center justify-center gap-1.5 text-xs font-medium text-cyan-300 transition hover:text-cyan-200 disabled:cursor-default disabled:text-slate-500"
+                className="flex items-center justify-center gap-1.5 text-xs font-medium text-teal-ink transition hover:text-teal-ink disabled:cursor-default disabled:text-muted"
               >
                 {resending ? <Loader2 size={13} className="animate-spin" /> : <RotateCw size={13} />}
                 {cooldown > 0 ? a.resendIn(cooldown) : mode === "verify" ? a.resend : a.resendReset}
@@ -620,10 +620,10 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
           {/* Social OAuth: only providers the server has actually enabled */}
           {isEntry && enabledOAuth.length > 0 && (
             <>
-              <div className="my-5 flex items-center gap-3 text-[11px] font-medium text-slate-500">
-                <span className="h-px flex-1 bg-white/10" />
+              <div className="my-5 flex items-center gap-3 text-[11px] font-medium text-muted">
+                <span className="h-px flex-1 bg-sand-2" />
                 <span>{a.orSocial}</span>
-                <span className="h-px flex-1 bg-white/10" />
+                <span className="h-px flex-1 bg-sand-2" />
               </div>
               <div className={`grid gap-3 ${enabledOAuth.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>{enabledOAuth.map(oauthBtn)}</div>
             </>
@@ -637,10 +637,10 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
                 exit={{ opacity: 0, height: 0 }}
                 className="overflow-hidden"
               >
-                <div className="mt-3 flex gap-2 rounded-xl bg-sky-400/10 p-3 text-xs leading-relaxed text-sky-100 ring-1 ring-sky-300/20">
-                  <Info size={15} className="mt-0.5 shrink-0 text-sky-300" />
+                <div className="mt-3 flex gap-2 rounded-xl bg-teal-soft p-3 text-xs leading-relaxed text-teal-ink ring-1 ring-teal/30">
+                  <Info size={15} className="mt-0.5 shrink-0 text-teal-ink" />
                   <span className="flex-1">{oauthErrorText(notice, a)}</span>
-                  <button type="button" onClick={() => setNotice(null)} aria-label={a.close} className="shrink-0 text-sky-200/70 hover:text-white">
+                  <button type="button" onClick={() => setNotice(null)} aria-label={a.close} className="shrink-0 text-teal-ink hover:text-ink">
                     <X size={14} />
                   </button>
                 </div>
@@ -650,20 +650,20 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
 
           {/* Subtle guest-progress reassurance + clean bottom mode switch */}
           {shells > 0 && mode !== "forgot" && (
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-              <Shell size={12} className="shrink-0 text-amber-300" />
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-ink-2">
+              <Shell size={12} className="shrink-0 text-terra-ink" />
               <span>{a.keepNote}</span>
             </p>
           )}
 
-          <p className="mt-5 border-t border-white/10 pt-4 text-center text-xs text-slate-400">
+          <p className="mt-5 border-t border-line pt-4 text-center text-xs text-ink-2">
             {isEntry ? (
               <>
                 {isReg ? a.hasAccount : a.noAccount}{" "}
                 <button
                   type="button"
                   onClick={() => go(isReg ? "login" : "register")}
-                  className="font-semibold text-cyan-300 transition hover:text-cyan-200 hover:underline"
+                  className="font-semibold text-teal-ink transition hover:text-teal-ink hover:underline"
                 >
                   {isReg ? a.switchToLogin : a.switchToReg}
                 </button>
@@ -676,7 +676,7 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
                   setStep("email");
                   go(target);
                 }}
-                className="inline-flex items-center gap-1.5 font-semibold text-cyan-300 transition hover:text-cyan-200"
+                className="inline-flex items-center gap-1.5 font-semibold text-teal-ink transition hover:text-teal-ink"
               >
                 <ArrowLeft size={13} /> {mode === "verify" || step === "code" ? a.backEdit : a.backLogin}
               </button>
@@ -707,7 +707,7 @@ export function AuthModal({ open, onClose, ...card }: AuthCardProps & { open: bo
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-[#03060d]/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-ink/30 p-4 backdrop-blur-[2px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -727,7 +727,7 @@ export function AuthModal({ open, onClose, ...card }: AuthCardProps & { open: bo
               type="button"
               onClick={onClose}
               aria-label={a.close}
-              className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white"
+              className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-lg text-ink-2 transition hover:bg-sand-2 hover:text-ink"
             >
               <X size={16} />
             </button>
@@ -742,15 +742,15 @@ export function AuthModal({ open, onClose, ...card }: AuthCardProps & { open: bo
 
 /* ---------------- AccountMenu ---------------- */
 
-const AVATAR_COLORS = ["#22D3EE", "#A78BFA", "#F59E0B", "#34D399", "#F472B6", "#60A5FA"];
+const AVATAR_COLORS = ["#0E8A9D", "#2E7D5B", "#D96B38", "#C98A1A", "#D1495B", "#0B7485"];
 
 function Avatar({ name, url, size = 28 }: { name: string; url: string | null; size?: number }) {
   if (url)
-    return <img src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" className="rounded-full object-cover ring-1 ring-white/20" style={{ width: size, height: size }} />;
+    return <img src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" className="rounded-full object-cover ring-1 ring-line" style={{ width: size, height: size }} />;
   const initials = name.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   const color = AVATAR_COLORS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
   return (
-    <span className="grid shrink-0 place-items-center rounded-full text-[11px] font-bold text-slate-950" style={{ width: size, height: size, background: color }}>
+    <span className="grid shrink-0 place-items-center rounded-full text-[11px] font-bold text-white" style={{ width: size, height: size, background: color }}>
       {initials}
     </span>
   );
@@ -797,9 +797,9 @@ export function AccountMenu({
           type="button"
           onClick={() => setModal(true)}
           aria-label={a.guestPill}
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-300/10 px-2.5 text-xs font-semibold text-amber-200 shadow-[0_0_18px_-4px_rgba(252,211,77,0.55)] ring-1 ring-amber-300/30 transition hover:bg-amber-300/20"
+          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-terra-soft px-2.5 text-xs font-semibold text-terra-ink ring-1 ring-terra/30 transition hover:bg-terra-soft"
         >
-          <Shell size={14} className="shrink-0 text-amber-300" />
+          <Shell size={14} className="shrink-0 text-terra-ink" />
           <span className="hidden sm:inline">{a.guestPill}</span>
         </button>
         <AuthModal
@@ -822,11 +822,11 @@ export function AccountMenu({
         type="button"
         onClick={() => setMenu((m) => !m)}
         aria-expanded={menu}
-        className="flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-white/5 pl-1 pr-2 text-xs font-semibold text-white ring-1 ring-white/10 transition hover:bg-white/10"
+        className="flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-sand pl-1 pr-2 text-xs font-semibold text-ink ring-1 ring-line transition hover:bg-sand-2"
       >
         <Avatar name={user.name} url={user.avatarUrl} />
         <span className="hidden max-w-[8rem] truncate sm:inline">{user.name}</span>
-        <ChevronDown size={14} className="shrink-0 text-slate-400" />
+        <ChevronDown size={14} className="shrink-0 text-ink-2" />
       </button>
       <AnimatePresence>
         {menu && (
@@ -834,19 +834,19 @@ export function AccountMenu({
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            className="absolute right-0 top-full z-[65] mt-2 w-64 rounded-2xl bg-[#0b1220]/95 p-4 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl"
+            className="absolute right-0 top-full z-[65] mt-2 w-64 rounded-2xl bg-card p-4 shadow-2xl ring-1 ring-line"
           >
             <div className="flex items-center gap-3">
               <Avatar name={user.name} url={user.avatarUrl} size={40} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-                <p className="truncate text-xs text-slate-400">{user.email}</p>
+                <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+                <p className="truncate text-xs text-ink-2">{user.email}</p>
               </div>
             </div>
-            <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{a.connected}</p>
+            <p className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">{a.connected}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {user.providers.map((p) => (
-                <span key={p} className="inline-flex items-center gap-1 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                <span key={p} className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-2 py-0.5 text-[11px] font-medium text-sage-ink">
                   <Check size={11} /> {PNAME[p] ?? p}
                 </span>
               ))}
@@ -863,7 +863,7 @@ export function AccountMenu({
                   setMenu(false);
                 }
               }}
-              className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-white/5 text-xs font-semibold text-slate-200 ring-1 ring-white/10 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-60"
+              className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-sand text-xs font-semibold text-ink ring-1 ring-line transition hover:bg-coral-soft hover:text-coral-ink disabled:opacity-60"
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />} {a.logout}
             </button>
@@ -891,16 +891,16 @@ export function AuthPage({ mode }: { mode: EntryMode }) {
   return (
     <main className="relative grid min-h-dvh place-items-center px-4 py-10">
       <div className="pointer-events-none fixed inset-0 -z-10">
-        <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="absolute -right-40 bottom-0 h-[460px] w-[460px] rounded-full bg-amber-500/10 blur-3xl" />
+        <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-teal-soft blur-3xl" />
+        <div className="absolute -right-40 bottom-0 h-[460px] w-[460px] rounded-full bg-terra-soft blur-3xl" />
       </div>
       <div className="flex w-full max-w-[420px] flex-col gap-4">
         <div className="flex items-center justify-between text-sm">
-          <Link href="/app" className="flex items-center gap-1.5 text-slate-400 hover:text-white">
+          <Link href="/app" className="flex items-center gap-1.5 text-ink-2 hover:text-ink">
             <ArrowLeft size={15} /> {a.backApp}
           </Link>
           <div className="flex items-center gap-3">
-            <Link href="/" className="text-slate-400 hover:text-white">
+            <Link href="/" className="text-ink-2 hover:text-ink">
               {a.home}
             </Link>
             <LangSwitch />
