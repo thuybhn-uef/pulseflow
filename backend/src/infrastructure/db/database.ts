@@ -75,6 +75,26 @@ const MIGRATIONS = [
     completion_reward_claimed INTEGER NOT NULL DEFAULT 0 CHECK(completion_reward_claimed IN (0,1))
   );
   CREATE INDEX daily_tasks_user_time ON daily_tasks(user_id, created_at);`,
+  `ALTER TABLE daily_tasks ADD COLUMN merge_priority INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    avatar_url TEXT,
+    password_hash TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE oauth_accounts (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK(provider IN ('google','facebook')),
+    provider_user_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(provider, provider_user_id)
+  );
+  CREATE INDEX oauth_accounts_user ON oauth_accounts(user_id);`,
 ];
 
 export class SqliteUnitOfWork implements IUnitOfWork {

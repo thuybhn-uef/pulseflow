@@ -199,7 +199,7 @@ describe('application use cases with real in-memory SQLite', () => {
 
   it('runs migrations idempotently and enforces database constraints', () => {
     migrate(db);
-    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(3);
+    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(4);
     expect(() => settings.save('alice', { ...DEFAULT_SETTINGS, dailyWaterGoalMl: 0 })).toThrow();
   });
 
@@ -257,7 +257,7 @@ describe('V2 SQLite and application invariants', () => {
       expect(migratedSettings.get('alice').onboardingCompleted).toBe(true);
       expect(new SqliteIntakeRepository(legacy).listBetween('alice', '2026-12-06', '2026-12-08')).toHaveLength(1);
       expect(new SqliteCompanionRepository(legacy).get('alice')).toMatchObject({ shells: 20, totalEarnedShells: 0 });
-      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(3);
+      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(4);
     } finally {
       legacy.close();
     }

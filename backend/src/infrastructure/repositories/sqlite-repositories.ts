@@ -160,7 +160,7 @@ export class SqliteDailyTaskRepository implements IDailyTaskRepository {
   }
 
   listBetween(userId: string, from: string, until: string): DailyTaskRecord[] {
-    return this.db.prepare('SELECT * FROM daily_tasks WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at ASC, rowid ASC')
+    return this.db.prepare('SELECT * FROM daily_tasks WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY merge_priority ASC, created_at ASC, rowid ASC')
       .all(userId, from, until).map(taskFromRow);
   }
 

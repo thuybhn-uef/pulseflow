@@ -9,7 +9,7 @@ import { completeFocusSessionSchema, createDailyTaskSchema, updateDailyTaskSchem
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
 import { LandingPresenter } from '../presenters/landing-presenter.js';
-import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, manageAccessorySchema, updateSettingsSchema, userIdSchema } from '../schemas/requests.js';
+import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, manageAccessorySchema, updateSettingsSchema } from '../schemas/requests.js';
 import * as responses from '../schemas/responses.js';
 
 export interface RouteDependencies {
@@ -30,7 +30,7 @@ export interface RouteDependencies {
 }
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {
-  const userId = (request: FastifyRequest) => userIdSchema.parse(request.headers['x-user-id'] ?? 'demo-user');
+  const userId = (request: FastifyRequest) => request.authSession.userId;
   const success = <T>(schema: z.ZodType<T>, data: T) => ({
     ok: true as const,
     // A malformed internal response is a server error, never a client validation error.

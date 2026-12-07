@@ -63,7 +63,8 @@ export class GetDashboardData {
       sugar: SugarCalculator.summarize(today),
       focus: { completedSessionsToday: focusSessions.length,
         totalFocusMinutesToday: focusSessions.reduce((sum, session) => sum + session.durationMin, 0), recentSessions: focusSessions },
-      tasks: this.tasks.listBetween(userId, from, until),
+      // Retain merge overflow in persistence; present the account's first three tasks chronologically.
+      tasks: this.tasks.listBetween(userId, from, until).slice(0, 3).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
       energy: EnergyScoreCalculator.calculate(hydration.effectiveHydrationMl, settings.dailyWaterGoalMl, breaks.length, caffeine.status,
         { now, wakeTime: settings.wakeTime, sleepTime: settings.sleepTime, rawVolumeMl: hydration.rawVolumeMl, totalLoggedMg: caffeine.totalLoggedMg }),
       hydration,
