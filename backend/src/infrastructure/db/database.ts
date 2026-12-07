@@ -1,0 +1,83 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { IUnitOfWork } from '../../domain/ports/repositories.js';
+
+export const DEFAULT_DATABASE_PATH = fileURLToPath(new URL('../../../data/pulseflow.sqlite', import.meta.url));
+
+const MIGRATIONS = [
+  `CREATE TABLE settings (
+    user_id TEXT PRIMARY KEY,
+    daily_water_goal_ml INTEGER NOT NULL CHECK(daily_water_goal_ml BETWEEN 500 AND 6000),
+    caffeine_limit_mg INTEGER NOT NULL CHECK(caffeine_limit_mg BETWEEN 50 AND 600),
+    sleep_time TEXT NOT NULL,
+    eye_break_interval_min INTEGER NOT NULL CHECK(eye_break_interval_min BETWEEN 5 AND 60),
+    reminder_interval_min INTEGER NOT NULL CHECK(reminder_interval_min BETWEEN 15 AND 180),
+    live_activity_enabled INTEGER NOT NULL CHECK(live_activity_enabled IN (0,1)),
+    sound_enabled INTEGER NOT NULL CHECK(sound_enabled IN (0,1))
+  );
+  CREATE TABLE intakes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    drink_type TEXT NOT NULL,
+    label TEXT NOT NULL,
+    volume_ml INTEGER NOT NULL CHECK(volume_ml > 0),
+    effective_hydration_ml INTEGER NOT NULL CHECK(effective_hydration_ml >= 0),
+    caffeine_mg INTEGER NOT NULL CHECK(caffeine_mg >= 0),
+    accent_color TEXT NOT NULL,
+    logged_at TEXT NOT NULL
+  );
+  CREATE INDEX intakes_user_time ON intakes(user_id, logged_at DESC);
+  CREATE TABLE eye_breaks (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    duration_sec INTEGER NOT NULL CHECK(duration_sec BETWEEN 5 AND 300),
+    completed_at TEXT NOT NULL
+  );
+  CREATE INDEX eye_breaks_user_time ON eye_breaks(user_id, completed_at DESC);
+  CREATE TABLE seed_history (name TEXT PRIMARY KEY, seeded_at TEXT NOT NULL);`,
+];
+
+export class SqliteUnitOfWork implements IUnitOfWork {
+  constructor(private readonly db: DatabaseSync) {}
+
+  transaction<T>(operation: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = operation();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+export function migrate(db: DatabaseSync): void {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)');
+  const applied = new Set(db.prepare('SELECT version FROM schema_migrations').all().map(row => Number(row.version)));
+  const unitOfWork = new SqliteUnitOfWork(db);
+  MIGRATIONS.forEach((sql, index) => {
+    const version = index + 1;
+    if (!applied.has(version)) unitOfWork.transaction(() => {
+      db.exec(sql);
+      db.prepare('INSERT INTO schema_migrations(version) VALUES (?)').run(version);
+    });
+  });
+}
+
+export function openDatabase(path = DEFAULT_DATABASE_PATH): DatabaseSync {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  try {
+    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
+    migrate(db);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
