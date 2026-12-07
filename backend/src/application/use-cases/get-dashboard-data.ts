@@ -1,6 +1,7 @@
 import type { DashboardData } from '../dto/dashboard-data.js';
 import { DRINK_CATALOG } from '../../domain/entities/drink-catalog.js';
-import type { Clock, ICompanionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import type { Clock, ICompanionRepository, IDailyTaskRepository, IFocusSessionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import { SugarCalculator } from '../../domain/services/sugar-calculator.js';
 import { OttiCompanion } from '../../domain/services/otti-companion.js';
 import { HydrationCalculator } from '../../domain/services/hydration-calculator.js';
 import { CaffeineDecayModel } from '../../domain/services/caffeine-decay-model.js';
@@ -16,6 +17,8 @@ export class GetDashboardData {
     private readonly settings: ISettingsRepository,
     private readonly clock: Clock,
     private readonly companion: ICompanionRepository,
+    private readonly focus: IFocusSessionRepository,
+    private readonly tasks: IDailyTaskRepository,
   ) {}
 
   execute(userId: string, now = this.clock.now()): DashboardData {
@@ -25,6 +28,7 @@ export class GetDashboardData {
     const allIntakes = this.intakes.listBetween(userId, '0001-01-01T00:00:00.000Z', new Date(now.getTime() + 1).toISOString());
     const today = allIntakes.filter(intake => intake.loggedAt >= from && intake.loggedAt < until);
     const breaks = this.breaks.listBetween(userId, from, until).filter(session => session.completedAt <= now.toISOString());
+    const focusSessions = this.focus.listBetween(userId, from, until).filter(session => session.completedAt <= now.toISOString());
     const lastBreakAt = breaks[0]?.completedAt ?? null;
     let session = this.sessions.get(userId);
     if (!session || session.date !== dateKey(now)) {
@@ -56,6 +60,10 @@ export class GetDashboardData {
       };
     });
     return {
+      sugar: SugarCalculator.summarize(today),
+      focus: { completedSessionsToday: focusSessions.length,
+        totalFocusMinutesToday: focusSessions.reduce((sum, session) => sum + session.durationMin, 0), recentSessions: focusSessions },
+      tasks: this.tasks.listBetween(userId, from, until),
       energy: EnergyScoreCalculator.calculate(hydration.effectiveHydrationMl, settings.dailyWaterGoalMl, breaks.length, caffeine.status,
         { now, wakeTime: settings.wakeTime, sleepTime: settings.sleepTime, rawVolumeMl: hydration.rawVolumeMl, totalLoggedMg: caffeine.totalLoggedMg }),
       hydration,

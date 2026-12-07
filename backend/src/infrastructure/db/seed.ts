@@ -19,7 +19,7 @@ export function seedDemoHistory(db: DatabaseSync, now: Date): void {
       for (let index = 0; index < 2; index++) {
         intakes.add('demo-user', {
           id: `seed-${dateKey(date)}-${index}`, drinkType: 'water', label: 'Pure Water', volumeMl: 1200,
-          effectiveHydrationMl: 1200, caffeineMg: 0, accentColor: '#22D3EE', loggedAt: date.toISOString(),
+          effectiveHydrationMl: 1200, caffeineMg: 0, sugarG: 0, accentColor: '#22D3EE', loggedAt: date.toISOString(),
         });
       }
     }

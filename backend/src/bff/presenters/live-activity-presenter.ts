@@ -25,6 +25,11 @@ export class LiveActivityPresenter {
           accentColor,
         },
         expanded: {
+          focusMinutesToday: data.focus.totalFocusMinutesToday,
+          tasksCompleted: data.tasks.filter(task => task.done).length,
+          tasksTotal: data.tasks.length,
+          sugarG: data.sugar.totalSugarG,
+          sugarStatus: data.sugar.status,
           title: 'PulseFlow Rhythm',
           energyScore: energy.score,
           energyState: energy.state,

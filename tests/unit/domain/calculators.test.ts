@@ -10,7 +10,7 @@ import { dateKey, dayRange, nextBedtime } from '../../../backend/src/domain/serv
 const now = new Date(2026, 11, 7, 12);
 const intake = (caffeineMg: number, hoursAgo = 0): IntakeRecord => ({
   id: 'test', drinkType: 'cold_brew', label: 'Cold Brew Coffee', volumeMl: 250,
-  effectiveHydrationMl: 213, caffeineMg, accentColor: '#FB923C',
+  effectiveHydrationMl: 213, caffeineMg, sugarG: 0, accentColor: '#FB923C',
   loggedAt: new Date(now.getTime() - hoursAgo * 3_600_000).toISOString(),
 });
 

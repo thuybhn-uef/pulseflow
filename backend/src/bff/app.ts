@@ -5,11 +5,12 @@ import { randomUUID } from 'node:crypto';
 import type { Clock, IdGenerator } from '../domain/ports/repositories.js';
 import { DomainValidationError, EntityNotFoundError } from '../domain/entities/models.js';
 import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ResetDay, UpdateSettings } from '../application/use-cases/commands.js';
+import { CompleteFocusSession, CreateDailyTask, UpdateDailyTask, DeleteDailyTask } from '../application/use-cases/focus-tasks.js';
 import { GetDashboardData } from '../application/use-cases/get-dashboard-data.js';
 import { GetLiveActivityData } from '../application/use-cases/get-live-activity-data.js';
 import { openDatabase, SqliteUnitOfWork } from '../infrastructure/db/database.js';
 import { seedDemoHistory } from '../infrastructure/db/seed.js';
-import { SqliteCompanionRepository, SqliteEyeBreakRepository, SqliteIntakeRepository, SqliteSettingsRepository } from '../infrastructure/repositories/sqlite-repositories.js';
+import { SqliteCompanionRepository, SqliteDailyTaskRepository, SqliteFocusSessionRepository, SqliteEyeBreakRepository, SqliteIntakeRepository, SqliteSettingsRepository } from '../infrastructure/repositories/sqlite-repositories.js';
 import { registerRoutes } from './routes/register-routes.js';
 
 export interface AppOptions {
@@ -58,8 +59,10 @@ export function buildApp(options: AppOptions = {}) {
   const breaks = new SqliteEyeBreakRepository(db);
   const settings = new SqliteSettingsRepository(db);
   const companion = new SqliteCompanionRepository(db);
+  const focus = new SqliteFocusSessionRepository(db);
+  const tasks = new SqliteDailyTaskRepository(db);
   const unitOfWork = new SqliteUnitOfWork(db);
-  const dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion);
+  const dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion, focus, tasks);
   registerRoutes(app, {
     clock,
     healthCheck: () => { db.prepare('SELECT 1').get(); },
@@ -70,7 +73,11 @@ export function buildApp(options: AppOptions = {}) {
     completeEyeBreak: new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork),
     manageCompanionAccessory: new ManageCompanionAccessory(companion, unitOfWork),
     updateSettings: new UpdateSettings(settings),
-    resetDay: new ResetDay(intakes, breaks, new SqliteUnitOfWork(db), clock),
+    resetDay: new ResetDay(intakes, breaks, unitOfWork, clock, focus, tasks),
+    completeFocusSession: new CompleteFocusSession(focus, tasks, clock, ids, companion, unitOfWork),
+    createDailyTask: new CreateDailyTask(tasks, clock, ids, unitOfWork),
+    updateDailyTask: new UpdateDailyTask(tasks, clock, companion, unitOfWork),
+    deleteDailyTask: new DeleteDailyTask(tasks),
   });
   return app;
 }

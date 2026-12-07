@@ -1,7 +1,8 @@
 import { getDrink } from '../../domain/entities/drink-catalog.js';
 import { DomainValidationError, EntityNotFoundError } from '../../domain/entities/models.js';
 import type { AccessoryId, DrinkType, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
-import type { Clock, ICompanionRepository, IdGenerator, IEyeBreakRepository, IIntakeRepository, ISettingsRepository, IUnitOfWork } from '../../domain/ports/repositories.js';
+import type { Clock, ICompanionRepository, IDailyTaskRepository, IFocusSessionRepository, IdGenerator, IEyeBreakRepository, IIntakeRepository, ISettingsRepository, IUnitOfWork } from '../../domain/ports/repositories.js';
+import { SugarCalculator } from '../../domain/services/sugar-calculator.js';
 import { OttiCompanion } from '../../domain/services/otti-companion.js';
 import { HydrationCalculator } from '../../domain/services/hydration-calculator.js';
 import { dateKey, dayRange } from '../../domain/services/time.js';
@@ -10,6 +11,7 @@ export interface LogIntakeInput {
   drinkType: DrinkType;
   volumeMl: number;
   customCaffeineMg?: number | undefined;
+  customSugarG?: number | undefined;
   loggedAt?: string | undefined;
 }
 
@@ -29,6 +31,7 @@ export class LogIntake {
       volumeMl: input.volumeMl,
       effectiveHydrationMl: HydrationCalculator.effective(input.volumeMl, drink.hydrationFactor),
       caffeineMg: HydrationCalculator.caffeine(input.volumeMl, drink, input.customCaffeineMg),
+      sugarG: SugarCalculator.estimate(input.volumeMl, drink, input.customSugarG),
       accentColor: drink.accentColor,
       loggedAt: loggedAt.toISOString(),
     };
@@ -105,6 +108,8 @@ export class ResetDay {
     private readonly breaks: IEyeBreakRepository,
     private readonly unitOfWork: IUnitOfWork,
     private readonly clock: Clock,
+    private readonly focus: IFocusSessionRepository,
+    private readonly tasks: IDailyTaskRepository,
   ) {}
 
   execute(userId: string): true {
@@ -112,6 +117,8 @@ export class ResetDay {
     this.unitOfWork.transaction(() => {
       this.intakes.deleteBetween(userId, from, until);
       this.breaks.deleteBetween(userId, from, until);
+      this.focus.deleteBetween(userId, from, until);
+      this.tasks.deleteBetween(userId, from, until);
     });
     return true;
   }

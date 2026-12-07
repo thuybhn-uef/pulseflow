@@ -4,7 +4,7 @@ import { resolve, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDatabase, migrate, SqliteUnitOfWork } from '../../../backend/src/infrastructure/db/database.js';
 import { seedDemoHistory } from '../../../backend/src/infrastructure/db/seed.js';
-import { SqliteCompanionRepository, SqliteIntakeRepository, SqliteEyeBreakRepository, SqliteSettingsRepository } from '../../../backend/src/infrastructure/repositories/sqlite-repositories.js';
+import { SqliteDailyTaskRepository, SqliteFocusSessionRepository, SqliteCompanionRepository, SqliteIntakeRepository, SqliteEyeBreakRepository, SqliteSettingsRepository } from '../../../backend/src/infrastructure/repositories/sqlite-repositories.js';
 import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ResetDay, UpdateSettings } from '../../../backend/src/application/use-cases/commands.js';
 import { GetDashboardData } from '../../../backend/src/application/use-cases/get-dashboard-data.js';
 import { GetLiveActivityData } from '../../../backend/src/application/use-cases/get-live-activity-data.js';
@@ -35,10 +35,10 @@ beforeEach(() => {
   settings = new SqliteSettingsRepository(db);
   companion = new SqliteCompanionRepository(db);
   unitOfWork = new SqliteUnitOfWork(db);
-  dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion);
+  dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion, new SqliteFocusSessionRepository(db), new SqliteDailyTaskRepository(db));
   log = new LogIntake(intakes, clock, ids, companion, unitOfWork);
   complete = new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork);
-  reset = new ResetDay(intakes, breaks, new SqliteUnitOfWork(db), clock);
+  reset = new ResetDay(intakes, breaks, new SqliteUnitOfWork(db), clock, new SqliteFocusSessionRepository(db), new SqliteDailyTaskRepository(db));
 });
 afterEach(() => db.close());
 
@@ -199,7 +199,7 @@ describe('application use cases with real in-memory SQLite', () => {
 
   it('runs migrations idempotently and enforces database constraints', () => {
     migrate(db);
-    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(2);
+    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(3);
     expect(() => settings.save('alice', { ...DEFAULT_SETTINGS, dailyWaterGoalMl: 0 })).toThrow();
   });
 
@@ -257,7 +257,7 @@ describe('V2 SQLite and application invariants', () => {
       expect(migratedSettings.get('alice').onboardingCompleted).toBe(true);
       expect(new SqliteIntakeRepository(legacy).listBetween('alice', '2026-12-06', '2026-12-08')).toHaveLength(1);
       expect(new SqliteCompanionRepository(legacy).get('alice')).toMatchObject({ shells: 20, totalEarnedShells: 0 });
-      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(2);
+      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(3);
     } finally {
       legacy.close();
     }
@@ -296,7 +296,7 @@ describe('V2 SQLite and application invariants', () => {
     expect(dashboard.execute('alice').recentIntakes).toEqual([]);
     expect(dashboard.execute('alice').caffeine.totalLoggedMg).toBe(0);
     expect(intakes.listBetween('alice', ...dayRange(new Date(2026, 11, 6)))).toHaveLength(9);
-    expect(companion.get('alice').dailyRewards).toEqual({ '2026-12-07': { drink: 40, eyeBreak: 0 } });
+    expect(companion.get('alice').dailyRewards).toEqual({ '2026-12-07': { drink: 40, eyeBreak: 0, focus: 0, task: 0 } });
     expect(() => log.execute('alice', { drinkType: 'water', volumeMl: 250, loggedAt: 'invalid' })).toThrow('loggedAt');
     expect(() => log.execute('alice', { drinkType: 'water', volumeMl: 250, loggedAt: new Date(current.getTime() + 1).toISOString() })).toThrow('loggedAt');
   });

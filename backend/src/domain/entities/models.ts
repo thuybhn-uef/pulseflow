@@ -7,6 +7,8 @@ export interface DrinkCatalogItem {
   hydrationFactor: number;
   defaultVolumeMl: number;
   defaultCaffeineMg: number;
+  defaultSugarG: number;
+  sugarRangeG: [number, number];
   caffeineRangeMg: [number, number];
   accentColor: string;
 }
@@ -42,6 +44,7 @@ export interface IntakeRecord {
   volumeMl: number;
   effectiveHydrationMl: number;
   caffeineMg: number;
+  sugarG: number;
   accentColor: string;
   loggedAt: string;
 }
@@ -50,6 +53,29 @@ export interface EyeBreakSession {
   id: string;
   durationSec: number;
   completedAt: string;
+}
+
+export interface SugarSummary {
+  totalSugarG: number;
+  limitG: number;
+  status: 'low' | 'moderate' | 'crash_risk';
+}
+
+export interface FocusSessionRecord {
+  id: string;
+  durationMin: number;
+  taskId: string | null;
+  taskTitle: string | null;
+  completedAt: string;
+}
+
+export interface DailyTaskRecord {
+  id: string;
+  title: string;
+  done: boolean;
+  focusMinutes: number;
+  createdAt: string;
+  completedAt: string | null;
 }
 
 export type CaffeineStatus = 'optimal' | 'moderate' | 'caution';
@@ -77,7 +103,7 @@ export interface CompanionState {
   totalEarnedShells: number;
   unlockedAccessories: AccessoryId[];
   equippedAccessory: AccessoryId;
-  dailyRewards: Record<string, { drink: number; eyeBreak: number }>;
+  dailyRewards: Record<string, { drink: number; eyeBreak: number; focus?: number; task?: number }>;
 }
 export interface CompanionViewModel {
   name: 'Otti';

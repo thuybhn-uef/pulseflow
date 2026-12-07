@@ -4,6 +4,8 @@ import type { Clock } from '../../domain/ports/repositories.js';
 import type { LogIntake, DeleteIntake, CompleteEyeBreak, UpdateSettings, ResetDay, ManageCompanionAccessory } from '../../application/use-cases/commands.js';
 import type { GetDashboardData } from '../../application/use-cases/get-dashboard-data.js';
 import type { GetLiveActivityData } from '../../application/use-cases/get-live-activity-data.js';
+import type { CompleteFocusSession, CreateDailyTask, UpdateDailyTask, DeleteDailyTask } from '../../application/use-cases/focus-tasks.js';
+import { completeFocusSessionSchema, createDailyTaskSchema, updateDailyTaskSchema, taskIdSchema } from '../schemas/requests.js';
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
 import { LandingPresenter } from '../presenters/landing-presenter.js';
@@ -21,6 +23,10 @@ export interface RouteDependencies {
   updateSettings: UpdateSettings;
   resetDay: ResetDay;
   manageCompanionAccessory: ManageCompanionAccessory;
+  completeFocusSession: CompleteFocusSession;
+  createDailyTask: CreateDailyTask;
+  updateDailyTask: UpdateDailyTask;
+  deleteDailyTask: DeleteDailyTask;
 }
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {
@@ -82,6 +88,27 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
     deps.manageCompanionAccessory.execute(id, manageAccessorySchema.parse(request.body));
     const views = snapshots(id);
     return success(responses.manageAccessoryResponseSchema, { companion: views.dashboard.companion, ...views });
+  });
+  app.post('/bff/v1/focus/complete', (request, reply) => {
+    const id = userId(request);
+    const result = deps.completeFocusSession.execute(id, completeFocusSessionSchema.parse(request.body));
+    return reply.code(201).send(success(responses.completeFocusSessionResponseSchema, { ...result, ...snapshots(id) }));
+  });
+  app.post('/bff/v1/tasks', (request, reply) => {
+    const id = userId(request);
+    const result = deps.createDailyTask.execute(id, createDailyTaskSchema.parse(request.body));
+    return reply.code(201).send(success(responses.createDailyTaskResponseSchema, { ...result, ...snapshots(id) }));
+  });
+  app.patch('/bff/v1/tasks/:id', request => {
+    const id = userId(request);
+    const taskId = taskIdSchema.parse(request.params).id;
+    const result = deps.updateDailyTask.execute(id, taskId, updateDailyTaskSchema.parse(request.body));
+    return success(responses.updateDailyTaskResponseSchema, { ...result, ...snapshots(id) });
+  });
+  app.delete('/bff/v1/tasks/:id', request => {
+    const id = userId(request);
+    const deletedId = deps.deleteDailyTask.execute(id, taskIdSchema.parse(request.params).id);
+    return success(responses.deleteDailyTaskResponseSchema, { deletedId, ...snapshots(id) });
   });
 }
 

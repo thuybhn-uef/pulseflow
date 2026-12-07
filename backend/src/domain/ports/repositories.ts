@@ -1,4 +1,21 @@
-import type { CompanionState, EyeBreakSession, IntakeRecord, UserSettings } from '../entities/models.js';
+import type { CompanionState, DailyTaskRecord, FocusSessionRecord, EyeBreakSession, IntakeRecord, UserSettings } from '../entities/models.js';
+
+export interface IFocusSessionRepository {
+  add(userId: string, session: FocusSessionRecord): void;
+  listBetween(userId: string, from: string, until: string): FocusSessionRecord[];
+  deleteBetween(userId: string, from: string, until: string): void;
+}
+
+export interface IDailyTaskRepository {
+  add(userId: string, task: DailyTaskRecord): void;
+  get(userId: string, id: string): DailyTaskRecord | null;
+  save(userId: string, task: DailyTaskRecord): void;
+  listBetween(userId: string, from: string, until: string): DailyTaskRecord[];
+  // Returns true only once in a task's lifetime, including after an undo.
+  claimCompletionReward(userId: string, id: string): boolean;
+  delete(userId: string, id: string): boolean;
+  deleteBetween(userId: string, from: string, until: string): void;
+}
 
 export interface ICompanionRepository {
   get(userId: string): CompanionState;

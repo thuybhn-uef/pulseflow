@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { DEFAULT_SETTINGS } from '../../domain/entities/models.js';
-import type { CompanionState, DrinkType, EyeBreakSession, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
-import type { ICompanionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import type { CompanionState, DailyTaskRecord, FocusSessionRecord, DrinkType, EyeBreakSession, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
+import type { ICompanionRepository, IDailyTaskRepository, IFocusSessionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
 import { OttiCompanion } from '../../domain/services/otti-companion.js';
 
 type Row = Record<string, SQLOutputValue>;
@@ -10,9 +10,9 @@ export class SqliteIntakeRepository implements IIntakeRepository {
   constructor(private readonly db: DatabaseSync) {}
 
   add(userId: string, intake: IntakeRecord): void {
-    this.db.prepare(`INSERT INTO intakes(id,user_id,drink_type,label,volume_ml,effective_hydration_ml,caffeine_mg,accent_color,logged_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`).run(intake.id, userId, intake.drinkType, intake.label, intake.volumeMl,
-      intake.effectiveHydrationMl, intake.caffeineMg, intake.accentColor, intake.loggedAt);
+    this.db.prepare(`INSERT INTO intakes(id,user_id,drink_type,label,volume_ml,effective_hydration_ml,caffeine_mg,accent_color,logged_at,sugar_g)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(intake.id, userId, intake.drinkType, intake.label, intake.volumeMl,
+      intake.effectiveHydrationMl, intake.caffeineMg, intake.accentColor, intake.loggedAt, intake.sugarG);
   }
 
   listBetween(userId: string, from: string, until: string): IntakeRecord[] {
@@ -20,7 +20,7 @@ export class SqliteIntakeRepository implements IIntakeRepository {
       .all(userId, from, until).map(row => ({
         id: String(row.id), drinkType: String(row.drink_type) as DrinkType, label: String(row.label),
         volumeMl: Number(row.volume_ml), effectiveHydrationMl: Number(row.effective_hydration_ml),
-        caffeineMg: Number(row.caffeine_mg), accentColor: String(row.accent_color), loggedAt: String(row.logged_at),
+        caffeineMg: Number(row.caffeine_mg), sugarG: Number(row.sugar_g), accentColor: String(row.accent_color), loggedAt: String(row.logged_at),
       }));
   }
 
@@ -87,11 +87,16 @@ export class SqliteCompanionRepository implements ICompanionRepository {
   get(userId: string): CompanionState {
     const row = this.db.prepare('SELECT * FROM companions WHERE user_id = ?').get(userId);
     if (!row) return OttiCompanion.initial();
+    const dailyRewards = JSON.parse(String(row.daily_rewards)) as CompanionState['dailyRewards'];
+    for (const cap of this.db.prepare('SELECT * FROM daily_shell_caps WHERE user_id = ?').all(userId)) {
+      const day = String(cap.day);
+      dailyRewards[day] = { drink: 0, eyeBreak: 0, ...dailyRewards[day], focus: Number(cap.daily_focus_shells), task: Number(cap.daily_task_shells) };
+    }
     return {
       shells: Number(row.shells), totalEarnedShells: Number(row.total_earned_shells),
       unlockedAccessories: JSON.parse(String(row.unlocked_accessories)) as CompanionState['unlockedAccessories'],
       equippedAccessory: String(row.equipped_accessory) as CompanionState['equippedAccessory'],
-      dailyRewards: JSON.parse(String(row.daily_rewards)) as CompanionState['dailyRewards'],
+      dailyRewards,
     };
   }
 
@@ -101,5 +106,74 @@ export class SqliteCompanionRepository implements ICompanionRepository {
       total_earned_shells = excluded.total_earned_shells, unlocked_accessories = excluded.unlocked_accessories,
       equipped_accessory = excluded.equipped_accessory, daily_rewards = excluded.daily_rewards`)
       .run(userId, state.shells, state.totalEarnedShells, JSON.stringify(state.unlockedAccessories), state.equippedAccessory, JSON.stringify(state.dailyRewards));
+    const saveCap = this.db.prepare(`INSERT INTO daily_shell_caps(user_id,day,daily_focus_shells,daily_task_shells)
+      VALUES (?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET
+      daily_focus_shells = excluded.daily_focus_shells, daily_task_shells = excluded.daily_task_shells`);
+    for (const [day, rewards] of Object.entries(state.dailyRewards)) {
+      saveCap.run(userId, day, rewards.focus ?? 0, rewards.task ?? 0);
+    }
+  }
+}
+
+export class SqliteFocusSessionRepository implements IFocusSessionRepository {
+  constructor(private readonly db: DatabaseSync) {}
+
+  add(userId: string, session: FocusSessionRecord): void {
+    this.db.prepare('INSERT INTO focus_sessions(id,user_id,duration_min,task_id,task_title,completed_at) VALUES (?,?,?,?,?,?)')
+      .run(session.id, userId, session.durationMin, session.taskId, session.taskTitle, session.completedAt);
+  }
+
+  listBetween(userId: string, from: string, until: string): FocusSessionRecord[] {
+    return this.db.prepare('SELECT * FROM focus_sessions WHERE user_id = ? AND completed_at >= ? AND completed_at < ? ORDER BY completed_at DESC, rowid DESC')
+      .all(userId, from, until).map(row => ({
+        id: String(row.id), durationMin: Number(row.duration_min), taskId: row.task_id === null ? null : String(row.task_id),
+        taskTitle: row.task_title === null ? null : String(row.task_title), completedAt: String(row.completed_at),
+      }));
+  }
+
+  deleteBetween(userId: string, from: string, until: string): void {
+    this.db.prepare('DELETE FROM focus_sessions WHERE user_id = ? AND completed_at >= ? AND completed_at < ?').run(userId, from, until);
+  }
+}
+
+function taskFromRow(row: Row): DailyTaskRecord {
+  return { id: String(row.id), title: String(row.title), done: Boolean(row.done), focusMinutes: Number(row.focus_minutes),
+    createdAt: String(row.created_at), completedAt: row.completed_at === null ? null : String(row.completed_at) };
+}
+
+export class SqliteDailyTaskRepository implements IDailyTaskRepository {
+  constructor(private readonly db: DatabaseSync) {}
+
+  add(userId: string, task: DailyTaskRecord): void {
+    this.db.prepare('INSERT INTO daily_tasks(id,user_id,title,done,focus_minutes,created_at,completed_at) VALUES (?,?,?,?,?,?,?)')
+      .run(task.id, userId, task.title, Number(task.done), task.focusMinutes, task.createdAt, task.completedAt);
+  }
+
+  get(userId: string, id: string): DailyTaskRecord | null {
+    const row = this.db.prepare('SELECT * FROM daily_tasks WHERE user_id = ? AND id = ?').get(userId, id);
+    return row ? taskFromRow(row) : null;
+  }
+
+  save(userId: string, task: DailyTaskRecord): void {
+    this.db.prepare('UPDATE daily_tasks SET title = ?, done = ?, focus_minutes = ?, completed_at = ? WHERE user_id = ? AND id = ?')
+      .run(task.title, Number(task.done), task.focusMinutes, task.completedAt, userId, task.id);
+  }
+
+  listBetween(userId: string, from: string, until: string): DailyTaskRecord[] {
+    return this.db.prepare('SELECT * FROM daily_tasks WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at ASC, rowid ASC')
+      .all(userId, from, until).map(taskFromRow);
+  }
+
+  claimCompletionReward(userId: string, id: string): boolean {
+    return this.db.prepare('UPDATE daily_tasks SET completion_reward_claimed = 1 WHERE user_id = ? AND id = ? AND completion_reward_claimed = 0')
+      .run(userId, id).changes > 0;
+  }
+
+  delete(userId: string, id: string): boolean {
+    return this.db.prepare('DELETE FROM daily_tasks WHERE user_id = ? AND id = ?').run(userId, id).changes > 0;
+  }
+
+  deleteBetween(userId: string, from: string, until: string): void {
+    this.db.prepare('DELETE FROM daily_tasks WHERE user_id = ? AND created_at >= ? AND created_at < ?').run(userId, from, until);
   }
 }
