@@ -76,8 +76,12 @@ export const bff = {
   landing: () => call<LandingViewModel>("/landing"),
   dashboard: () => call<DashboardViewModel>("/dashboard"),
   liveActivity: () => call<LiveActivityViewModel>("/live-activity"),
-  logIntake: (drinkType: DrinkType, volumeMl: number, customCaffeineMg?: number, customSugarG?: number) =>
-    call<Snapshots & { intake: IntakeRecord; shellsEarned: number }>("/intakes", json("POST", { drinkType, volumeMl, customCaffeineMg, customSugarG })),
+  /** `loggedAt` (ISO) back-dates a drink, e.g. this morning's coffee. */
+  logIntake: (drinkType: DrinkType, volumeMl: number, customCaffeineMg?: number, customSugarG?: number, loggedAt?: string) =>
+    call<Snapshots & { intake: IntakeRecord; shellsEarned: number }>(
+      "/intakes",
+      json("POST", { drinkType, volumeMl, customCaffeineMg, customSugarG, loggedAt }),
+    ),
   deleteIntake: (id: string) =>
     call<Snapshots & { deletedId: string }>(`/intakes/${encodeURIComponent(id)}`, json("DELETE")),
   completeEyeBreak: (durationSec = 20) =>

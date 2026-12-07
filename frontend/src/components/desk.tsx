@@ -16,7 +16,7 @@ export function fmtClock(sec: number) {
 
 /* ---------------- Sugar ---------------- */
 
-export const SUGAR_COLOR: Record<SugarStatus, string> = { low: "#34D399", moderate: "#F59E0B", crash_risk: "#F43F5E" };
+export const SUGAR_COLOR: Record<SugarStatus, string> = { low: "#2E7D5B", moderate: "#D96B38", crash_risk: "#D1495B" };
 
 /** dash.sugar from the BFF, or a contract-identical estimate from intakes if an older BFF omits it. */
 export function sugarOf(dash: DashboardViewModel): NonNullable<DashboardViewModel["sugar"]> {
@@ -31,8 +31,8 @@ export function SugarPill({ dash }: { dash: DashboardViewModel }) {
   const c = SUGAR_COLOR[s.status];
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-[11px]" style={{ background: `${c}14`, boxShadow: `inset 0 0 0 1px ${c}33` }}>
-      <span className="font-semibold text-slate-200">🍬 {t.desk.sugarTitle}</span>
-      <span className="tabular-nums text-slate-300">
+      <span className="font-semibold text-ink">🍬 {t.desk.sugarTitle}</span>
+      <span className="tabular-nums text-ink-2">
         ~{s.totalSugarG}g / {s.limitG}g
       </span>
       <span className="ml-auto rounded-full px-2 py-0.5 font-semibold" style={{ background: `${c}26`, color: c }}>
@@ -96,22 +96,22 @@ export function FocusDeskCard({ timer, task, dash }: { timer: FocusTimer; task: 
   const btn = "flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition disabled:opacity-40";
   const f = dash.focus;
   return (
-    <div className={`glass relative overflow-hidden rounded-[26px] p-5 transition ${timer.running ? "ring-1 ring-violet-400/40" : ""}`}>
-      <div className={`pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full blur-3xl ${timer.running ? "bg-violet-500/25" : "bg-violet-500/10"}`} />
+    <div className={`glass relative overflow-hidden rounded-[26px] p-5 transition ${timer.running ? "ring-1 ring-sage/30" : ""}`}>
+      <div className={`pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full blur-3xl ${timer.running ? "bg-sage-soft" : "bg-sage-soft"}`} />
       <div className="relative">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-            <Headphones size={18} className="text-violet-300" /> {t.desk.focusTitle}
+          <p className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+            <Headphones size={18} className="text-sage-ink" /> {t.desk.focusTitle}
           </p>
-          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${timer.running ? "bg-violet-400/20 text-violet-200" : "bg-white/5 text-slate-400"}`}>
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${timer.running ? "bg-sage-soft text-sage-ink" : "bg-sand text-ink-2"}`}>
             {timer.running ? t.desk.running : timer.active ? t.desk.paused : t.desk.ready}
           </span>
         </div>
-        <p className="text-xs text-slate-400">{t.desk.focusSub}</p>
+        <p className="text-xs text-ink-2">{t.desk.focusSub}</p>
 
         <div className="mt-4 flex items-center gap-4">
-          <Ring value={timer.active ? timer.remaining / Math.max(1, timer.total) : 1} size={104} stroke={7} color="#A78BFA">
-            <span className="font-display text-2xl font-bold tabular-nums text-white">{fmtClock(shown)}</span>
+          <Ring value={timer.active ? timer.remaining / Math.max(1, timer.total) : 1} size={104} stroke={7} color="#2E7D5B">
+            <span className="font-display text-2xl font-bold tabular-nums text-ink">{fmtClock(shown)}</span>
           </Ring>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap gap-1.5">
@@ -122,7 +122,7 @@ export function FocusDeskCard({ timer, task, dash }: { timer: FocusTimer; task: 
                   disabled={timer.active}
                   aria-pressed={preset === m * 60}
                   onClick={() => setPreset(m * 60)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-40 ${preset === m * 60 ? "bg-violet-300 text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-40 ${preset === m * 60 ? "bg-sage text-white" : "bg-sand text-ink-2 hover:bg-sand-2"}`}
                 >
                   {m}m
                 </button>
@@ -132,21 +132,21 @@ export function FocusDeskCard({ timer, task, dash }: { timer: FocusTimer; task: 
                 disabled={timer.active}
                 aria-pressed={preset === 60}
                 onClick={() => setPreset(60)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-40 ${preset === 60 ? "bg-amber-300 text-slate-950" : "bg-amber-400/10 text-amber-200 hover:bg-amber-400/20"}`}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-40 ${preset === 60 ? "bg-terra text-white" : "bg-terra-soft text-terra-ink hover:bg-terra/20"}`}
               >
                 ⚡ {t.desk.demo}
               </button>
             </div>
-            <p className={`flex items-center gap-1.5 truncate text-xs ${task ? "text-cyan-200" : "text-slate-500"}`}>
+            <p className={`flex items-center gap-1.5 truncate text-xs ${task ? "text-teal-ink" : "text-muted"}`}>
               <Target size={13} className="shrink-0" /> <span className="truncate">{task ? t.desk.linked(task.title) : t.desk.noTask}</span>
             </p>
-            {f && <p className="text-[11px] tabular-nums text-slate-500">{t.desk.todayStats(f.completedSessionsToday, f.totalFocusMinutesToday)}</p>}
+            {f && <p className="text-[11px] tabular-nums text-muted">{t.desk.todayStats(f.completedSessionsToday, f.totalFocusMinutesToday)}</p>}
           </div>
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2">
           {!timer.active ? (
-            <button type="button" onClick={() => timer.start(preset)} className={`${btn} col-span-3 bg-violet-400 text-slate-950 hover:bg-violet-300`}>
+            <button type="button" onClick={() => timer.start(preset)} className={`${btn} col-span-3 bg-sage text-white hover:bg-sage-deep`}>
               <Play size={15} /> {t.desk.start} {fmtClock(preset)}
             </button>
           ) : (
@@ -154,11 +154,11 @@ export function FocusDeskCard({ timer, task, dash }: { timer: FocusTimer; task: 
               <button
                 type="button"
                 onClick={timer.running ? timer.pause : timer.resume}
-                className={`${btn} ${timer.running ? "bg-white/10 text-white hover:bg-white/15" : "bg-violet-400 text-slate-950 hover:bg-violet-300"}`}
+                className={`${btn} ${timer.running ? "bg-sand-2 text-ink hover:bg-sand-2" : "bg-sage text-white hover:bg-sage-deep"}`}
               >
                 {timer.running ? <><Pause size={15} /> {t.desk.pause}</> : <><Play size={15} /> {t.desk.resume}</>}
               </button>
-              <button type="button" onClick={timer.reset} className={`${btn} bg-white/5 text-slate-300 hover:bg-white/10`}>
+              <button type="button" onClick={timer.reset} className={`${btn} bg-sand text-ink-2 hover:bg-sand-2`}>
                 <RotateCcw size={15} /> {t.desk.reset}
               </button>
               <button
@@ -166,7 +166,7 @@ export function FocusDeskCard({ timer, task, dash }: { timer: FocusTimer; task: 
                 disabled={elapsed < 60}
                 title={elapsed < 60 ? t.desk.finishEarlyHint : undefined}
                 onClick={timer.finishEarly}
-                className={`${btn} bg-emerald-400/15 text-emerald-200 hover:bg-emerald-400/25`}
+                className={`${btn} bg-sage-soft text-sage-ink hover:bg-sage/20`}
               >
                 <Check size={15} /> {t.desk.finishEarly}
               </button>
@@ -186,22 +186,22 @@ export function BreakNudge({ onWater, onStretch, onDismiss, busy }: { onWater: (
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -10, scale: 0.98 }}
       role="status"
-      className="flex flex-wrap items-center gap-3 rounded-[22px] bg-gradient-to-r from-violet-500/20 via-cyan-500/15 to-emerald-500/15 px-4 py-3 ring-1 ring-violet-300/30"
+      className="flex flex-wrap items-center gap-3 rounded-[22px] bg-sage-soft px-4 py-3 ring-1 ring-sage/30"
     >
       <span className="text-2xl" aria-hidden>
         🦦
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-display text-sm font-semibold text-white">{t.desk.nudgeTitle}</p>
-        <p className="text-xs text-slate-300">{t.desk.nudgeBody}</p>
+        <p className="font-display text-sm font-semibold text-ink">{t.desk.nudgeTitle}</p>
+        <p className="text-xs text-ink-2">{t.desk.nudgeBody}</p>
       </div>
-      <button type="button" disabled={busy} onClick={onWater} className="flex items-center gap-1 rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={onWater} className="flex items-center gap-1 rounded-xl bg-teal px-3 py-2 text-xs font-bold text-white hover:bg-teal-deep disabled:opacity-50">
         <Droplet size={13} /> {t.desk.nudgeWater}
       </button>
-      <button type="button" onClick={onStretch} className="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">
+      <button type="button" onClick={onStretch} className="rounded-xl bg-sand-2 px-3 py-2 text-xs font-semibold text-ink hover:bg-sand-2">
         🧘 {t.desk.nudgeStretch}
       </button>
-      <button type="button" onClick={onDismiss} aria-label={t.desk.dismiss} className="grid h-8 w-8 place-items-center rounded-xl text-slate-400 hover:bg-white/10 hover:text-white">
+      <button type="button" onClick={onDismiss} aria-label={t.desk.dismiss} className="grid h-8 w-8 place-items-center rounded-xl text-ink-2 hover:bg-sand-2 hover:text-ink">
         <X size={15} />
       </button>
     </motion.div>
@@ -236,15 +236,15 @@ export function TopTasksCard({
   const trimmed = title.trim();
   return (
     <div className="glass relative overflow-hidden rounded-[26px] p-5">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-emerald-400/10 blur-3xl" />
+      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-sage-soft blur-3xl" />
       <div className="relative">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-display text-lg font-semibold text-white">✅ {t.desk.tasksTitle}</p>
-          <span className="rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-200">
+          <p className="font-display text-lg font-semibold text-ink">✅ {t.desk.tasksTitle}</p>
+          <span className="rounded-full bg-sage-soft px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-sage-ink">
             {tasks.filter((x) => x.done).length}/{Math.max(3, tasks.length)}
           </span>
         </div>
-        <p className="text-xs text-slate-400">{t.desk.tasksSub}</p>
+        <p className="text-xs text-ink-2">{t.desk.tasksSub}</p>
 
         <ul className="mt-3 space-y-2">
           <AnimatePresence initial={false}>
@@ -257,7 +257,7 @@ export function TopTasksCard({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: 20, height: 0 }}
-                  className={`relative flex items-center gap-2 rounded-2xl border px-3 py-2 transition ${sel ? "border-violet-300/50 bg-violet-400/10" : "border-white/5 bg-white/[0.03]"}`}
+                  className={`relative flex items-center gap-2 rounded-2xl border px-3 py-2 transition ${sel ? "border-sage/30 bg-sage-soft" : "border-line bg-sand"}`}
                 >
                   <button
                     type="button"
@@ -268,20 +268,20 @@ export function TopTasksCard({
                     onClick={async () => {
                       if ((await onToggle(task)) && !task.done) setBurst({ id: task.id, n: Date.now() });
                     }}
-                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ring-1 transition disabled:opacity-50 ${task.done ? "bg-emerald-400 text-slate-950 ring-emerald-300" : "ring-white/20 hover:ring-emerald-300"}`}
+                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ring-1 transition disabled:opacity-50 ${task.done ? "bg-sage text-white ring-sage" : "ring-line hover:ring-sage"}`}
                   >
                     {task.done && <Check size={14} strokeWidth={3} />}
                   </button>
                   <div className="min-w-0 flex-1">
-                    <p className={`truncate text-sm ${task.done ? "text-slate-500 line-through" : "text-white"}`}>{task.title}</p>
-                    {task.focusMinutes > 0 && <p className="text-[10px] tabular-nums text-violet-300/80">🎯 {t.desk.focusMin(task.focusMinutes)}</p>}
+                    <p className={`truncate text-sm ${task.done ? "text-muted line-through" : "text-ink"}`}>{task.title}</p>
+                    {task.focusMinutes > 0 && <p className="text-[10px] tabular-nums text-sage-ink">🎯 {t.desk.focusMin(task.focusMinutes)}</p>}
                   </div>
                   {!task.done && (
                     <button
                       type="button"
                       aria-pressed={sel}
                       onClick={() => onSelect(sel ? null : task.id)}
-                      className={`flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${sel ? "bg-violet-300 text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
+                      className={`flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${sel ? "bg-sage text-white" : "bg-sand text-ink-2 hover:bg-sand-2"}`}
                     >
                       <Target size={12} /> {sel ? t.desk.focusing : t.desk.focusThis}
                     </button>
@@ -291,7 +291,7 @@ export function TopTasksCard({
                     disabled={busy}
                     onClick={() => onDelete(task)}
                     aria-label={t.desk.deleteAria(task.title)}
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-rose-500/20 hover:text-rose-200 disabled:opacity-50"
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-coral-soft hover:text-coral-ink disabled:opacity-50"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -315,10 +315,10 @@ export function TopTasksCard({
             })}
           </AnimatePresence>
         </ul>
-        {tasks.length === 0 && <p className="mt-3 rounded-2xl border border-dashed border-white/10 p-3 text-center text-xs text-slate-500">{t.desk.emptyTasks}</p>}
+        {tasks.length === 0 && <p className="mt-3 rounded-2xl border border-dashed border-line p-3 text-center text-xs text-muted">{t.desk.emptyTasks}</p>}
 
         {full ? (
-          <p className="mt-3 text-center text-[11px] text-slate-500">{t.desk.full}</p>
+          <p className="mt-3 text-center text-[11px] text-muted">{t.desk.full}</p>
         ) : (
           <form
             className="mt-3 flex gap-2"
@@ -333,9 +333,9 @@ export function TopTasksCard({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t.desk.addPlaceholder}
               aria-label={t.desk.addPlaceholder}
-              className="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2 text-sm text-white outline-none ring-1 ring-white/10 placeholder:text-slate-500 focus:ring-emerald-300"
+              className="min-w-0 flex-1 rounded-xl bg-sand px-3 py-2 text-sm text-ink outline-none ring-1 ring-line placeholder:text-muted focus:ring-sage"
             />
-            <button type="submit" disabled={busy || !trimmed} className="flex items-center gap-1 rounded-xl bg-emerald-300 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-200 disabled:opacity-40">
+            <button type="submit" disabled={busy || !trimmed} className="flex items-center gap-1 rounded-xl bg-sage px-3 py-2 text-sm font-semibold text-white hover:bg-sage-deep disabled:opacity-40">
               <Plus size={14} /> {t.desk.add}
             </button>
           </form>
@@ -371,14 +371,14 @@ export function SoundscapeMixer() {
     <div className="glass rounded-[26px] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-display text-lg font-semibold text-white">🎧 {t.desk.soundTitle}</p>
-          <p className="text-xs text-slate-400">{t.desk.soundSub}</p>
+          <p className="font-display text-lg font-semibold text-ink">🎧 {t.desk.soundTitle}</p>
+          <p className="text-xs text-ink-2">{t.desk.soundSub}</p>
         </div>
         <button
           type="button"
           aria-pressed={playing}
           onClick={() => toggle()}
-          className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${playing ? "bg-white/10 text-white hover:bg-white/15" : "bg-cyan-300 text-slate-950 hover:bg-cyan-200"}`}
+          className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${playing ? "bg-sand-2 text-ink hover:bg-sand-2" : "bg-teal text-white hover:bg-teal-deep"}`}
         >
           {playing ? <><VolumeX size={15} /> {t.desk.mute}</> : <><Volume2 size={15} /> {t.desk.play}</>}
         </button>
@@ -392,7 +392,7 @@ export function SoundscapeMixer() {
               setMix(PRESETS[p]);
               if (!playing) toggle(true);
             }}
-            className="rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+            className="rounded-full bg-sand px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-sand-2"
           >
             {t.desk.presets[p]}
           </button>
@@ -400,7 +400,7 @@ export function SoundscapeMixer() {
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {CHANNELS.map((ch) => (
-          <label key={ch} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-xs text-slate-300">
+          <label key={ch} className="flex items-center gap-3 rounded-xl bg-sand px-3 py-2 text-xs text-ink-2">
             <span className="w-32 shrink-0">
               {CH_ICON[ch]} {t.desk.channels[ch]}
             </span>
@@ -413,7 +413,7 @@ export function SoundscapeMixer() {
               aria-label={t.desk.volumeAria(t.desk.channels[ch])}
               className="w-full"
             />
-            <span className="w-8 text-right tabular-nums text-slate-500">{Math.round(mix[ch] * 100)}</span>
+            <span className="w-8 text-right tabular-nums text-muted">{Math.round(mix[ch] * 100)}</span>
           </label>
         ))}
       </div>
@@ -440,9 +440,9 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
   const doneCount = tasks.filter((x) => x.done).length;
   const date = new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
   const stats = [
-    { icon: "🎯", label: t.desk.focusLabel, value: `${dash.focus?.totalFocusMinutesToday ?? 0}′`, color: "#A78BFA" },
-    { icon: "✅", label: t.desk.topDone, value: `${doneCount}/${Math.max(3, tasks.length)}`, color: "#34D399" },
-    { icon: "💧", label: t.desk.hydration, value: `${dash.hydration.percent}%`, color: "#22D3EE" },
+    { icon: "🎯", label: t.desk.focusLabel, value: `${dash.focus?.totalFocusMinutesToday ?? 0}′`, color: "#2E7D5B" },
+    { icon: "✅", label: t.desk.topDone, value: `${doneCount}/${Math.max(3, tasks.length)}`, color: "#C98A1A" },
+    { icon: "💧", label: t.desk.hydration, value: `${dash.hydration.percent}%`, color: "#0E8A9D" },
     { icon: "☕", label: t.desk.caffeine, value: `${dash.caffeine.totalLoggedMg}mg · ${t.caffeine[dash.caffeine.status]}`, color: caffeineTone[dash.caffeine.status].color },
     { icon: "🍬", label: t.desk.sugar, value: `${sugar.totalSugarG}g · ${t.desk.sugarStatus[sugar.status]}`, color: SUGAR_COLOR[sugar.status] },
   ];
@@ -475,15 +475,22 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
     cv.height = H;
     const g = cv.getContext("2d");
     if (!g) return;
-    const bg = g.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#1e1b4b");
-    bg.addColorStop(0.5, "#0e7490");
-    bg.addColorStop(1, "#7c2d12");
-    g.fillStyle = bg;
+    // Warm coastal paper: cream sheet, dot grain, soft teal sun, a sandy wave at the foot.
+    g.fillStyle = "#FAF6F0";
     g.fillRect(0, 0, W, H);
-    g.fillStyle = "rgba(255,255,255,0.08)";
+    g.fillStyle = "rgba(120,98,60,0.07)";
+    for (let y = 12; y < H; y += 26) for (let x = (y / 26) % 2 ? 25 : 12; x < W; x += 26) g.fillRect(x, y, 2, 2);
+    g.fillStyle = "#E6F5F7";
     g.beginPath();
-    g.arc(W - 120, 160, 260, 0, Math.PI * 2);
+    g.arc(W - 250, 250, 230, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#F1E4CC";
+    g.beginPath();
+    g.moveTo(0, H - 130);
+    for (let x = 0; x <= W; x += 60) g.quadraticCurveTo(x + 30, H - 160 + (x % 120 ? 0 : 40), x + 60, H - 130);
+    g.lineTo(W, H);
+    g.lineTo(0, H);
+    g.closePath();
     g.fill();
 
     const svg = cardRef.current?.querySelector("svg");
@@ -502,34 +509,44 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
     }
 
     const font = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-    g.fillStyle = "#e0f2fe";
-    g.font = `600 34px ${font}`;
+    g.fillStyle = "#0B6D7C";
+    g.font = `700 32px ${font}`;
     g.fillText("PulseFlow · Otti", 72, 110);
-    g.fillStyle = "#ffffff";
+    g.fillStyle = "#1F2421";
     g.font = `800 72px ${font}`;
     wrap(g, t.desk.shareTitle, 72, 210, 560, 84);
-    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.fillStyle = "#5C655E";
     g.font = `500 32px ${font}`;
     g.fillText(date, 72, 420);
 
     stats.forEach((s, i) => {
       const y = 500 + i * 150;
-      g.fillStyle = "rgba(0,0,0,0.28)";
+      g.save();
+      g.shadowColor = "rgba(45,35,20,0.08)";
+      g.shadowBlur = 24;
+      g.shadowOffsetY = 8;
+      g.fillStyle = "#FFFFFF";
       roundRect(g, 60, y, W - 120, 128, 32);
       g.fill();
+      g.restore();
+      g.strokeStyle = "#E6DEC8";
+      g.lineWidth = 2;
+      roundRect(g, 60, y, W - 120, 128, 32);
+      g.stroke();
       g.fillStyle = s.color;
-      g.fillRect(60, y + 24, 8, 80);
+      roundRect(g, 60, y + 24, 10, 80, 5);
+      g.fill();
       g.font = `48px ${font}`;
       g.fillText(s.icon, 100, y + 82);
-      g.fillStyle = "rgba(255,255,255,0.72)";
+      g.fillStyle = "#5C655E";
       g.font = `500 30px ${font}`;
       g.fillText(s.label, 180, y + 56);
-      g.fillStyle = "#ffffff";
+      g.fillStyle = "#1F2421";
       g.font = `700 42px ${font}`;
       g.fillText(s.value, 180, y + 104);
     });
-    g.fillStyle = "rgba(255,255,255,0.6)";
-    g.font = `500 28px ${font}`;
+    g.fillStyle = "#8A5D0B";
+    g.font = `600 30px ${font}`;
     g.fillText(`🐚 ${c.shells} · ${t.otti.level(c.level)}`, 72, H - 60);
 
     const a = document.createElement("a");
@@ -541,7 +558,7 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[58] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+        <motion.div className="fixed inset-0 z-[58] grid place-items-center overflow-y-auto bg-ink/30 p-4 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -553,13 +570,13 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm"
           >
-            <div ref={cardRef} className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-indigo-950 via-cyan-800 to-orange-900 p-6 shadow-2xl ring-1 ring-white/15">
-              <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
+            <div ref={cardRef} className="relative overflow-hidden rounded-[32px] bg-card p-6 shadow-2xl ring-1 ring-line">
+              <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-teal-soft" />
               <div className="relative flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-100/80">PulseFlow · Otti</p>
-                  <p className="mt-1 font-display text-2xl font-extrabold leading-tight text-white">{t.desk.shareTitle}</p>
-                  <p className="mt-1 text-xs capitalize text-white/70">{date}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-ink">PulseFlow · Otti</p>
+                  <p className="mt-1 font-display text-2xl font-extrabold leading-tight text-ink">{t.desk.shareTitle}</p>
+                  <p className="mt-1 text-xs capitalize text-ink/70">{date}</p>
                 </div>
                 <OttiSvg mood={c.mood} accessory={c.equippedAccessory} size={110} />
               </div>
@@ -570,29 +587,29 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
                     initial={{ opacity: 0, x: -16 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.1 + i * 0.07 }}
-                    className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2.5"
+                    className="flex items-center gap-3 rounded-2xl bg-paper px-3 py-2.5 ring-1 ring-line"
                     style={{ boxShadow: `inset 3px 0 0 ${s.color}` }}
                   >
                     <span className="text-xl">{s.icon}</span>
                     <div className="min-w-0">
-                      <p className="text-[11px] text-white/65">{s.label}</p>
-                      <p className="truncate font-display text-base font-bold text-white">{s.value}</p>
+                      <p className="text-[11px] text-ink/65">{s.label}</p>
+                      <p className="truncate font-display text-base font-bold text-ink">{s.value}</p>
                     </div>
                   </motion.div>
                 ))}
               </div>
-              <p className="relative mt-3 text-xs text-white/60">
+              <p className="relative mt-3 text-xs text-ink/60">
                 🐚 {c.shells} · {t.otti.level(c.level)}
               </p>
             </div>
             <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">
-              <button type="button" onClick={copy} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-sm font-semibold text-white hover:bg-white/15">
+              <button type="button" onClick={copy} className="flex items-center justify-center gap-1.5 rounded-xl bg-sand-2 py-2.5 text-sm font-semibold text-ink hover:bg-sand-2">
                 {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? t.desk.copied : t.desk.copy}
               </button>
-              <button type="button" onClick={download} className="flex items-center justify-center gap-1.5 rounded-xl bg-cyan-300 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-200">
+              <button type="button" onClick={download} className="flex items-center justify-center gap-1.5 rounded-xl bg-teal py-2.5 text-sm font-semibold text-white hover:bg-teal-deep">
                 <Download size={15} /> {t.desk.download}
               </button>
-              <button type="button" onClick={onClose} aria-label={t.desk.close} className="grid w-11 place-items-center rounded-xl bg-white/5 text-slate-300 hover:text-white">
+              <button type="button" onClick={onClose} aria-label={t.desk.close} className="grid w-11 place-items-center rounded-xl bg-sand text-ink-2 hover:text-ink">
                 <X size={16} />
               </button>
             </div>

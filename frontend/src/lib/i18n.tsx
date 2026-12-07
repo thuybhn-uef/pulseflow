@@ -5,7 +5,7 @@ import type { AccessoryId, CaffeineStatus, DrinkType, SugarStatus } from "./type
 
 export type Lang = "vi" | "en";
 const STORAGE_KEY = "pulseflow-lang";
-type MoodKey = "chill" | "hydrated" | "zoomies" | "overcaffeinated" | "resting" | "focusing";
+type MoodKey = "chill" | "hydrated" | "zoomies" | "overcaffeinated" | "resting" | "focusing" | "thirsty";
 
 const en = {
   langLabel: "Language",
@@ -219,7 +219,7 @@ const en = {
     toastSaved: "Settings saved",
   },
   otti: {
-    moods: { chill: "Chill", hydrated: "Hydrated", zoomies: "Zoomies", overcaffeinated: "Over-caffeinated", resting: "Resting", focusing: "Focusing" } as Record<MoodKey, string>,
+    moods: { chill: "Chill", hydrated: "Hydrated", zoomies: "Zoomies", overcaffeinated: "Over-caffeinated", resting: "Resting", focusing: "Focusing", thirsty: "Thirsty" } as Record<MoodKey, string>,
     moodLine: {
       chill: "Just floating… a sip of water would be lovely.",
       hydrated: "Splish splash! We're right on pace today!",
@@ -227,6 +227,7 @@ const en = {
       overcaffeinated: "M-my paws are shaking… let's stop caffeine for today, okay?",
       resting: "Shh… eyes resting. Look far away with me for 20s.",
       focusing: "Headphones on. Deep work mode, I'll keep quiet 🎧",
+      thirsty: "My whiskers feel dry… one glass of water, please? 🥺",
     } as Record<MoodKey, string>,
     pokes: ["Hehe, that tickles!", "Otti loves you!", "*happy otter squeak*", "Pet me again after a sip?", "Wanna hold paws?"],
     pokeAria: "Pet Otti",
@@ -262,6 +263,17 @@ const en = {
     mg: "Caffeine (mg, optional)",
     mgHint: (a: number, b: number) => `Typical range ${a}–${b}mg; shops vary in beans and ice`,
     log: "Log",
+    other: "Other drink",
+    otherSub: "Pick any drink, tweak the serving, or log one you had earlier.",
+    time: "Time",
+    close: "Close",
+    logNow: "Log a drink now",
+    editWake: "Change wake-up time",
+    editSleep: "Change bedtime",
+    wake: "Wake",
+    sleep: "Sleep",
+    save: "Save",
+    futureTime: "That time hasn't happened yet",
   },
   alerts: {
     title: "Desktop nudges",
@@ -678,7 +690,7 @@ const vi: Dict = {
     toastSaved: "Đã lưu cài đặt",
   },
   otti: {
-    moods: { chill: "Thư thái", hydrated: "Đủ nước", zoomies: "Tăng động", overcaffeinated: "Quá đà caffeine", resting: "Đang nghỉ", focusing: "Đang tập trung" },
+    moods: { chill: "Thư thái", hydrated: "Đủ nước", zoomies: "Tăng động", overcaffeinated: "Quá đà caffeine", resting: "Đang nghỉ", focusing: "Đang tập trung", thirsty: "Khát nước" },
     moodLine: {
       chill: "Otti đang thả trôi… làm một ngụm nước nhé?",
       hydrated: "Tõm tõm! Hôm nay mình uống đúng nhịp ghê!",
@@ -686,6 +698,7 @@ const vi: Dict = {
       overcaffeinated: "T-tay Otti run quá… hôm nay mình dừng caffeine nhé?",
       resting: "Suỵt… mắt đang nghỉ. Nhìn xa cùng Otti 20 giây nào.",
       focusing: "Đeo tai nghe rồi. Chế độ tập trung, Otti im lặng nha 🎧",
+      thirsty: "Râu Otti khô queo rồi… cho Otti một ly nước nha? 🥺",
     },
     pokes: ["Hihi, nhột quá!", "Otti thương bạn nè!", "*rái cá kêu chít chít*", "Uống ngụm nước rồi xoa Otti tiếp nha?", "Nắm tay Otti hông?"],
     pokeAria: "Xoa đầu Otti",
@@ -721,6 +734,17 @@ const vi: Dict = {
     mg: "Caffeine (mg, không bắt buộc)",
     mgHint: (a, b) => `Thường khoảng ${a}–${b}mg; mỗi quán pha một kiểu`,
     log: "Ghi",
+    other: "Món khác",
+    otherSub: "Chọn món bất kỳ, chỉnh khẩu phần, hoặc ghi lại ly đã uống lúc trước.",
+    time: "Giờ uống",
+    close: "Đóng",
+    logNow: "Ghi đồ uống lúc này",
+    editWake: "Đổi giờ thức dậy",
+    editSleep: "Đổi giờ đi ngủ",
+    wake: "Thức dậy",
+    sleep: "Đi ngủ",
+    save: "Lưu",
+    futureTime: "Giờ này chưa tới mà",
   },
   alerts: {
     title: "Nhắc trên máy tính",
