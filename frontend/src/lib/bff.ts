@@ -17,7 +17,17 @@ import type {
   UserSettings,
 } from "./types";
 
-export const BFF_URL = (process.env.NEXT_PUBLIC_BFF_URL || "http://localhost:3001").replace(/\/$/, "");
+const EXPLICIT_BFF_URL = (process.env.NEXT_PUBLIC_BFF_URL || "").replace(/\/$/, "");
+export const BFF_URL = EXPLICIT_BFF_URL || "http://localhost:3001";
+
+function resolveBffBase(): string {
+  if (EXPLICIT_BFF_URL) return EXPLICIT_BFF_URL;
+  // When accessed over a public tunnel / LAN IP without NEXT_PUBLIC_BFF_URL, route via Next.js same-origin /bff proxy.
+  if (typeof window !== "undefined" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+    return "";
+  }
+  return "http://localhost:3001";
+}
 
 interface Envelope<T> {
   ok: boolean;
@@ -32,9 +42,10 @@ export class BffError extends Error {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const base = resolveBffBase();
   let res: Response;
   try {
-    res = await fetch(`${BFF_URL}/bff/v1${path}`, {
+    res = await fetch(`${base}/bff/v1${path}`, {
       ...init,
       headers: init?.body ? { "Content-Type": "application/json" } : undefined,
       cache: "no-store",
@@ -42,7 +53,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       credentials: "include",
     });
   } catch {
-    throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${BFF_URL}`);
+    throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${base || window.location.origin}`);
   }
   let body: Envelope<T> | null = null;
   try {

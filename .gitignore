@@ -14,9 +14,10 @@ venv/
 .env.*
 !.env.example
 
-# SQLite Runtime DB
+# SQLite Runtime DB & Local Dev Secrets
 backend/data/*.sqlite
 backend/data/*.sqlite-*
+backend/data/.session-secret
 *.db
 *.db-*
 
