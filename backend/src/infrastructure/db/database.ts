@@ -37,6 +37,16 @@ const MIGRATIONS = [
   );
   CREATE INDEX eye_breaks_user_time ON eye_breaks(user_id, completed_at DESC);
   CREATE TABLE seed_history (name TEXT PRIMARY KEY, seeded_at TEXT NOT NULL);`,
+  `ALTER TABLE settings ADD COLUMN wake_time TEXT NOT NULL DEFAULT '07:30';
+  ALTER TABLE settings ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 0 CHECK(onboarding_completed IN (0,1));
+  CREATE TABLE companions (
+    user_id TEXT PRIMARY KEY,
+    shells INTEGER NOT NULL CHECK(shells >= 0),
+    total_earned_shells INTEGER NOT NULL CHECK(total_earned_shells >= 0),
+    unlocked_accessories TEXT NOT NULL,
+    equipped_accessory TEXT NOT NULL,
+    daily_rewards TEXT NOT NULL
+  );`,
 ];
 
 export class SqliteUnitOfWork implements IUnitOfWork {

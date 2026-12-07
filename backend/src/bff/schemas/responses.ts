@@ -1,13 +1,20 @@
 import { z } from 'zod';
-import { settingsSchema } from './requests.js';
+import { accessoryIdSchema, drinkTypeSchema, settingsSchema } from './requests.js';
 
 const nonnegative = z.number().int().nonnegative();
 const percent = nonnegative.max(100);
 const caffeineStatus = z.enum(['optimal', 'moderate', 'caution']);
-const energyState = z.enum(['Peak Flow', 'Steady Rhythm', 'Recharge Soon', 'Low Battery']);
+const energyState = z.enum(['Peak Flow', 'Steady Rhythm', 'Recharge Soon', 'Low Battery', 'No Data Yet', 'Caffeine Caution']);
+const mood = z.enum(['chill', 'hydrated', 'zoomies', 'overcaffeinated']);
+const companionSummary = { name: z.literal('Otti'), mood, equippedAccessory: accessoryIdSchema, shells: nonnegative, level: z.number().int().min(1) };
+export const companionSchema = z.strictObject({
+  ...companionSummary, species: z.literal('sea_otter'), xp: nonnegative.max(39), nextLevelXp: z.literal(40),
+  unlockedAccessories: z.array(accessoryIdSchema).min(1).max(6), speechBubble: z.string(),
+  accessories: z.array(z.strictObject({ id: accessoryIdSchema, label: z.string(), costShells: nonnegative, unlocked: z.boolean(), equipped: z.boolean() })).length(6),
+});
 const isoTime = z.iso.datetime();
 export const drinkCatalogItemSchema = z.strictObject({
-  type: z.enum(['water', 'electrolyte', 'herbal_tea', 'green_tea', 'matcha', 'espresso', 'cold_brew']),
+  type: drinkTypeSchema, region: z.enum(['global', 'vn']), caffeineRangeMg: z.tuple([nonnegative, nonnegative]),
   label: z.string(), hydrationFactor: z.number().positive(), defaultVolumeMl: nonnegative,
   defaultCaffeineMg: nonnegative, accentColor: z.string().regex(/^#[0-9A-F]{6}$/),
 });
@@ -17,19 +24,22 @@ export const intakeRecordSchema = z.strictObject({
 });
 export const eyeBreakRecordSchema = z.strictObject({ id: z.string(), durationSec: nonnegative, completedAt: isoTime });
 export const dashboardSchema = z.strictObject({
-  energy: z.strictObject({ score: percent, state: energyState, hydrationPoints: nonnegative.max(50), eyeBreakPoints: nonnegative.max(25), caffeinePoints: nonnegative.max(25), nextActionTip: z.string() }),
-  hydration: z.strictObject({ rawVolumeMl: nonnegative, effectiveHydrationMl: nonnegative, goalMl: nonnegative, percent, remainingMl: nonnegative, nextReminderInMin: nonnegative }),
+  energy: z.strictObject({ score: percent, state: energyState, hydrationPoints: nonnegative.max(60), eyeBreakPoints: nonnegative.max(25), caffeinePoints: nonnegative.max(15), nextActionTip: z.string(), isInsufficientData: z.boolean() }),
+  hydration: z.strictObject({ rawVolumeMl: nonnegative, effectiveHydrationMl: nonnegative, goalMl: nonnegative, percent, remainingMl: nonnegative, nextReminderInMin: nonnegative, expectedByNowMl: nonnegative }),
   caffeine: z.strictObject({
     totalLoggedMg: nonnegative, activeCaffeineMg: nonnegative, limitMg: nonnegative, projectedAtBedtimeMg: nonnegative,
+    activeRangeMg: z.tuple([nonnegative, nonnegative]), projectedRangeAtBedtimeMg: z.tuple([nonnegative, nonnegative]), cutoffPassed: z.boolean(),
     sleepTime: z.string(), safeCutoffTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), status: caffeineStatus,
-    decayCurve: z.array(z.strictObject({ hourOffset: nonnegative, label: z.string(), mg: nonnegative })).length(7),
+    decayCurve: z.array(z.strictObject({ hourOffset: nonnegative, label: z.string(), mg: nonnegative, lowMg: nonnegative, highMg: nonnegative })).length(7),
   }),
   eyeBreak: z.strictObject({ completedToday: nonnegative, targetToday: z.literal(8), intervalMin: nonnegative, nextBreakInSec: nonnegative, lastBreakAt: isoTime.nullable() }),
   weeklyStreak: z.array(z.strictObject({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), dayLabel: z.enum(['Mon','Tue','Wed','Thu','Fri','Sat','Sun']), hydrationPct: nonnegative, goalMet: z.boolean(), isToday: z.boolean() })).length(7),
-  recentIntakes: z.array(intakeRecordSchema), drinkCatalog: z.array(drinkCatalogItemSchema).length(7), settings: settingsSchema,
+  recentIntakes: z.array(intakeRecordSchema), drinkCatalog: z.array(drinkCatalogItemSchema).length(12), settings: settingsSchema,
+  companion: companionSchema,
 });
 export const liveActivitySchema = z.strictObject({
   enabled: z.boolean(), updatedAt: isoTime,
+  companion: z.strictObject(companionSummary),
   dynamicIsland: z.strictObject({
     minimal: z.strictObject({ hydrationPct: percent, accentColor: z.string(), statusIcon: z.enum(['drop','bolt','eye']) }),
     compact: z.strictObject({ leadingText: z.string(), trailingText: z.string(), progress: z.number().min(0).max(1), accentColor: z.string() }),
@@ -45,7 +55,7 @@ export const liveActivitySchema = z.strictObject({
 });
 export const landingSchema = z.strictObject({
   brand: z.strictObject({ name: z.literal('PulseFlow'), tagline: z.string(), version: z.string() }),
-  drinkCatalog: z.array(drinkCatalogItemSchema).length(7), previewLiveActivity: liveActivitySchema,
+  drinkCatalog: z.array(drinkCatalogItemSchema).length(12), previewLiveActivity: liveActivitySchema,
   architectureSummary: z.array(z.strictObject({ layer: z.string(), role: z.string() })).length(4),
   faqs: z.array(z.strictObject({ question: z.string(), answer: z.string() })),
 });
@@ -54,9 +64,10 @@ export const healthSchema = z.strictObject({
   layers: z.strictObject({ bff: z.literal('ready'), application: z.literal('ready'), domain: z.literal('ready'), infrastructure: z.literal('sqlite-ready') }),
 });
 const snapshots = { dashboard: dashboardSchema, liveActivity: liveActivitySchema };
-export const logIntakeResponseSchema = z.strictObject({ intake: intakeRecordSchema, ...snapshots });
+export const logIntakeResponseSchema = z.strictObject({ intake: intakeRecordSchema, shellsEarned: nonnegative.max(5), ...snapshots });
 export const deleteIntakeResponseSchema = z.strictObject({ deletedId: z.string(), ...snapshots });
-export const completeEyeBreakResponseSchema = z.strictObject({ eyeBreak: eyeBreakRecordSchema, ...snapshots });
+export const completeEyeBreakResponseSchema = z.strictObject({ eyeBreak: eyeBreakRecordSchema, shellsEarned: nonnegative.max(10), ...snapshots });
+export const manageAccessoryResponseSchema = z.strictObject({ companion: companionSchema, ...snapshots });
 export const updateSettingsResponseSchema = z.strictObject({ settings: settingsSchema, ...snapshots });
 export const resetDayResponseSchema = z.strictObject({ reset: z.literal(true), ...snapshots });
 

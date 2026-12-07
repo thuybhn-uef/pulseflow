@@ -11,11 +11,16 @@ function files(directory: string): string[] {
 }
 
 function dependencies(file: string): string[] {
+  return dependenciesInSource(readFileSync(file, 'utf8'), file);
+}
+
+function dependenciesInSource(source: string, file = 'guard-fixture.ts'): string[] {
   const result: string[] = [];
-  const ast = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   function visit(node: ts.Node): void {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) result.push(node.moduleSpecifier.text);
     if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) result.push(node.argument.literal.text);
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && node.moduleReference.expression && ts.isStringLiteral(node.moduleReference.expression)) result.push(node.moduleReference.expression.text);
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(ast) === 'require')) {
       const argument = node.arguments[0];
       result.push(argument && ts.isStringLiteral(argument) ? argument.text : '<non-literal dependency>');
@@ -27,6 +32,17 @@ function dependencies(file: string): string[] {
 }
 
 describe('layer dependency rules (including type imports and re-exports)', () => {
+  it('detects dependency forms that could bypass a simple import-text guard', () => {
+    expect(dependenciesInSource(`
+      import type { FastifyInstance } from 'fastify';
+      export * from '../../infrastructure/db/database.js';
+      type Driver = import('node:sqlite').DatabaseSync;
+      const load = () => import('zod');
+      const adapter = require('external-adapter');
+      import oldAdapter = require('legacy-framework');
+      const computed = require(moduleName);
+    `)).toEqual(['fastify', '../../infrastructure/db/database.js', 'node:sqlite', 'zod', 'external-adapter', 'legacy-framework', '<non-literal dependency>']);
+  });
   it.each([
     ['domain', ['domain']],
     ['application', ['application', 'domain']],

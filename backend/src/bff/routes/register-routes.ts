@@ -1,13 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Clock } from '../../domain/ports/repositories.js';
-import type { LogIntake, DeleteIntake, CompleteEyeBreak, UpdateSettings, ResetDay } from '../../application/use-cases/commands.js';
+import type { LogIntake, DeleteIntake, CompleteEyeBreak, UpdateSettings, ResetDay, ManageCompanionAccessory } from '../../application/use-cases/commands.js';
 import type { GetDashboardData } from '../../application/use-cases/get-dashboard-data.js';
 import type { GetLiveActivityData } from '../../application/use-cases/get-live-activity-data.js';
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
 import { LandingPresenter } from '../presenters/landing-presenter.js';
-import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, updateSettingsSchema, userIdSchema } from '../schemas/requests.js';
+import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, manageAccessorySchema, updateSettingsSchema, userIdSchema } from '../schemas/requests.js';
 import * as responses from '../schemas/responses.js';
 
 export interface RouteDependencies {
@@ -20,6 +20,7 @@ export interface RouteDependencies {
   completeEyeBreak: CompleteEyeBreak;
   updateSettings: UpdateSettings;
   resetDay: ResetDay;
+  manageCompanionAccessory: ManageCompanionAccessory;
 }
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {
@@ -52,8 +53,8 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
   });
   app.post('/bff/v1/intakes', (request, reply) => {
     const id = userId(request);
-    const intake = deps.logIntake.execute(id, logIntakeSchema.parse(request.body));
-    return reply.code(201).send(success(responses.logIntakeResponseSchema, { intake, ...snapshots(id) }));
+    const result = deps.logIntake.execute(id, logIntakeSchema.parse(request.body));
+    return reply.code(201).send(success(responses.logIntakeResponseSchema, { ...result, ...snapshots(id) }));
   });
   app.delete('/bff/v1/intakes/:id', request => {
     const id = userId(request);
@@ -63,8 +64,8 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
   app.post('/bff/v1/eye-breaks/complete', (request, reply) => {
     const id = userId(request);
     const input = completeEyeBreakSchema.parse(request.body === undefined ? {} : request.body);
-    const eyeBreak = deps.completeEyeBreak.execute(id, input.durationSec);
-    return reply.code(201).send(success(responses.completeEyeBreakResponseSchema, { eyeBreak, ...snapshots(id) }));
+    const result = deps.completeEyeBreak.execute(id, input.durationSec);
+    return reply.code(201).send(success(responses.completeEyeBreakResponseSchema, { ...result, ...snapshots(id) }));
   });
   app.patch('/bff/v1/settings', request => {
     const id = userId(request);
@@ -75,6 +76,12 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
     const id = userId(request);
     const reset = deps.resetDay.execute(id);
     return success(responses.resetDayResponseSchema, { reset, ...snapshots(id) });
+  });
+  app.post('/bff/v1/companion/accessories', request => {
+    const id = userId(request);
+    deps.manageCompanionAccessory.execute(id, manageAccessorySchema.parse(request.body));
+    const views = snapshots(id);
+    return success(responses.manageAccessoryResponseSchema, { companion: views.dashboard.companion, ...views });
   });
 }
 

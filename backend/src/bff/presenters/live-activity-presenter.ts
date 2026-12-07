@@ -12,6 +12,10 @@ export class LiveActivityPresenter {
     return {
       enabled: data.settings.liveActivityEnabled,
       updatedAt,
+      companion: {
+        name: data.companion.name, mood: data.companion.mood, equippedAccessory: data.companion.equippedAccessory,
+        shells: data.companion.shells, level: data.companion.level,
+      },
       dynamicIsland: {
         minimal: { hydrationPct: hydration.percent, accentColor, statusIcon },
         compact: {

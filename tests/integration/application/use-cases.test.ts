@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { openDatabase, migrate, SqliteUnitOfWork } from '../../../backend/src/infrastructure/db/database.js';
 import { seedDemoHistory } from '../../../backend/src/infrastructure/db/seed.js';
-import { SqliteIntakeRepository, SqliteEyeBreakRepository, SqliteSettingsRepository } from '../../../backend/src/infrastructure/repositories/sqlite-repositories.js';
-import { CompleteEyeBreak, DeleteIntake, LogIntake, ResetDay, UpdateSettings } from '../../../backend/src/application/use-cases/commands.js';
+import { SqliteCompanionRepository, SqliteIntakeRepository, SqliteEyeBreakRepository, SqliteSettingsRepository } from '../../../backend/src/infrastructure/repositories/sqlite-repositories.js';
+import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ResetDay, UpdateSettings } from '../../../backend/src/application/use-cases/commands.js';
 import { GetDashboardData } from '../../../backend/src/application/use-cases/get-dashboard-data.js';
 import { GetLiveActivityData } from '../../../backend/src/application/use-cases/get-live-activity-data.js';
 import { DEFAULT_SETTINGS, EntityNotFoundError } from '../../../backend/src/domain/entities/models.js';
@@ -19,6 +19,8 @@ const ids = { next: () => `id-${++sequence}` };
 let intakes: SqliteIntakeRepository;
 let breaks: SqliteEyeBreakRepository;
 let settings: SqliteSettingsRepository;
+let companion: SqliteCompanionRepository;
+let unitOfWork: SqliteUnitOfWork;
 let dashboard: GetDashboardData;
 let log: LogIntake;
 let complete: CompleteEyeBreak;
@@ -31,9 +33,11 @@ beforeEach(() => {
   intakes = new SqliteIntakeRepository(db);
   breaks = new SqliteEyeBreakRepository(db);
   settings = new SqliteSettingsRepository(db);
-  dashboard = new GetDashboardData(intakes, breaks, settings, clock);
-  log = new LogIntake(intakes, clock, ids);
-  complete = new CompleteEyeBreak(breaks, clock, ids);
+  companion = new SqliteCompanionRepository(db);
+  unitOfWork = new SqliteUnitOfWork(db);
+  dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion);
+  log = new LogIntake(intakes, clock, ids, companion, unitOfWork);
+  complete = new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork);
   reset = new ResetDay(intakes, breaks, new SqliteUnitOfWork(db), clock);
 });
 afterEach(() => db.close());
@@ -42,7 +46,7 @@ describe('application use cases with real in-memory SQLite', () => {
   it('provides defaults, an empty day, and a full initial countdown', () => {
     const result = dashboard.execute('alice');
     expect(result.settings).toEqual(DEFAULT_SETTINGS);
-    expect(result.energy.score).toBe(25);
+    expect(result.energy.score).toBe(15);
     expect(result.hydration).toMatchObject({ rawVolumeMl: 0, effectiveHydrationMl: 0, nextReminderInMin: 45 });
     expect(result.eyeBreak).toMatchObject({ completedToday: 0, nextBreakInSec: 1200, lastBreakAt: null });
     expect(result.weeklyStreak).toHaveLength(7);
@@ -50,16 +54,16 @@ describe('application use cases with real in-memory SQLite', () => {
   });
 
   it('records calculated hydration/caffeine and returns newest intakes first', () => {
-    const first = log.execute('alice', { drinkType: 'espresso', volumeMl: 60 });
-    const second = log.execute('alice', { drinkType: 'electrolyte', volumeMl: 350 });
-    expect(first).toMatchObject({ effectiveHydrationMl: 48, caffeineMg: 125 });
-    expect(second).toMatchObject({ effectiveHydrationMl: 402, caffeineMg: 0 });
+    const { intake: first } = log.execute('alice', { drinkType: 'espresso', volumeMl: 60 });
+    const { intake: second } = log.execute('alice', { drinkType: 'electrolyte', volumeMl: 350 });
+    expect(first).toMatchObject({ effectiveHydrationMl: 51, caffeineMg: 125 });
+    expect(second).toMatchObject({ effectiveHydrationMl: 368, caffeineMg: 0 });
     expect(dashboard.execute('alice').recentIntakes.map(item => item.id)).toEqual([second.id, first.id]);
-    expect(dashboard.execute('alice').hydration).toMatchObject({ rawVolumeMl: 410, effectiveHydrationMl: 450 });
+    expect(dashboard.execute('alice').hydration).toMatchObject({ rawVolumeMl: 410, effectiveHydrationMl: 419 });
   });
 
   it('isolates users in reads, deletes, settings and reset', () => {
-    const record = log.execute('alice', { drinkType: 'water', volumeMl: 500 });
+    const { intake: record } = log.execute('alice', { drinkType: 'water', volumeMl: 500 });
     log.execute('bob', { drinkType: 'water', volumeMl: 250 });
     complete.execute('bob');
     new UpdateSettings(settings).execute('alice', { dailyWaterGoalMl: 500 });
@@ -80,7 +84,7 @@ describe('application use cases with real in-memory SQLite', () => {
   });
 
   it('undo removes a record and reports not found on repeated deletion', () => {
-    const record = log.execute('alice', { drinkType: 'water', volumeMl: 250 });
+    const { intake: record } = log.execute('alice', { drinkType: 'water', volumeMl: 250 });
     const remove = new DeleteIntake(intakes);
     expect(remove.execute('alice', record.id)).toBe(record.id);
     expect(dashboard.execute('alice').recentIntakes).toEqual([]);
@@ -91,7 +95,7 @@ describe('application use cases with real in-memory SQLite', () => {
     dashboard.execute('alice');
     current = new Date(current.getTime() + 5 * 60_000);
     expect(dashboard.execute('alice').eyeBreak.nextBreakInSec).toBe(900);
-    const session = complete.execute('alice');
+    const { eyeBreak: session } = complete.execute('alice');
     expect(session.durationSec).toBe(20);
     expect(dashboard.execute('alice').eyeBreak).toMatchObject({ completedToday: 1, nextBreakInSec: 1200, lastBreakAt: session.completedAt });
     current = new Date(current.getTime() + 21 * 60_000);
@@ -195,7 +199,7 @@ describe('application use cases with real in-memory SQLite', () => {
 
   it('runs migrations idempotently and enforces database constraints', () => {
     migrate(db);
-    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(1);
+    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(2);
     expect(() => settings.save('alice', { ...DEFAULT_SETTINGS, dailyWaterGoalMl: 0 })).toThrow();
   });
 
@@ -207,20 +211,108 @@ describe('application use cases with real in-memory SQLite', () => {
     let disk = openDatabase(path);
     try {
       seedDemoHistory(disk, current);
-      new LogIntake(new SqliteIntakeRepository(disk), clock, ids).execute('alice', { drinkType: 'water', volumeMl: 250 });
-      new CompleteEyeBreak(new SqliteEyeBreakRepository(disk), clock, ids).execute('alice', 30);
-      new SqliteSettingsRepository(disk).save('alice', { ...DEFAULT_SETTINGS, soundEnabled: false });
+      new LogIntake(new SqliteIntakeRepository(disk), clock, ids, new SqliteCompanionRepository(disk), new SqliteUnitOfWork(disk)).execute('alice', { drinkType: 'water', volumeMl: 250 });
+      new CompleteEyeBreak(new SqliteEyeBreakRepository(disk), clock, ids, new SqliteCompanionRepository(disk), new SqliteUnitOfWork(disk)).execute('alice', 30);
+      new SqliteSettingsRepository(disk).save('alice', { ...DEFAULT_SETTINGS, soundEnabled: false, wakeTime: '08:15', onboardingCompleted: true });
+      new ManageCompanionAccessory(new SqliteCompanionRepository(disk), new SqliteUnitOfWork(disk)).execute('alice', { action: 'unlock', accessoryId: 'sunglasses' });
       disk.close();
       disk = openDatabase(path);
       seedDemoHistory(disk, current);
       expect(new SqliteIntakeRepository(disk).listBetween('alice', ...dayRange(current))).toHaveLength(1);
       expect(new SqliteEyeBreakRepository(disk).listBetween('alice', ...dayRange(current))).toHaveLength(1);
       expect(new SqliteSettingsRepository(disk).get('alice').soundEnabled).toBe(false);
+      expect(new SqliteSettingsRepository(disk).get('alice')).toMatchObject({ wakeTime: '08:15', onboardingCompleted: true });
+      expect(new SqliteCompanionRepository(disk).get('alice')).toMatchObject({ shells: 20, totalEarnedShells: 15, equippedAccessory: 'sunglasses', unlockedAccessories: ['none', 'sunglasses'], dailyRewards: { '2026-12-07': { drink: 5, eyeBreak: 10 } } });
       expect(disk.prepare('SELECT COUNT(*) AS count FROM seed_history').get()?.count).toBe(1);
     } finally {
       disk.close();
       if (!directory.startsWith(tempRoot + '\\') && !directory.startsWith(tempRoot + '/')) throw new Error('Unsafe cleanup path');
       rmSync(directory, { recursive: true });
     }
+  });
+});
+
+describe('V2 SQLite and application invariants', () => {
+  it('migrates V1 settings safely without replacing saved preferences or records', () => {
+    const legacy = new DatabaseSync(':memory:');
+    try {
+      legacy.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY);
+        INSERT INTO schema_migrations VALUES (1);
+        CREATE TABLE settings (
+          user_id TEXT PRIMARY KEY, daily_water_goal_ml INTEGER NOT NULL, caffeine_limit_mg INTEGER NOT NULL,
+          sleep_time TEXT NOT NULL, eye_break_interval_min INTEGER NOT NULL, reminder_interval_min INTEGER NOT NULL,
+          live_activity_enabled INTEGER NOT NULL, sound_enabled INTEGER NOT NULL
+        );
+        INSERT INTO settings VALUES ('alice',2400,200,'22:30',30,60,0,0);
+        CREATE TABLE intakes (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, drink_type TEXT NOT NULL,
+          label TEXT NOT NULL, volume_ml INTEGER NOT NULL, effective_hydration_ml INTEGER NOT NULL,
+          caffeine_mg INTEGER NOT NULL, accent_color TEXT NOT NULL, logged_at TEXT NOT NULL);
+        INSERT INTO intakes VALUES ('legacy','alice','water','Pure Water',250,250,0,'#22D3EE','2026-12-07T00:00:00.000Z');`);
+      migrate(legacy);
+      migrate(legacy);
+      const migratedSettings = new SqliteSettingsRepository(legacy);
+      expect(migratedSettings.get('alice')).toEqual({ dailyWaterGoalMl: 2400, caffeineLimitMg: 200, sleepTime: '22:30', eyeBreakIntervalMin: 30, reminderIntervalMin: 60, liveActivityEnabled: false, soundEnabled: false, wakeTime: '07:30', onboardingCompleted: false });
+      expect(migratedSettings.get('new-user').dailyWaterGoalMl).toBe(2200);
+      migratedSettings.save('alice', { ...migratedSettings.get('alice'), onboardingCompleted: true });
+      expect(migratedSettings.get('alice').onboardingCompleted).toBe(true);
+      expect(new SqliteIntakeRepository(legacy).listBetween('alice', '2026-12-06', '2026-12-08')).toHaveLength(1);
+      expect(new SqliteCompanionRepository(legacy).get('alice')).toMatchObject({ shells: 20, totalEarnedShells: 0 });
+      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(2);
+    } finally {
+      legacy.close();
+    }
+  });
+
+  it('rolls back intakes and eye breaks when shell persistence fails', () => {
+    db.exec("CREATE TRIGGER reject_companion BEFORE INSERT ON companions BEGIN SELECT RAISE(ABORT, 'shell write failed'); END");
+    expect(() => log.execute('alice', { drinkType: 'water', volumeMl: 250 })).toThrow('shell write failed');
+    expect(dashboard.execute('alice').recentIntakes).toEqual([]);
+    expect(() => complete.execute('alice')).toThrow('shell write failed');
+    expect(dashboard.execute('alice').eyeBreak.completedToday).toBe(0);
+    expect(companion.get('alice')).toMatchObject({ shells: 20, totalEarnedShells: 0 });
+  });
+
+  it('does not reopen daily caps when records are undone or reset', () => {
+    for (let i = 0; i < 9; i++) {
+      const result = log.execute('alice', { drinkType: 'water', volumeMl: 250 });
+      expect(result.shellsEarned).toBe(i < 8 ? 5 : 0);
+      new DeleteIntake(intakes).execute('alice', result.intake.id);
+      const eye = complete.execute('alice');
+      expect(eye.shellsEarned).toBe(i < 8 ? 10 : 0);
+      reset.execute('alice');
+    }
+    expect(companion.get('alice')).toMatchObject({ shells: 140, totalEarnedShells: 120 });
+    expect(dashboard.execute('alice').companion).toMatchObject({ level: 4, xp: 0 });
+    const reconstructed = new LogIntake(intakes, clock, ids, new SqliteCompanionRepository(db), new SqliteUnitOfWork(db));
+    expect(reconstructed.execute('alice', { drinkType: 'water', volumeMl: 250 }).shellsEarned).toBe(0);
+    current = new Date(2026, 11, 8, 8);
+    expect(reconstructed.execute('alice', { drinkType: 'water', volumeMl: 250 }).shellsEarned).toBe(5);
+    expect(complete.execute('alice').shellsEarned).toBe(10);
+  });
+
+  it('applies action-day caps to backdated logs and normalizes ISO offsets', () => {
+    const loggedAt = new Date(2026, 11, 6, 23).toISOString().replace('Z', '+00:00');
+    for (let i = 0; i < 9; i++) expect(log.execute('alice', { drinkType: 'espresso', volumeMl: 60, loggedAt }).shellsEarned).toBe(i < 8 ? 5 : 0);
+    expect(dashboard.execute('alice').recentIntakes).toEqual([]);
+    expect(dashboard.execute('alice').caffeine.totalLoggedMg).toBe(0);
+    expect(intakes.listBetween('alice', ...dayRange(new Date(2026, 11, 6)))).toHaveLength(9);
+    expect(companion.get('alice').dailyRewards).toEqual({ '2026-12-07': { drink: 40, eyeBreak: 0 } });
+    expect(() => log.execute('alice', { drinkType: 'water', volumeMl: 250, loggedAt: 'invalid' })).toThrow('loggedAt');
+    expect(() => log.execute('alice', { drinkType: 'water', volumeMl: 250, loggedAt: new Date(current.getTime() + 1).toISOString() })).toThrow('loggedAt');
+  });
+
+  it('persists accessory purchases and keeps them across reset and settings updates', () => {
+    const manage = new ManageCompanionAccessory(companion, unitOfWork);
+    manage.execute('alice', { action: 'unlock', accessoryId: 'sunglasses' });
+    expect(companion.get('alice')).toMatchObject({ shells: 5, equippedAccessory: 'sunglasses' });
+    expect(() => manage.execute('alice', { action: 'unlock', accessoryId: 'headphones' })).toThrow('Not enough shells');
+    complete.execute('alice');
+    complete.execute('alice');
+    manage.execute('alice', { action: 'unlock', accessoryId: 'headphones' });
+    reset.execute('alice');
+    new UpdateSettings(settings).execute('alice', { wakeTime: '08:00', onboardingCompleted: true });
+    const result = dashboard.execute('alice').companion;
+    expect(result).toMatchObject({ shells: 0, level: 1, xp: 20, equippedAccessory: 'headphones', unlockedAccessories: ['none', 'sunglasses', 'headphones'] });
+    expect(companion.get('bob')).toMatchObject({ shells: 20, unlockedAccessories: ['none'] });
   });
 });

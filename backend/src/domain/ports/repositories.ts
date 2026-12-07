@@ -1,4 +1,9 @@
-import type { EyeBreakSession, IntakeRecord, UserSettings } from '../entities/models.js';
+import type { CompanionState, EyeBreakSession, IntakeRecord, UserSettings } from '../entities/models.js';
+
+export interface ICompanionRepository {
+  get(userId: string): CompanionState;
+  save(userId: string, state: CompanionState): void;
+}
 
 export interface IIntakeRepository {
   add(userId: string, intake: IntakeRecord): void;

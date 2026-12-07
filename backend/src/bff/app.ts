@@ -3,13 +3,13 @@ import cors from '@fastify/cors';
 import { ZodError } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { Clock, IdGenerator } from '../domain/ports/repositories.js';
-import { EntityNotFoundError } from '../domain/entities/models.js';
-import { CompleteEyeBreak, DeleteIntake, LogIntake, ResetDay, UpdateSettings } from '../application/use-cases/commands.js';
+import { DomainValidationError, EntityNotFoundError } from '../domain/entities/models.js';
+import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ResetDay, UpdateSettings } from '../application/use-cases/commands.js';
 import { GetDashboardData } from '../application/use-cases/get-dashboard-data.js';
 import { GetLiveActivityData } from '../application/use-cases/get-live-activity-data.js';
 import { openDatabase, SqliteUnitOfWork } from '../infrastructure/db/database.js';
 import { seedDemoHistory } from '../infrastructure/db/seed.js';
-import { SqliteEyeBreakRepository, SqliteIntakeRepository, SqliteSettingsRepository } from '../infrastructure/repositories/sqlite-repositories.js';
+import { SqliteCompanionRepository, SqliteEyeBreakRepository, SqliteIntakeRepository, SqliteSettingsRepository } from '../infrastructure/repositories/sqlite-repositories.js';
 import { registerRoutes } from './routes/register-routes.js';
 
 export interface AppOptions {
@@ -46,6 +46,7 @@ export function buildApp(options: AppOptions = {}) {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) return reply.code(400).send(envelope('VALIDATION_ERROR', 'Invalid request', error.issues));
     if (error instanceof EntityNotFoundError) return reply.code(404).send(envelope('NOT_FOUND', error.message));
+    if (error instanceof DomainValidationError) return reply.code(400).send(envelope('VALIDATION_ERROR', error.message));
     // Normalize Fastify parser/transport errors to the three contract error codes.
     const statusCode = (error as { statusCode?: number }).statusCode;
     if (statusCode && statusCode >= 400 && statusCode < 500) return reply.code(400).send(envelope('VALIDATION_ERROR', 'Invalid request'));
@@ -56,15 +57,18 @@ export function buildApp(options: AppOptions = {}) {
   const intakes = new SqliteIntakeRepository(db);
   const breaks = new SqliteEyeBreakRepository(db);
   const settings = new SqliteSettingsRepository(db);
-  const dashboard = new GetDashboardData(intakes, breaks, settings, clock);
+  const companion = new SqliteCompanionRepository(db);
+  const unitOfWork = new SqliteUnitOfWork(db);
+  const dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion);
   registerRoutes(app, {
     clock,
     healthCheck: () => { db.prepare('SELECT 1').get(); },
     dashboard,
     liveActivity: new GetLiveActivityData(dashboard, clock),
-    logIntake: new LogIntake(intakes, clock, ids),
+    logIntake: new LogIntake(intakes, clock, ids, companion, unitOfWork),
     deleteIntake: new DeleteIntake(intakes),
-    completeEyeBreak: new CompleteEyeBreak(breaks, clock, ids),
+    completeEyeBreak: new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork),
+    manageCompanionAccessory: new ManageCompanionAccessory(companion, unitOfWork),
     updateSettings: new UpdateSettings(settings),
     resetDay: new ResetDay(intakes, breaks, new SqliteUnitOfWork(db), clock),
   });
