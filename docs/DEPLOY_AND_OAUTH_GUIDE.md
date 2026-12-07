@@ -23,7 +23,36 @@ FACEBOOK_APP_ID=
 FACEBOOK_APP_SECRET=
 ```
 
-*(Lưu ý: Đăng ký & Đăng nhập bằng **Email + Mật khẩu** hoạt động ngay lập tức 100% mà không cần điền key Google/Facebook.)*
+*(Lưu ý: Khi chưa cấu hình Google/Facebook trong `backend/.env`, 2 nút đó tự động ẩn đi để giao diện gọn sạch; ngay khi điền key và khởi động lại Backend, nút sẽ tự động xuất hiện và hoạt động thật.)*
+
+---
+
+## 1B. Bật gửi Email thật (OTP xác minh & Quên mật khẩu) trong 2 phút
+
+PulseFlow V5 hỗ trợ **2 cách gửi email miễn phí** (chỉ cần chọn 1 trong 2):
+
+### Cách 1: Dùng Gmail cá nhân (Nhanh nhất, miễn phí 100%, không cần tên miền)
+1. Bật **Xác minh 2 bước (2-Step Verification)** cho tài khoản Google của bạn.
+2. Vào [Google App Passwords](https://myaccount.google.com/apppasswords) → tạo App Password tên `PulseFlow` → Google cấp cho bạn mật khẩu ứng dụng 16 ký tự (ví dụ `abcd efgh ijkl mnop`).
+3. Điền vào `backend/.env`:
+   ```env
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_SECURE=true
+   SMTP_USER=emailcuaban@gmail.com
+   SMTP_PASS=abcdefghijklmnop
+   MAIL_FROM=PulseFlow <emailcuaban@gmail.com>
+   ```
+4. Khởi động lại Backend → mọi mã OTP đăng ký & đặt lại mật khẩu sẽ gửi thẳng vào hộp thư thật trong 2 giây!
+
+### Cách 2: Dùng Resend (Miễn phí 3.000 email/tháng, chuyên nghiệp cho Production)
+1. Đăng ký tài khoản miễn phí tại [resend.com](https://resend.com) → vào **API Keys** → tạo key `re_...`.
+2. Điền vào `backend/.env`:
+   ```env
+   RESEND_API_KEY=re_xxxxxxxxxxxxx
+   MAIL_FROM=PulseFlow <onboarding@resend.dev>
+   ```
+3. Khởi động lại Backend là chạy ngay.
 
 ---
 

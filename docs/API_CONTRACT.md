@@ -160,3 +160,64 @@ export interface AuthMeResponse {
     - Khi đã có key: tạo `state` ngẫu nhiên lưu trong `HttpOnly` cookie `pf_oauth_state` (10 phút) kèm `guestId`, redirect sang `https://accounts.google.com/o/oauth2/v2/auth` (`scope=openid email profile`). Callback kiểm tra `state`, đổi `code` lấy token, lấy profile từ Google, tạo/liên kết `users` + `oauth_accounts`, gộp dữ liệu guest, đặt cookie `pf_session` và redirect về `${PUBLIC_APP_URL}/app?auth=google_ok`.
 20. **`GET /bff/v1/auth/facebook`** & **`GET /bff/v1/auth/facebook/callback`**
     - Tương tự Google OAuth 2.0 với `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `https://www.facebook.com/v21.0/dialog/oauth` (`scope=public_profile,email`), đổi token qua `https://graph.facebook.com/v21.0/oauth/access_token`, lấy profile `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)`, gộp dữ liệu guest, đặt cookie `pf_session` và redirect về `${PUBLIC_APP_URL}/app?auth=facebook_ok`.
+
+---
+
+## 5. Hợp đồng Xác minh Email OTP & Quên mật khẩu V5
+
+### 5.1. Gửi Email thật (SMTP Gmail / Resend) & Chế độ Dev Preview
+- Backend chọn cổng gửi thư tự động theo biến môi trường trong `backend/.env`:
+  1. **Resend (`RESEND_API_KEY`):** Gửi email HTML qua `https://api.resend.com/emails` (`delivery: "sent"`).
+  2. **SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, hỗ trợ Gmail App Password `smtp.gmail.com:465`):** Gửi email HTML qua `nodemailer` (`delivery: "sent"`).
+  3. **Dev Preview (khi chưa cấu hình cả hai trong môi trường dev):** Lưu OTP băm HMAC-SHA256 vào SQLite (`email_otps`, hiệu lực 10 phút, tối đa 5 lần nhập sai, giãn cách gửi lại 60 giây), in mã 6 số ra log server và trả thêm `delivery: "dev_preview"`, `devPreviewCode: "123456"` (chỉ khi `NODE_ENV !== "production"` và `MAIL_DEV_PREVIEW !== "false"`). Khi đã cấu hình SMTP/Resend thật → `delivery: "sent"` và **không bao giờ** trả `devPreviewCode`.
+- **Mã lỗi bổ sung:** `EMAIL_NOT_VERIFIED` (403), `RATE_LIMITED` (429).
+- **Mở rộng `AuthUser` & `AuthMeResponse`:**
+  - `AuthUser` có thêm `emailVerified: boolean` (tài khoản OAuth và tài khoản cũ trước migration V5 mặc định `true`).
+  - `AuthMeResponse` có thêm:
+    ```ts
+    emailDelivery: {
+      configured: boolean;
+      provider: "resend" | "smtp" | "dev_preview";
+    };
+    ```
+- **Quy tắc hiển thị OAuth trên UI:** Frontend **chỉ hiển thị** nút Google / Facebook (và đường ngăn `hoặc tiếp tục với`) cho những provider có `enabled === true`. Khi chưa gắn key Google/Facebook, UI gọn sạch tuyệt đối không hiện nút bị khóa.
+
+### 5.2. Thay đổi & Endpoints MỚI trong V5
+- **`POST /bff/v1/auth/register`** *(cập nhật V5 — yêu cầu xác minh OTP 6 số)*:
+  - Body: `{ name: string (1..80), email: string, password: string (8..128) }`
+  - Nếu email đã tồn tại **và đã xác minh** → trả `409 CONFLICT`.
+  - Nếu email chưa tồn tại (hoặc đã tạo nhưng chưa xác minh) → lưu/cập nhật bản ghi user với `email_verified_at = NULL`, tạo mã OTP 6 số (`purpose = 'verify_email'`, TTL 10 phút), gửi email thật (hoặc dev preview). **Chưa** đặt cookie đăng nhập cho user mới (giữ nguyên guest cookie để bước verify gộp dữ liệu!).
+  - Response `201`:
+    ```ts
+    {
+      verificationRequired: true,
+      email: string,
+      expiresInSec: number, // 600
+      cooldownSec: number,  // 60
+      delivery: "sent" | "dev_preview",
+      devPreviewCode?: string
+    }
+    ```
+- **`POST /bff/v1/auth/verify-email`** *(MỚI)*:
+  - Body: `{ email: string, code: string (6 digits) }`
+  - Kiểm tra mã OTP (`purpose = 'verify_email'`), tăng `attempts` nếu sai (quá 5 lần → hết hiệu lực, trả `400 VALIDATION_ERROR`).
+  - Nếu đúng: đánh dấu `users.email_verified_at = now`, đánh dấu OTP đã dùng, **gộp toàn bộ dữ liệu Guest (Otti, vỏ sò, nước, tập trung, task)** vào tài khoản trong 1 transaction, đặt cookie `pf_session`.
+  - Response `200`: `{ user: AuthUser, mergedFromGuest: boolean, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
+- **`POST /bff/v1/auth/resend-verification`** *(MỚI)*:
+  - Body: `{ email: string }`
+  - Giới hạn giãn cách 60 giây (`429 RATE_LIMITED` kèm `retryAfterSec` nếu bấm liên tục).
+  - Nếu tài khoản chưa xác minh tồn tại → gửi mã OTP 6 số mới.
+  - Response `200`: `{ sent: true, expiresInSec: 600, cooldownSec: 60, delivery: "sent" | "dev_preview", devPreviewCode?: string }`
+- **`POST /bff/v1/auth/login`** *(cập nhật V5)*:
+  - Nếu đúng email + mật khẩu nhưng `email_verified_at === null` → trả `403 EMAIL_NOT_VERIFIED` (`"Email is not verified yet"`). Frontend chuyển thẳng sang màn hình nhập mã OTP 6 số kèm nút gửi lại mã.
+  - Nếu đã xác minh → giữ nguyên V4 (`200 { user, mergedFromGuest, dashboard, liveActivity }` + đặt cookie `pf_session`).
+- **`POST /bff/v1/auth/forgot-password`** *(MỚI)*:
+  - Body: `{ email: string }`
+  - Nếu email đã đăng ký → áp dụng cooldown 60 giây (`429 RATE_LIMITED`), tạo OTP 6 số (`purpose = 'reset_password'`, TTL 10 phút) và gửi email đặt lại mật khẩu. Nếu email không tồn tại → vẫn trả `200` ẩn danh (chống dò email), không gửi mail và không có `devPreviewCode`.
+  - Response `200`: `{ sent: true, expiresInSec: 600, cooldownSec: 60, delivery: "sent" | "dev_preview", devPreviewCode?: string }`
+- **`POST /bff/v1/auth/reset-password`** *(MỚI)*:
+  - Body: `{ email: string, code: string (6 digits), newPassword: string (8..128) }`
+  - Kiểm tra mã OTP (`purpose = 'reset_password'`, tối đa 5 lần thử).
+  - Nếu đúng: cập nhật `password_hash` bằng `scrypt` mới, đánh dấu `email_verified_at` nếu còn null, tiêu thụ OTP.
+  - Response `200`: `{ reset: true }`
+
