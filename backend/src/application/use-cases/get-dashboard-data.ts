@@ -1,6 +1,7 @@
 import type { DashboardData } from '../dto/dashboard-data.js';
 import { DRINK_CATALOG } from '../../domain/entities/drink-catalog.js';
-import type { Clock, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import type { Clock, ICompanionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import { OttiCompanion } from '../../domain/services/otti-companion.js';
 import { HydrationCalculator } from '../../domain/services/hydration-calculator.js';
 import { CaffeineDecayModel } from '../../domain/services/caffeine-decay-model.js';
 import { EnergyScoreCalculator } from '../../domain/services/energy-score-calculator.js';
@@ -14,6 +15,7 @@ export class GetDashboardData {
     private readonly breaks: IEyeBreakRepository,
     private readonly settings: ISettingsRepository,
     private readonly clock: Clock,
+    private readonly companion: ICompanionRepository,
   ) {}
 
   execute(userId: string, now = this.clock.now()): DashboardData {
@@ -34,10 +36,10 @@ export class GetDashboardData {
     const drinkElapsedMin = Math.max(0, (now.getTime() - (latestIntake ? new Date(latestIntake.loggedAt).getTime() : session.startedAt)) / 60_000);
     const hydration = {
       ...HydrationCalculator.totals(today, settings.dailyWaterGoalMl),
+      expectedByNowMl: Math.round(settings.dailyWaterGoalMl * EnergyScoreCalculator.pacing(now, settings.wakeTime, settings.sleepTime)),
       nextReminderInMin: Math.max(0, Math.ceil(settings.reminderIntervalMin - drinkElapsedMin)),
     };
     const caffeine = {
-      totalLoggedMg: today.reduce((sum, intake) => sum + intake.caffeineMg, 0),
       ...CaffeineDecayModel.summarize(allIntakes, now, settings.sleepTime, settings.caffeineLimitMg),
     };
     const weeklyStreak = Array.from({ length: 7 }, (_, index) => {
@@ -54,7 +56,8 @@ export class GetDashboardData {
       };
     });
     return {
-      energy: EnergyScoreCalculator.calculate(hydration.effectiveHydrationMl, settings.dailyWaterGoalMl, breaks.length, caffeine.status),
+      energy: EnergyScoreCalculator.calculate(hydration.effectiveHydrationMl, settings.dailyWaterGoalMl, breaks.length, caffeine.status,
+        { now, wakeTime: settings.wakeTime, sleepTime: settings.sleepTime, rawVolumeMl: hydration.rawVolumeMl, totalLoggedMg: caffeine.totalLoggedMg }),
       hydration,
       caffeine,
       eyeBreak: {
@@ -68,6 +71,7 @@ export class GetDashboardData {
       recentIntakes: today,
       drinkCatalog: DRINK_CATALOG.map(drink => ({ ...drink })),
       settings,
+      companion: OttiCompanion.view(this.companion.get(userId), caffeine.status, hydration.effectiveHydrationMl, hydration.expectedByNowMl, allIntakes, now),
     };
   }
 }

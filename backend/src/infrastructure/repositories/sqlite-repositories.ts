@@ -1,7 +1,8 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { DEFAULT_SETTINGS } from '../../domain/entities/models.js';
-import type { DrinkType, EyeBreakSession, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
-import type { IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import type { CompanionState, DrinkType, EyeBreakSession, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
+import type { ICompanionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import { OttiCompanion } from '../../domain/services/otti-companion.js';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -56,6 +57,7 @@ function settingsFromRow(row: Row): UserSettings {
     sleepTime: String(row.sleep_time), eyeBreakIntervalMin: Number(row.eye_break_interval_min),
     reminderIntervalMin: Number(row.reminder_interval_min), liveActivityEnabled: Boolean(row.live_activity_enabled),
     soundEnabled: Boolean(row.sound_enabled),
+    wakeTime: String(row.wake_time), onboardingCompleted: Boolean(row.onboarding_completed),
   };
 }
 
@@ -68,11 +70,36 @@ export class SqliteSettingsRepository implements ISettingsRepository {
   }
 
   save(userId: string, settings: UserSettings): void {
-    this.db.prepare(`INSERT INTO settings VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+    this.db.prepare(`INSERT INTO settings(user_id,daily_water_goal_ml,caffeine_limit_mg,sleep_time,eye_break_interval_min,reminder_interval_min,live_activity_enabled,sound_enabled,wake_time,onboarding_completed)
+      VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
       daily_water_goal_ml = excluded.daily_water_goal_ml, caffeine_limit_mg = excluded.caffeine_limit_mg,
       sleep_time = excluded.sleep_time, eye_break_interval_min = excluded.eye_break_interval_min,
       reminder_interval_min = excluded.reminder_interval_min, live_activity_enabled = excluded.live_activity_enabled,
-      sound_enabled = excluded.sound_enabled`).run(userId, settings.dailyWaterGoalMl, settings.caffeineLimitMg,
-      settings.sleepTime, settings.eyeBreakIntervalMin, settings.reminderIntervalMin, Number(settings.liveActivityEnabled), Number(settings.soundEnabled));
+      sound_enabled = excluded.sound_enabled, wake_time = excluded.wake_time,
+      onboarding_completed = excluded.onboarding_completed`).run(userId, settings.dailyWaterGoalMl, settings.caffeineLimitMg,
+      settings.sleepTime, settings.eyeBreakIntervalMin, settings.reminderIntervalMin, Number(settings.liveActivityEnabled), Number(settings.soundEnabled), settings.wakeTime, Number(settings.onboardingCompleted));
+  }
+}
+
+export class SqliteCompanionRepository implements ICompanionRepository {
+  constructor(private readonly db: DatabaseSync) {}
+
+  get(userId: string): CompanionState {
+    const row = this.db.prepare('SELECT * FROM companions WHERE user_id = ?').get(userId);
+    if (!row) return OttiCompanion.initial();
+    return {
+      shells: Number(row.shells), totalEarnedShells: Number(row.total_earned_shells),
+      unlockedAccessories: JSON.parse(String(row.unlocked_accessories)) as CompanionState['unlockedAccessories'],
+      equippedAccessory: String(row.equipped_accessory) as CompanionState['equippedAccessory'],
+      dailyRewards: JSON.parse(String(row.daily_rewards)) as CompanionState['dailyRewards'],
+    };
+  }
+
+  save(userId: string, state: CompanionState): void {
+    this.db.prepare(`INSERT INTO companions(user_id,shells,total_earned_shells,unlocked_accessories,equipped_accessory,daily_rewards)
+      VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET shells = excluded.shells,
+      total_earned_shells = excluded.total_earned_shells, unlocked_accessories = excluded.unlocked_accessories,
+      equipped_accessory = excluded.equipped_accessory, daily_rewards = excluded.daily_rewards`)
+      .run(userId, state.shells, state.totalEarnedShells, JSON.stringify(state.unlockedAccessories), state.equippedAccessory, JSON.stringify(state.dailyRewards));
   }
 }

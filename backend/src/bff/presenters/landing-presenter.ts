@@ -15,7 +15,7 @@ export class LandingPresenter {
       ],
       faqs: [
         { question: 'Is this a live iOS app?', answer: 'This is an interactive web demo of Dynamic Island, Lock Screen and widget surfaces. It does not install an iOS activity.' },
-        { question: 'How is caffeine estimated?', answer: 'PulseFlow uses a five-hour half-life model. Estimates vary by person and are not medical advice.' },
+        { question: 'How is caffeine estimated?', answer: 'PulseFlow estimates caffeine from your logs using 3.5, 5 and 7-hour half-life scenarios. These estimates do not measure your metabolism, guarantee sleep or replace medical advice.' },
         { question: 'What counts toward hydration?', answer: 'Each drink contributes its volume multiplied by its hydration factor. Your dashboard shows both raw volume and effective hydration.' },
         { question: 'Where is demo data stored?', answer: 'Demo logs and settings are saved in local SQLite. Reset Today clears today’s logs and preserves settings and history.' },
       ],

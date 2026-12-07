@@ -33,27 +33,41 @@ function envelope(response: Awaited<ReturnType<typeof app.inject>>, status = 200
 }
 
 // Independent field assertions copied from the locked contract, not implementation schemas.
+function companionShape(data: any) {
+  keys(data, ['name', 'species', 'mood', 'level', 'xp', 'nextLevelXp', 'shells', 'equippedAccessory', 'unlockedAccessories', 'accessories', 'speechBubble']);
+  expect(data.name).toBe('Otti');
+  expect(data.species).toBe('sea_otter');
+  expect(['chill', 'hydrated', 'zoomies', 'overcaffeinated']).toContain(data.mood);
+  expect(data.nextLevelXp).toBe(40);
+  expect(data.xp).toBeGreaterThanOrEqual(0);
+  expect(data.xp).toBeLessThan(40);
+  expect(data.accessories).toHaveLength(6);
+  for (const item of data.accessories) keys(item, ['id', 'label', 'costShells', 'unlocked', 'equipped']);
+  expect(data.accessories.filter((a: any) => a.equipped).map((a: any) => a.id)).toEqual([data.equippedAccessory]);
+}
 function dashboardShape(data: any) {
-  keys(data, ['energy', 'hydration', 'caffeine', 'eyeBreak', 'weeklyStreak', 'recentIntakes', 'drinkCatalog', 'settings']);
-  keys(data.energy, ['score', 'state', 'hydrationPoints', 'eyeBreakPoints', 'caffeinePoints', 'nextActionTip']);
-  keys(data.hydration, ['rawVolumeMl', 'effectiveHydrationMl', 'goalMl', 'percent', 'remainingMl', 'nextReminderInMin']);
-  keys(data.caffeine, ['totalLoggedMg', 'activeCaffeineMg', 'limitMg', 'projectedAtBedtimeMg', 'sleepTime', 'safeCutoffTime', 'status', 'decayCurve']);
+  keys(data, ['energy', 'hydration', 'caffeine', 'eyeBreak', 'weeklyStreak', 'recentIntakes', 'drinkCatalog', 'settings', 'companion']);
+  keys(data.energy, ['score', 'state', 'hydrationPoints', 'eyeBreakPoints', 'caffeinePoints', 'nextActionTip', 'isInsufficientData']);
+  keys(data.hydration, ['rawVolumeMl', 'effectiveHydrationMl', 'goalMl', 'percent', 'remainingMl', 'nextReminderInMin', 'expectedByNowMl']);
+  keys(data.caffeine, ['totalLoggedMg', 'activeCaffeineMg', 'limitMg', 'projectedAtBedtimeMg', 'sleepTime', 'safeCutoffTime', 'status', 'decayCurve', 'activeRangeMg', 'projectedRangeAtBedtimeMg', 'cutoffPassed']);
   keys(data.eyeBreak, ['completedToday', 'targetToday', 'intervalMin', 'nextBreakInSec', 'lastBreakAt']);
-  keys(data.settings, ['dailyWaterGoalMl', 'caffeineLimitMg', 'sleepTime', 'eyeBreakIntervalMin', 'reminderIntervalMin', 'liveActivityEnabled', 'soundEnabled']);
+  keys(data.settings, ['dailyWaterGoalMl', 'caffeineLimitMg', 'sleepTime', 'eyeBreakIntervalMin', 'reminderIntervalMin', 'liveActivityEnabled', 'soundEnabled', 'wakeTime', 'onboardingCompleted']);
+  companionShape(data.companion);
   expect(data.energy.score).toBeGreaterThanOrEqual(0);
   expect(data.energy.score).toBeLessThanOrEqual(100);
-  expect(['Peak Flow', 'Steady Rhythm', 'Recharge Soon', 'Low Battery']).toContain(data.energy.state);
+  expect(['Peak Flow', 'Steady Rhythm', 'Recharge Soon', 'Low Battery', 'No Data Yet', 'Caffeine Caution']).toContain(data.energy.state);
   expect(data.caffeine.decayCurve).toHaveLength(7);
   expect(data.caffeine.decayCurve.map((point: any) => point.hourOffset)).toEqual([0, 2, 4, 6, 8, 10, 12]);
-  for (const point of data.caffeine.decayCurve) keys(point, ['hourOffset', 'label', 'mg']);
+  for (const point of data.caffeine.decayCurve) keys(point, ['hourOffset', 'label', 'mg', 'lowMg', 'highMg']);
   expect(data.weeklyStreak).toHaveLength(7);
   for (const day of data.weeklyStreak) keys(day, ['date', 'dayLabel', 'hydrationPct', 'goalMet', 'isToday']);
-  expect(data.drinkCatalog).toHaveLength(7);
-  for (const drink of data.drinkCatalog) keys(drink, ['type', 'label', 'hydrationFactor', 'defaultVolumeMl', 'defaultCaffeineMg', 'accentColor']);
+  expect(data.drinkCatalog).toHaveLength(12);
+  for (const drink of data.drinkCatalog) keys(drink, ['type', 'label', 'region', 'hydrationFactor', 'defaultVolumeMl', 'defaultCaffeineMg', 'caffeineRangeMg', 'accentColor']);
   for (const intake of data.recentIntakes) keys(intake, ['id', 'drinkType', 'label', 'volumeMl', 'effectiveHydrationMl', 'caffeineMg', 'accentColor', 'loggedAt']);
 }
 function liveShape(data: any) {
-  keys(data, ['enabled', 'updatedAt', 'dynamicIsland', 'lockScreen', 'homeWidget']);
+  keys(data, ['enabled', 'updatedAt', 'dynamicIsland', 'lockScreen', 'homeWidget', 'companion']);
+  keys(data.companion, ['name', 'mood', 'equippedAccessory', 'shells', 'level']);
   keys(data.dynamicIsland, ['minimal', 'compact', 'expanded']);
   keys(data.dynamicIsland.minimal, ['hydrationPct', 'accentColor', 'statusIcon']);
   keys(data.dynamicIsland.compact, ['leadingText', 'trailingText', 'progress', 'accentColor']);
@@ -76,9 +90,10 @@ function synchronized(data: any) {
   expect(data.liveActivity.dynamicIsland.expanded.activeCaffeineMg).toBe(data.dashboard.caffeine.activeCaffeineMg);
   expect(data.liveActivity.dynamicIsland.expanded.nextEyeBreakMin).toBe(Math.ceil(data.dashboard.eyeBreak.nextBreakInSec / 60));
   expect(data.liveActivity.enabled).toBe(data.dashboard.settings.liveActivityEnabled);
+  for (const field of ['name', 'mood', 'equippedAccessory', 'shells', 'level']) expect(data.liveActivity.companion[field]).toEqual(data.dashboard.companion[field]);
 }
 
-describe('all nine BFF endpoints', () => {
+describe('all ten V2 BFF endpoints', () => {
   it('GET health reports all four layers including a real SQLite readiness probe', async () => {
     const { data } = envelope(await app.inject({ method: 'GET', url: url('/health') }));
     expect(data).toEqual({ status: 'healthy', service: 'pulseflow-bff', layers: { bff: 'ready', application: 'ready', domain: 'ready', infrastructure: 'sqlite-ready' } });
@@ -89,7 +104,7 @@ describe('all nine BFF endpoints', () => {
     keys(data, ['brand', 'drinkCatalog', 'previewLiveActivity', 'architectureSummary', 'faqs']);
     keys(data.brand, ['name', 'tagline', 'version']);
     expect(data.brand.name).toBe('PulseFlow');
-    expect(data.drinkCatalog).toHaveLength(7);
+    expect(data.drinkCatalog).toHaveLength(12);
     expect(data.architectureSummary).toHaveLength(4);
     expect(data.faqs.some((faq: any) => faq.answer.includes('interactive web demo'))).toBe(true);
     liveShape(data.previewLiveActivity);
@@ -99,8 +114,8 @@ describe('all nine BFF endpoints', () => {
     const { data } = envelope(await app.inject({ method: 'GET', url: url('/dashboard') }));
     dashboardShape(data);
     expect(data.settings).toEqual(DEFAULT_SETTINGS);
-    expect(data.hydration).toEqual({ rawVolumeMl: 0, effectiveHydrationMl: 0, goalMl: 2400, percent: 0, remainingMl: 2400, nextReminderInMin: 45 });
-    expect(data.energy).toMatchObject({ score: 25, state: 'Low Battery', hydrationPoints: 0, eyeBreakPoints: 0, caffeinePoints: 25 });
+    expect(data.hydration).toEqual({ rawVolumeMl: 0, effectiveHydrationMl: 0, goalMl: 2200, percent: 0, remainingMl: 2200, nextReminderInMin: 45, expectedByNowMl: 639 });
+    expect(data.energy).toMatchObject({ score: 15, state: 'Low Battery', hydrationPoints: 0, eyeBreakPoints: 0, caffeinePoints: 15 });
     expect(data.weeklyStreak.map((day: any) => day.goalMet)).toEqual([true, true, true, true, true, true, false]);
   });
 
@@ -113,12 +128,14 @@ describe('all nine BFF endpoints', () => {
   });
 
   it.each([
-    ['water', 250, 250, 0], ['electrolyte', 350, 402, 0], ['herbal_tea', 250, 250, 0],
-    ['green_tea', 250, 225, 35], ['matcha', 200, 176, 70], ['espresso', 60, 48, 125], ['cold_brew', 250, 205, 165],
+    ['water', 250, 250, 0], ['electrolyte', 350, 368, 0], ['coconut_water', 330, 347, 0], ['iced_tea_vn', 300, 285, 20], ['milk_tea', 400, 360, 55], ['ca_phe_sua_da', 200, 170, 150], ['bac_xiu', 220, 198, 75], ['herbal_tea', 250, 250, 0],
+    ['green_tea', 250, 238, 35], ['matcha', 240, 221, 70], ['espresso', 60, 51, 125], ['cold_brew', 250, 213, 165],
   ] as const)('POST intakes logs %s with contracted calculations and synchronized snapshots', async (drinkType, volumeMl, effectiveHydrationMl, caffeineMg) => {
     const { data } = envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType, volumeMl } }), 201);
-    keys(data, ['intake', 'dashboard', 'liveActivity']);
+    keys(data, ['intake', 'shellsEarned', 'dashboard', 'liveActivity']);
     expect(data.intake).toMatchObject({ drinkType, volumeMl, effectiveHydrationMl, caffeineMg, loggedAt: now.toISOString() });
+    expect(data.shellsEarned).toBe(5);
+    expect(data.dashboard.companion.shells).toBe(25);
     expect(data.dashboard.hydration.effectiveHydrationMl).toBe(effectiveHydrationMl);
     expect(data.dashboard.caffeine.activeCaffeineMg).toBe(caffeineMg);
     synchronized(data);
@@ -137,11 +154,13 @@ describe('all nine BFF endpoints', () => {
 
   it('POST eye-breaks/complete defaults to 20s and returns both updated surfaces', async () => {
     const { data } = envelope(await app.inject({ method: 'POST', url: url('/eye-breaks/complete'), payload: {} }), 201);
-    keys(data, ['eyeBreak', 'dashboard', 'liveActivity']);
+    keys(data, ['eyeBreak', 'shellsEarned', 'dashboard', 'liveActivity']);
     keys(data.eyeBreak, ['id', 'durationSec', 'completedAt']);
     expect(data.eyeBreak).toMatchObject({ durationSec: 20, completedAt: now.toISOString() });
+    expect(data.shellsEarned).toBe(10);
+    expect(data.dashboard.companion.shells).toBe(30);
     expect(data.dashboard.eyeBreak).toMatchObject({ completedToday: 1, nextBreakInSec: 1200, lastBreakAt: now.toISOString() });
-    expect(data.dashboard.energy.eyeBreakPoints).toBe(3);
+    expect(data.dashboard.energy.eyeBreakPoints).toBe(13);
     synchronized(data);
   });
 
@@ -151,7 +170,7 @@ describe('all nine BFF endpoints', () => {
   });
 
   it('PATCH settings supports all fields, updates derived data and propagates disabled Live Activity', async () => {
-    const patch = { dailyWaterGoalMl: 1800, caffeineLimitMg: 200, sleepTime: '22:30', eyeBreakIntervalMin: 30, reminderIntervalMin: 60, liveActivityEnabled: false, soundEnabled: false };
+    const patch = { dailyWaterGoalMl: 1800, caffeineLimitMg: 200, sleepTime: '22:30', eyeBreakIntervalMin: 30, reminderIntervalMin: 60, liveActivityEnabled: false, soundEnabled: false, wakeTime: '08:00', onboardingCompleted: true };
     const { data } = envelope(await app.inject({ method: 'PATCH', url: url('/settings'), payload: patch }));
     keys(data, ['settings', 'dashboard', 'liveActivity']);
     expect(data.settings).toEqual(patch);
@@ -283,7 +302,7 @@ describe('validation, errors and isolation', () => {
 });
 
 describe('CORS contract', () => {
-  it.each(['http://localhost:3000', 'http://127.0.0.1:3000'])('allows frontend origin %s and required methods/headers', async origin => {
+  it.each(['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3005', 'http://127.0.0.1:3005'])('allows frontend origin %s and required methods/headers', async origin => {
     const response = await app.inject({ method: 'OPTIONS', url: url('/intakes'), headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,x-user-id' } });
     expect(response.statusCode).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe(origin);
@@ -296,5 +315,111 @@ describe('CORS contract', () => {
   it('does not grant CORS access to another origin', async () => {
     const response = await app.inject({ method: 'GET', url: url('/dashboard'), headers: { origin: 'https://untrusted.example' } });
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('V2 companion and rhythm contract behavior', () => {
+  it('POST companion/accessories unlocks, charges once, auto-equips, then equips an owned item', async () => {
+    const request = (action: string, accessoryId: string) => app.inject({ method: 'POST', url: url('/companion/accessories'), payload: { action, accessoryId } });
+    const { data } = envelope(await request('unlock', 'sunglasses'));
+    keys(data, ['companion', 'dashboard', 'liveActivity']);
+    companionShape(data.companion);
+    expect(data.companion).toEqual(data.dashboard.companion);
+    expect(data.companion).toMatchObject({ shells: 5, equippedAccessory: 'sunglasses', unlockedAccessories: ['none', 'sunglasses'] });
+    synchronized(data);
+    expect(envelope(await request('unlock', 'sunglasses')).data.companion.shells).toBe(5);
+    const equipped = envelope(await request('equip', 'none')).data;
+    expect(equipped.companion).toMatchObject({ shells: 5, equippedAccessory: 'none' });
+    synchronized(equipped);
+  });
+
+  it('returns exact insufficient-shell message and never spends on a rejected unlock/equip', async () => {
+    const failed = envelope(await app.inject({ method: 'POST', url: url('/companion/accessories'), payload: { action: 'unlock', accessoryId: 'boba_float' } }), 400);
+    expect(failed.error.message).toBe('Not enough shells');
+    envelope(await app.inject({ method: 'POST', url: url('/companion/accessories'), payload: { action: 'equip', accessoryId: 'headphones' } }), 400);
+    const { data } = envelope(await app.inject({ method: 'GET', url: url('/dashboard') }));
+    expect(data.companion).toMatchObject({ shells: 20, unlockedAccessories: ['none'], equippedAccessory: 'none' });
+  });
+
+  it.each([{}, { action: 'buy', accessoryId: 'sunglasses' }, { action: 'unlock', accessoryId: 'cape' }, { action: 'equip' }, { action: 'equip', accessoryId: 'none', extra: true }])('validates accessory requests %j', async payload => {
+    envelope(await app.inject({ method: 'POST', url: url('/companion/accessories'), payload }), 400);
+  });
+
+  it('preserves unlocked items and shells across Undo and Reset without resetting daily caps', async () => {
+    await app.inject({ method: 'POST', url: url('/companion/accessories'), payload: { action: 'unlock', accessoryId: 'sunglasses' } });
+    for (let i = 0; i < 9; i++) {
+      const drink = envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType: 'water', volumeMl: 250 } }), 201).data;
+      expect(drink.shellsEarned).toBe(i < 8 ? 5 : 0);
+      const undone = envelope(await app.inject({ method: 'DELETE', url: url(`/intakes/${drink.intake.id}`) })).data;
+      expect(undone.dashboard.companion.shells).toBe(drink.dashboard.companion.shells);
+    }
+    for (let i = 0; i < 9; i++) {
+      const result = envelope(await app.inject({ method: 'POST', url: url('/eye-breaks/complete'), payload: {} }), 201).data;
+      expect(result.shellsEarned).toBe(i < 8 ? 10 : 0);
+    }
+    const reset = envelope(await app.inject({ method: 'POST', url: url('/day/reset') })).data;
+    expect(reset.dashboard.companion).toMatchObject({ shells: 125, level: 4, xp: 0, equippedAccessory: 'sunglasses' });
+    const after = envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType: 'water', volumeMl: 250 } }), 201).data;
+    expect(after.shellsEarned).toBe(0);
+    expect(envelope(await app.inject({ method: 'POST', url: url('/eye-breaks/complete'), payload: {} }), 201).data.shellsEarned).toBe(0);
+    now = new Date(2026, 11, 8, 8);
+    expect(envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType: 'water', volumeMl: 250 } }), 201).data.shellsEarned).toBe(5);
+  });
+
+  it('requires at least 20 seconds before an eye break earns shells', async () => {
+    const { data } = envelope(await app.inject({ method: 'POST', url: url('/eye-breaks/complete'), payload: { durationSec: 5 } }), 201);
+    expect(data.shellsEarned).toBe(0);
+    expect(data.dashboard.companion.shells).toBe(20);
+  });
+
+  it('accepts backdated ISO timestamps with offsets and distinguishes total from active caffeine', async () => {
+    const { data } = envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: {
+      drinkType: 'ca_phe_sua_da', volumeMl: 200, customCaffeineMg: 400,
+      loggedAt: new Date(now.getTime() - 10 * 3_600_000).toISOString().replace('Z', '+00:00'),
+    } }), 201);
+    expect(data.intake.loggedAt).toBe(new Date(now.getTime() - 10 * 3_600_000).toISOString());
+    expect(data.dashboard.caffeine).toMatchObject({ totalLoggedMg: 400, activeCaffeineMg: 100, status: 'caution' });
+    expect(data.dashboard.energy.state).toBe('Caffeine Caution');
+    synchronized(data);
+  });
+
+  it.each(['not-a-date', '2026-02-30T10:00:00Z', '2026-12-07', '2099-01-01T00:00:00Z'])('rejects invalid/future loggedAt %s without earning shells', async loggedAt => {
+    envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType: 'water', volumeMl: 250, loggedAt } }), 400);
+    const data = envelope(await app.inject({ method: 'GET', url: url('/dashboard') })).data;
+    expect(data.companion.shells).toBe(20);
+    expect(data.recentIntakes).toEqual([]);
+  });
+
+  it('never returns Peak Flow on any surface while caffeine is caution', async () => {
+    await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType: 'water', volumeMl: 2000 } });
+    for (let i = 0; i < 8; i++) await app.inject({ method: 'POST', url: url('/eye-breaks/complete'), payload: {} });
+    const { data } = envelope(await app.inject({ method: 'POST', url: url('/intakes'), payload: { drinkType: 'espresso', volumeMl: 60, customCaffeineMg: 600 } }), 201);
+    expect(data.dashboard.caffeine.status).toBe('caution');
+    expect(data.dashboard.energy.state).toBe('Caffeine Caution');
+    expect(data.dashboard.energy.score).toBeLessThanOrEqual(60);
+    expect(data.liveActivity.dynamicIsland.expanded.energyState).toBe('Caffeine Caution');
+    expect(data.dashboard.companion.mood).toBe('overcaffeinated');
+    expect(data.dashboard.caffeine.cutoffPassed).toBe(true);
+    synchronized(data);
+  });
+
+  it('shows No Data Yet early in the morning and updates pacing after settings changes', async () => {
+    now = new Date(2026, 11, 7, 9);
+    const { data } = envelope(await app.inject({ method: 'GET', url: url('/dashboard') }));
+    expect(data.energy).toMatchObject({ state: 'No Data Yet', isInsufficientData: true });
+    expect(data.hydration.expectedByNowMl).toBe(213);
+    const changed = envelope(await app.inject({ method: 'PATCH', url: url('/settings'), payload: { wakeTime: '09:00', onboardingCompleted: true } })).data;
+    expect(changed.dashboard.hydration.expectedByNowMl).toBe(176);
+    expect(changed.settings.onboardingCompleted).toBe(true);
+  });
+
+  it.each([{ wakeTime: '24:00' }, { wakeTime: '7:30' }, { onboardingCompleted: 1 }])('validates new settings %j', async payload => {
+    envelope(await app.inject({ method: 'PATCH', url: url('/settings'), payload }), 400);
+  });
+
+  it('isolates companion balances and accessory ownership between users', async () => {
+    envelope(await app.inject({ method: 'POST', url: url('/companion/accessories'), headers: { 'x-user-id': 'alice' }, payload: { action: 'unlock', accessoryId: 'sunglasses' } }));
+    const { data } = envelope(await app.inject({ method: 'GET', url: url('/dashboard'), headers: { 'x-user-id': 'bob' } }));
+    expect(data.companion).toMatchObject({ shells: 20, unlockedAccessories: ['none'], equippedAccessory: 'none' });
   });
 });

@@ -1,32 +1,38 @@
-export type DrinkType = 'water' | 'electrolyte' | 'herbal_tea' | 'green_tea' | 'matcha' | 'espresso' | 'cold_brew';
+export type DrinkType = 'water' | 'electrolyte' | 'coconut_water' | 'herbal_tea' | 'iced_tea_vn' | 'green_tea' | 'matcha' | 'milk_tea' | 'ca_phe_sua_da' | 'bac_xiu' | 'espresso' | 'cold_brew';
 
 export interface DrinkCatalogItem {
   type: DrinkType;
   label: string;
+  region: 'global' | 'vn';
   hydrationFactor: number;
   defaultVolumeMl: number;
   defaultCaffeineMg: number;
+  caffeineRangeMg: [number, number];
   accentColor: string;
 }
 
 export interface UserSettings {
   dailyWaterGoalMl: number;
   caffeineLimitMg: number;
+  wakeTime: string;
   sleepTime: string;
   eyeBreakIntervalMin: number;
   reminderIntervalMin: number;
   liveActivityEnabled: boolean;
   soundEnabled: boolean;
+  onboardingCompleted: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<UserSettings> = Object.freeze({
-  dailyWaterGoalMl: 2400,
+  dailyWaterGoalMl: 2200,
   caffeineLimitMg: 300,
+  wakeTime: '07:30',
   sleepTime: '23:00',
   eyeBreakIntervalMin: 20,
   reminderIntervalMin: 45,
   liveActivityEnabled: true,
   soundEnabled: true,
+  onboardingCompleted: false,
 });
 
 export interface IntakeRecord {
@@ -47,13 +53,46 @@ export interface EyeBreakSession {
 }
 
 export type CaffeineStatus = 'optimal' | 'moderate' | 'caution';
-export type EnergyState = 'Peak Flow' | 'Steady Rhythm' | 'Recharge Soon' | 'Low Battery';
+export type EnergyState = 'Peak Flow' | 'Steady Rhythm' | 'Recharge Soon' | 'Low Battery' | 'No Data Yet' | 'Caffeine Caution';
 
 export interface DecayPoint {
   hourOffset: number;
   label: string;
   mg: number;
+  lowMg: number;
+  highMg: number;
 }
+
+export type AccessoryId = 'none' | 'sunglasses' | 'headphones' | 'bucket_hat' | 'leaf_crown' | 'boba_float';
+export type OttiMood = 'chill' | 'hydrated' | 'zoomies' | 'overcaffeinated';
+export interface AccessoryItem {
+  id: AccessoryId;
+  label: string;
+  costShells: number;
+  unlocked: boolean;
+  equipped: boolean;
+}
+export interface CompanionState {
+  shells: number;
+  totalEarnedShells: number;
+  unlockedAccessories: AccessoryId[];
+  equippedAccessory: AccessoryId;
+  dailyRewards: Record<string, { drink: number; eyeBreak: number }>;
+}
+export interface CompanionViewModel {
+  name: 'Otti';
+  species: 'sea_otter';
+  mood: OttiMood;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  shells: number;
+  equippedAccessory: AccessoryId;
+  unlockedAccessories: AccessoryId[];
+  accessories: AccessoryItem[];
+  speechBubble: string;
+}
+export class DomainValidationError extends Error {}
 
 export interface WeeklyStreakDay {
   date: string;
