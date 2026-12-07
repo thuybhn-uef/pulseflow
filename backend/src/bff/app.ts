@@ -35,7 +35,7 @@ export interface AppOptions {
 }
 
 export function buildApp(options: AppOptions = {}) {
-  const app = Fastify({ logger: options.logger ?? false, bodyLimit: 16_384 });
+  const app = Fastify({ logger: options.logger ?? false, bodyLimit: 16_384, trustProxy: true });
   const clock: Clock = options.clock ?? { now: () => new Date() };
   const ids: IdGenerator = options.ids ?? { next: () => randomUUID() };
   const db = openDatabase(options.databasePath);
@@ -53,10 +53,21 @@ export function buildApp(options: AppOptions = {}) {
     signer = new HmacSessionSigner({ secret, now: () => clock.now() });
   } catch (error) { db.close(); throw error; }
   const publicApiUrl = (process.env.PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
+  const publicAppUrl = (process.env.PUBLIC_APP_URL ?? 'http://localhost:3005').replace(/\/$/, '');
   const secureCookies = process.env.NODE_ENV === 'production' || publicApiUrl.startsWith('https://');
+  const crossSiteHttps = (() => {
+    if (!secureCookies) return false;
+    if (process.env.COOKIE_SAMESITE?.toLowerCase() === 'none') return true;
+    try { return new URL(publicAppUrl).hostname !== new URL(publicApiUrl).hostname; } catch { return false; }
+  })();
+  const cookieSameSite: 'Lax' | 'None' = crossSiteHttps ? 'None' : 'Lax';
+  const allowedOrigins = Array.from(new Set([
+    'http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3005', 'http://127.0.0.1:3005',
+    publicAppUrl,
+    ...(process.env.CORS_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean),
+  ]));
   app.register(cors, {
-    origin: ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3005', 'http://127.0.0.1:3005',
-      ...(process.env.CORS_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean)],
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'x-user-id'],
@@ -97,9 +108,9 @@ export function buildApp(options: AppOptions = {}) {
   const emailSender = options.emailSender ?? new EmailSender();
   const otps = new EmailOtpService(new SqliteEmailOtpRepository(db), emailSender, ids, secret,
     process.env.NODE_ENV !== 'production' && process.env.MAIL_DEV_PREVIEW !== 'false');
-  registerAuthSession(app, signer, secureCookies);
-  registerAuthRoutes(app, { clock, signer, secureCookies, dashboard, emailDelivery: emailSender.getDeliveryInfo(),
-    publicAppUrl: (process.env.PUBLIC_APP_URL ?? 'http://localhost:3005').replace(/\/$/, ''),
+  registerAuthSession(app, signer, secureCookies, cookieSameSite);
+  registerAuthRoutes(app, { clock, signer, secureCookies, cookieSameSite, dashboard, emailDelivery: emailSender.getDeliveryInfo(),
+    publicAppUrl,
     providers: {
       google: { clientId: process.env.GOOGLE_CLIENT_ID ?? '', clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '', callbackUrl: `${publicApiUrl}/bff/v1/auth/google/callback` },
       facebook: { clientId: process.env.FACEBOOK_APP_ID ?? '', clientSecret: process.env.FACEBOOK_APP_SECRET ?? '', callbackUrl: `${publicApiUrl}/bff/v1/auth/facebook/callback` },

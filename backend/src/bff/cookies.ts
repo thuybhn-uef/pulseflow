@@ -12,14 +12,15 @@ export function parseCookies(header: string | undefined): Record<string, string>
   return cookies;
 }
 
-export function serializeCookie(name: string, value: string, maxAge: number, secure: boolean): string {
+export function serializeCookie(name: string, value: string, maxAge: number, secure: boolean, sameSite: 'Lax' | 'None' = 'Lax'): string {
   if (!/^[\w-]+$/.test(name)) throw new Error('Invalid cookie name');
-  return `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  const effectiveSameSite = sameSite === 'None' && secure ? 'None' : 'Lax';
+  return `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=${effectiveSameSite}; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
-export function setCookie(reply: FastifyReply, name: string, value: string, maxAge: number, secure: boolean): void {
+export function setCookie(reply: FastifyReply, name: string, value: string, maxAge: number, secure: boolean, sameSite: 'Lax' | 'None' = 'Lax'): void {
   const previous = reply.getHeader('set-cookie');
   const cookies = previous === undefined ? [] : Array.isArray(previous) ? previous.map(String) : [String(previous)];
   // A register/login/logout response replaces any guest cookie minted by the request hook.
-  reply.header('set-cookie', [...cookies.filter(cookie => !cookie.startsWith(`${name}=`)), serializeCookie(name, value, maxAge, secure)]);
+  reply.header('set-cookie', [...cookies.filter(cookie => !cookie.startsWith(`${name}=`)), serializeCookie(name, value, maxAge, secure, sameSite)]);
 }

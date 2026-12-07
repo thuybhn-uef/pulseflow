@@ -7,7 +7,7 @@ import { parseCookies, setCookie } from './cookies.js';
 
 declare module 'fastify' { interface FastifyRequest { authSession: AuthSession } }
 
-export function registerAuthSession(app: FastifyInstance, signer: ISessionSigner, secure: boolean): void {
+export function registerAuthSession(app: FastifyInstance, signer: ISessionSigner, secure: boolean, sameSite: 'Lax' | 'None' = 'Lax'): void {
   app.decorateRequest('authSession');
   app.addHook('onRequest', async (request, reply) => {
     if (!request.url.split('?')[0]?.startsWith('/bff/v1/')) return;
@@ -21,6 +21,6 @@ export function registerAuthSession(app: FastifyInstance, signer: ISessionSigner
       return;
     }
     request.authSession = { userId: `guest_${randomUUID()}`, isGuest: true };
-    setCookie(reply, 'pf_session', signer.signSession(request.authSession), 2_592_000, secure);
+    setCookie(reply, 'pf_session', signer.signSession(request.authSession), 2_592_000, secure, sameSite);
   });
 }

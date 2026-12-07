@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 try { process.loadEnvFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env')); } catch { /* Optional local configuration. */ }
 
-const app = buildApp({ logger: true });
+const app = buildApp({ logger: true, databasePath: process.env.DATABASE_PATH || undefined });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
@@ -13,7 +13,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 try {
-  await app.listen({ port: 3001, host: '0.0.0.0' });
+  const port = Number(process.env.PORT || 3001);
+  await app.listen({ port, host: process.env.HOST || '0.0.0.0' });
 } catch (error) {
   app.log.error(error);
   await app.close();

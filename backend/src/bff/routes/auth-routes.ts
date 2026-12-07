@@ -23,6 +23,7 @@ export interface AuthRouteDependencies {
   clock: Clock;
   signer: ISessionSigner;
   secureCookies: boolean;
+  cookieSameSite?: 'Lax' | 'None';
   providers: Record<OAuthProvider, AuthProviderConfig>;
   publicAppUrl: string;
   oauthClient: IOAuthExchangeClient;
@@ -41,8 +42,9 @@ export interface AuthRouteDependencies {
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependencies): void {
   const success = <T>(data: T) => ({ ok: true, data, meta: { timestamp: deps.clock.now().toISOString(), layer: 'bff', version: 'v1' }, error: null });
   const guestId = (request: FastifyRequest) => request.authSession.isGuest ? request.authSession.userId : null;
+  const sameSite = deps.cookieSameSite ?? 'Lax';
   const setSession = (reply: Parameters<typeof setCookie>[0], userId: string) => {
-    setCookie(reply, 'pf_session', deps.signer.signSession({ userId, isGuest: false }), 2_592_000, deps.secureCookies);
+    setCookie(reply, 'pf_session', deps.signer.signSession({ userId, isGuest: false }), 2_592_000, deps.secureCookies, sameSite);
   };
   const snapshots = (userId: string) => {
     const now = deps.clock.now();
@@ -75,7 +77,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     return success({ ...result, ...snapshots(result.user.id) });
   });
   app.post('/bff/v1/auth/logout', (_request, reply) => {
-    setCookie(reply, 'pf_session', '', 0, deps.secureCookies);
+    setCookie(reply, 'pf_session', '', 0, deps.secureCookies, sameSite);
     return success({ loggedOut: true });
   });
 
