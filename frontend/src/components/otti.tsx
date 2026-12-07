@@ -328,7 +328,7 @@ export function OttiAquarium({
   speech?: string;
   height?: number;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const level = Math.max(14, Math.min(92, waterPct));
   const [poke, setPoke] = useState(0);
   const [pokeLine, setPokeLine] = useState<string | null>(null);
@@ -341,7 +341,7 @@ export function OttiAquarium({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setPokeLine(null), 2600);
   };
-  const bubble = pokeLine ?? (mood === "resting" ? t.otti.moodLine.resting : speech || t.otti.moodLine[mood]);
+  const bubble = pokeLine ?? (lang === "vi" ? t.otti.moodLine[mood] : mood === "resting" ? t.otti.moodLine.resting : speech || t.otti.moodLine[mood]);
   const ottiSize = Math.round(height * 0.46);
 
   return (
@@ -437,22 +437,24 @@ export function OttiAquarium({
           </div>
         </motion.button>
 
-        {/* speech bubble */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={bubble}
-            initial={{ opacity: 0, y: 8, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.95 }}
-            className="absolute left-4 top-4 max-w-[62%] rounded-2xl rounded-bl-sm bg-white/90 px-3 py-2 text-[13px] font-medium leading-snug text-slate-900 shadow-lg"
-            aria-live="polite"
-          >
-            {bubble}
-          </motion.div>
-        </AnimatePresence>
-        <span className="absolute right-4 top-4 rounded-full bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-cyan-100 backdrop-blur">
-          {t.otti.moods[mood]}
-        </span>
+        {/* speech bubble + mood pill */}
+        <div className="pointer-events-none absolute inset-x-3.5 top-3.5 flex items-start justify-between gap-2">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={bubble}
+              initial={{ opacity: 0, y: 8, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.95 }}
+              className="min-w-0 flex-1 rounded-2xl rounded-bl-sm bg-white/90 px-3 py-2 text-[12.5px] font-medium leading-snug text-slate-900 shadow-lg"
+              aria-live="polite"
+            >
+              {bubble}
+            </motion.div>
+          </AnimatePresence>
+          <span className="shrink-0 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-cyan-100 backdrop-blur">
+            {t.otti.moods[mood]}
+          </span>
+        </div>
       </div>
     </MotionConfig>
   );
@@ -478,7 +480,7 @@ export function ShellWardrobe({
   busy: boolean;
   onAction: (action: "unlock" | "equip", id: AccessoryId) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const items = companion.accessories.length
     ? companion.accessories
     : ACCESSORY_ORDER.map((a) => ({
