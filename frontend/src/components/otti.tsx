@@ -363,7 +363,7 @@ export function OttiAquarium({
   height?: number;
 }) {
   const { t, lang } = useLanguage();
-  const level = Math.max(14, Math.min(92, waterPct));
+  const level = Math.max(16, Math.min(68, waterPct * 0.68));
   const [poke, setPoke] = useState(0);
   const [pokeLine, setPokeLine] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
