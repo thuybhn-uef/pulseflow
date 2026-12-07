@@ -220,9 +220,7 @@ export default function Studio() {
 
       <main className="mx-auto grid max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:py-10">
         <section className={`space-y-5 ${tab === "app" ? "" : "hidden lg:block"}`}>
-          <OttiHero dash={dash} mood={ottiMood} />
-          <DesktopAlertsBar alerts={alerts} paused={paused} onPause={() => setPaused((p) => !p)} nextSec={nextSec} />
-          <ShellWardrobe companion={companion} busy={busy} onAction={onAccessory} />
+          <OttiHero dash={dash} mood={ottiMood} busy={busy} onLog={logDrink} />
           <div className="grid gap-4 md:grid-cols-3">
             <HydrationCard dash={dash} />
             <CaffeineCard dash={dash} />
@@ -234,11 +232,15 @@ export default function Studio() {
               onComplete={() => completeEye(t.studio.toastEyeLogged)}
             />
           </div>
-          <QuickLog dash={dash} busy={busy} onLog={logDrink} />
-          <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
+          <div className="grid gap-4 md:grid-cols-[1.5fr_1fr]">
             <Timeline dash={dash} busy={busy} onUndo={(id) => run(() => bff.deleteIntake(id), () => t.studio.toastRemoved)} />
             <WeeklyStreak dash={dash} />
           </div>
+          <QuickLog dash={dash} busy={busy} onLog={logDrink} />
+          <div id="wardrobe">
+            <ShellWardrobe companion={companion} busy={busy} onAction={onAccessory} />
+          </div>
+          <DesktopAlertsBar alerts={alerts} paused={paused} onPause={() => setPaused((p) => !p)} nextSec={nextSec} />
         </section>
 
         <aside className={`lg:sticky lg:top-24 lg:self-start ${tab === "studio" ? "" : "hidden lg:block"}`}>
@@ -535,32 +537,105 @@ function LoadingOrError({ error, onRetry }: { error: string | null; onRetry: () 
 
 /* ---------------- Otti hero: aquarium + Today's Rhythm ---------------- */
 
-function OttiHero({ dash, mood }: { dash: DashboardViewModel; mood: OttiDisplayMood }) {
+function OttiHero({
+  dash,
+  mood,
+  busy,
+  onLog,
+}: {
+  dash: DashboardViewModel;
+  mood: OttiDisplayMood;
+  busy: boolean;
+  onLog: (type: DrinkType, ml: number) => void;
+}) {
   const e = dash.energy;
+  const h = dash.hydration;
   const c = dash.companion ?? FALLBACK_COMPANION;
   const color = STATE_COLOR[e.state] ?? ACCENT.hydra;
-  const { t, tr } = useLanguage();
+  const { t, tr, lang } = useLanguage();
+  const isVi = lang === "vi";
   return (
-    <div className="glass grid gap-6 rounded-[32px] p-4 sm:p-6 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-      <OttiAquarium mood={mood} accessory={c.equippedAccessory} waterPct={dash.hydration.percent} speech={c.speechBubble ? tr(c.speechBubble) : undefined} height={320} />
-      <div className="flex flex-col justify-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">{t.studio.scoreLabel}</p>
-        <div className="mt-2 flex items-end gap-3">
-          <motion.span key={e.score} initial={{ scale: 0.85, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-6xl font-bold tabular-nums text-white">
-            {e.isInsufficientData ? "–" : e.score}
-          </motion.span>
-          <motion.span key={e.state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mb-2 font-display text-xl font-semibold" style={{ color }}>
-            {tr(e.state)}
-          </motion.span>
+    <div className="glass grid gap-6 rounded-[32px] p-4 sm:p-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <OttiAquarium mood={mood} accessory={c.equippedAccessory} waterPct={h.percent} speech={c.speechBubble ? tr(c.speechBubble) : undefined} height={320} />
+      <div className="flex flex-col justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">{t.studio.scoreLabel}</p>
+            <a
+              href="#wardrobe"
+              className="flex items-center gap-1 rounded-full bg-pink-400/15 px-2.5 py-1 text-xs font-semibold text-pink-200 ring-1 ring-pink-300/20 transition hover:bg-pink-400/25"
+            >
+              <Shell size={12} /> {c.shells} {t.otti.shells} · {t.otti.level(c.level)}
+            </a>
+          </div>
+          <div className="mt-2 flex items-end gap-3">
+            <motion.span key={e.score} initial={{ scale: 0.85, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-5xl font-bold tabular-nums text-white">
+              {e.isInsufficientData ? "–" : e.score}
+            </motion.span>
+            <motion.span key={e.state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mb-1.5 font-display text-lg font-semibold" style={{ color }}>
+              {tr(e.state)}
+            </motion.span>
+          </div>
+
+          {/* Live Water Progress Bar right next to Otti */}
+          <div className="mt-3 rounded-2xl bg-cyan-950/35 p-3 ring-1 ring-cyan-400/20">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+                <Droplet size={14} /> {t.studio.hydration}
+              </span>
+              <span className="font-display text-sm font-bold tabular-nums text-white">
+                ≈{fmtMl(h.effectiveHydrationMl)} <span className="font-normal text-slate-400">/ {fmtMl(h.goalMl)} ml ({h.percent}%)</span>
+              </span>
+            </div>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-black/40">
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-cyan-300 to-teal-200"
+                initial={false}
+                animate={{ width: `${Math.min(100, h.percent)}%` }}
+                transition={{ type: "spring", stiffness: 70, damping: 16 }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-300">{tr(e.nextActionTip)}</p>
+          </div>
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">{t.studio.scoreHint}</p>
-        <p className="mt-4 text-sm leading-relaxed text-slate-300">{tr(e.nextActionTip)}</p>
-        <div className="mt-5 flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full bg-cyan-400/10 px-3 py-1 font-semibold text-cyan-200">{t.otti.level(c.level)}</span>
-          <span className="flex items-center gap-1 rounded-full bg-pink-400/10 px-3 py-1 font-semibold text-pink-200">
-            <Shell size={12} /> {c.shells} {t.otti.shells}
-          </span>
-          <span className="rounded-full bg-white/5 px-3 py-1 text-slate-300">{t.otti.moods[mood]}</span>
+
+        {/* Instant 1-tap Pour Water / Quick Drink bar above the fold */}
+        <div>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-cyan-200/70">
+            {isVi ? "Rót nước ngay cho Otti" : "Pour right now for Otti"}
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              disabled={busy}
+              onClick={() => onLog("water", 250)}
+              className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-cyan-300 to-cyan-400 px-2 py-2.5 text-slate-950 shadow-[0_10px_28px_-10px_rgb(34_211_238/0.75)] transition hover:brightness-110 disabled:opacity-50"
+            >
+              <span className="flex items-center gap-1 text-xs font-bold"><Droplet size={13} /> +250ml</span>
+              <span className="mt-0.5 text-[10px] font-semibold text-slate-900/80">{isVi ? "Nước lọc" : "Water"}</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              disabled={busy}
+              onClick={() => onLog("electrolyte", 350)}
+              className="flex flex-col items-center justify-center rounded-2xl bg-emerald-400/15 px-2 py-2.5 text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-400/25 disabled:opacity-50"
+            >
+              <span className="flex items-center gap-1 text-xs font-bold"><Plus size={12} /> 350ml</span>
+              <span className="mt-0.5 text-[10px] text-emerald-200/80">{isVi ? "Điện giải" : "Electrolyte"}</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              disabled={busy}
+              onClick={() => onLog(isVi ? "ca_phe_sua_da" : "espresso", isVi ? 200 : 60)}
+              className="flex flex-col items-center justify-center rounded-2xl bg-amber-400/15 px-2 py-2.5 text-amber-200 ring-1 ring-amber-400/30 transition hover:bg-amber-400/25 disabled:opacity-50"
+            >
+              <span className="flex items-center gap-1 text-xs font-bold"><Coffee size={12} /> {isVi ? "200ml" : "60ml"}</span>
+              <span className="mt-0.5 text-[10px] text-amber-200/80">{isVi ? "Cà phê sữa" : "Espresso"}</span>
+            </motion.button>
+          </div>
         </div>
       </div>
     </div>
@@ -931,48 +1006,155 @@ function QuickLog({ dash, busy, onLog }: { dash: DashboardViewModel; busy: boole
 
 /* ---------------- Timeline & streak ---------------- */
 
+function toMinOfDay(hhmm: string, fallback: number) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : fallback;
+}
+
 function Timeline({ dash, busy, onUndo }: { dash: DashboardViewModel; busy: boolean; onUndo: (id: string) => void }) {
-  const { t, drink, locale } = useLanguage();
+  const { t, drink, locale, lang } = useLanguage();
+  const isVi = lang === "vi";
+  const wakeMin = toMinOfDay(dash.settings.wakeTime ?? "07:30", 450);
+  const sleepRaw = toMinOfDay(dash.settings.sleepTime ?? "23:00", 1380);
+  const sleepMin = sleepRaw <= wakeMin ? sleepRaw + 1440 : sleepRaw;
+  const span = Math.max(60, sleepMin - wakeMin);
+  const posFor = (mins: number) => {
+    const adj = mins < wakeMin ? mins + 1440 : mins;
+    return Math.max(2, Math.min(98, ((adj - wakeMin) / span) * 100));
+  };
+  const nowDate = new Date();
+  const nowPct = posFor(nowDate.getHours() * 60 + nowDate.getMinutes());
+  const cutoffPct = posFor(toMinOfDay(dash.caffeine.safeCutoffTime, 990));
+
   return (
-    <div className="glass rounded-[26px] p-5">
-      <p className="font-display text-lg font-semibold text-white">{t.studio.timeline}</p>
+    <div className="glass relative overflow-hidden rounded-[26px] p-5">
+      <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-cyan-400/10 blur-3xl" />
+      <div className="relative flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-display text-lg font-semibold text-white">{t.studio.timeline}</p>
+          <p className="text-xs text-slate-400">
+            {isVi
+              ? `${dash.recentIntakes.length} lượt hôm nay · Tổng rót ${fmtMl(dash.hydration.rawVolumeMl)} ml`
+              : `${dash.recentIntakes.length} logs today · ${fmtMl(dash.hydration.rawVolumeMl)} ml poured`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-[11px]">
+          <span className="rounded-full bg-cyan-400/10 px-2.5 py-1 font-medium text-cyan-200">
+            ☀ {dash.settings.wakeTime ?? "07:30"}
+          </span>
+          <span className="rounded-full bg-amber-400/10 px-2.5 py-1 font-medium text-amber-200">
+            ☕ {isVi ? "Cắt" : "Cut"} {dash.caffeine.safeCutoffTime}
+          </span>
+          <span className="rounded-full bg-violet-400/10 px-2.5 py-1 font-medium text-violet-200">
+            🌙 {dash.settings.sleepTime}
+          </span>
+        </div>
+      </div>
+
+      {/* Visual 24h Day-Rhythm Strip */}
+      <div className="relative mt-4 rounded-2xl bg-black/30 px-4 py-3 ring-1 ring-white/5">
+        <div className="relative h-7">
+          {/* base gradient track */}
+          <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-cyan-500/25 via-violet-400/20 to-indigo-900/40" />
+          {/* elapsed day fill */}
+          <div
+            className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-cyan-400/70 to-violet-400/60"
+            style={{ width: `${nowPct}%` }}
+          />
+          {/* cutoff marker */}
+          <div
+            className="absolute top-0.5 h-6 w-px border-l border-dashed border-amber-400/80"
+            style={{ left: `${cutoffPct}%` }}
+            title={`${isVi ? "Mốc cắt caffeine" : "Caffeine cutoff"} ${dash.caffeine.safeCutoffTime}`}
+          />
+          {/* now pulsing indicator */}
+          <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${nowPct}%` }}>
+            <span className="block h-3.5 w-3.5 rounded-full bg-cyan-300 shadow-[0_0_12px_rgb(34_211_238)] ring-2 ring-[#070b14]" />
+          </div>
+          {/* plotted intake dots */}
+          {dash.recentIntakes.map((it) => {
+            const d = new Date(it.loggedAt);
+            const left = posFor(d.getHours() * 60 + d.getMinutes());
+            return (
+              <span
+                key={`dot-${it.id}`}
+                title={`${d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })} · ${drink(it.drinkType, it.label)} (${it.volumeMl}ml)`}
+                className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-[#070b14]"
+                style={{ left: `${left}%`, background: it.accentColor, boxShadow: `0 0 10px ${it.accentColor}` }}
+              />
+            );
+          })}
+        </div>
+        <div className="mt-1 flex justify-between text-[10px] text-slate-500">
+          <span>{isVi ? "Sáng" : "Morning"}</span>
+          <span>{isVi ? "Trưa" : "Noon"}</span>
+          <span>{isVi ? "Chiều" : "Afternoon"}</span>
+          <span>{isVi ? "Tối" : "Night"}</span>
+        </div>
+      </div>
+
       {dash.recentIntakes.length === 0 ? (
-        <p className="mt-6 rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">
-          {t.studio.empty}
-        </p>
+        <div className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-cyan-400/20 bg-cyan-950/10 p-6 text-center">
+          <Droplet size={22} className="text-cyan-300/70" />
+          <p className="text-sm text-slate-300">{t.studio.empty}</p>
+        </div>
       ) : (
-        <ul className="relative mt-4 space-y-2">
-          <AnimatePresence initial={false}>
-            {dash.recentIntakes.map((it) => (
-              <motion.li
-                key={it.id}
-                layout
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 24, height: 0, marginTop: 0 }}
-                className="flex items-center gap-3 rounded-2xl bg-white/[0.03] px-3 py-2.5"
-              >
-                <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: it.accentColor }} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-white">{drink(it.drinkType, it.label)}</p>
-                  <p className="text-[11px] tabular-nums text-slate-400">
-                    {new Date(it.loggedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })} · {t.studio.absorbed(it.volumeMl, it.effectiveHydrationMl)}
-                    {it.caffeineMg > 0 && <span className="text-amber-300"> · {it.caffeineMg}mg</span>}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onUndo(it.id)}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-400 transition hover:bg-white/5 hover:text-white disabled:opacity-50"
-                  aria-label={t.studio.undoAria(drink(it.drinkType, it.label))}
-                >
-                  <Undo2 size={13} /> {t.studio.undo}
-                </button>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
+        <div className="relative mt-4">
+          {/* Glowing vertical rail */}
+          <span className="pointer-events-none absolute bottom-4 left-[19px] top-4 w-0.5 rounded-full bg-gradient-to-b from-cyan-400/60 via-violet-400/35 to-amber-400/20" />
+          <ul className="relative space-y-2.5">
+            <AnimatePresence initial={false}>
+              {dash.recentIntakes.map((it) => {
+                const timeStr = new Date(it.loggedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+                const isCaff = it.caffeineMg > 0;
+                return (
+                  <motion.li
+                    key={it.id}
+                    layout
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 24, height: 0, marginTop: 0 }}
+                    className="group relative flex items-center gap-3 rounded-2xl border border-white/5 bg-gradient-to-r from-white/[0.05] to-white/[0.02] px-3 py-2.5 transition hover:border-white/15 hover:from-white/[0.08]"
+                  >
+                    {/* Glowing icon node on the vertical timeline */}
+                    <span
+                      className="relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full ring-2 ring-[#070b14]"
+                      style={{ background: `${it.accentColor}26`, color: it.accentColor, boxShadow: `0 0 14px ${it.accentColor}40` }}
+                    >
+                      {isCaff ? <Coffee size={14} /> : <Droplet size={14} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-200">{timeStr}</span>
+                        <p className="truncate text-sm font-semibold text-white">{drink(it.drinkType, it.label)}</p>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
+                        <span className="rounded-full bg-cyan-400/12 px-2 py-0.5 font-medium text-cyan-200">
+                          +{it.volumeMl}ml <span className="text-cyan-200/70">(≈{it.effectiveHydrationMl}ml)</span>
+                        </span>
+                        {isCaff && (
+                          <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-medium text-amber-200">
+                            ⚡ ~{it.caffeineMg}mg caffeine
+                          </span>
+                        )}
+                        <span className="rounded-full bg-pink-400/10 px-2 py-0.5 text-pink-200/90">+5 🐚</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onUndo(it.id)}
+                      className="flex shrink-0 items-center gap-1 rounded-xl bg-white/5 px-2.5 py-1.5 text-xs text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-200 disabled:opacity-50"
+                      aria-label={t.studio.undoAria(drink(it.drinkType, it.label))}
+                    >
+                      <Undo2 size={13} /> {t.studio.undo}
+                    </button>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        </div>
       )}
     </div>
   );
