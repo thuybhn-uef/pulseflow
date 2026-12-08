@@ -126,6 +126,19 @@ export const bff = {
   logout: () => call<{ loggedOut: true }>("/auth/logout", json("POST", {})),
   // V12 App Store 5.1.1(v): permanently erase the signed-in member and all their data.
   deleteAccount: () => call<{ deleted: true }>("/auth/account", json("DELETE")),
+  // V13 data portability (member-only): the full personal-data JSON.
+  exportAccountData: async (): Promise<Record<string, unknown>> => {
+    const base = resolveBffBase();
+    const res = await fetch(`${base}/bff/v1/auth/export`, { cache: "no-store", credentials: "include" }).catch(() => {
+      throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${base || window.location.origin}`);
+    });
+    const body = (await res.json().catch(() => null)) as (Partial<Envelope<Record<string, unknown>>> & Record<string, unknown>) | null;
+    if (!res.ok || !body || body.ok === false) {
+      throw new BffError(body?.error?.code ?? "INTERNAL_ERROR", body?.error?.message ?? `HTTP ${res.status}`, res.status);
+    }
+    // The contract serves it as an attachment; accept either the BFF envelope or the bare JSON.
+    return body.ok === true && body.data ? body.data : body;
+  },
 };
 
 /** Full-page OAuth entry points (fallback when /auth/me has not answered yet). */

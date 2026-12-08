@@ -29,7 +29,7 @@ import type { AuthMeResponse, DrinkCatalogItem, DrinkType, LandingViewModel } fr
 import { AccountMenu } from "./auth";
 import { OttiAvatar, OttiSvg, type OttiDisplayMood } from "./otti";
 import { DynamicIsland, PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
-import { ACCENT, LangSwitch, Ring, SectionTitle } from "./ui";
+import { ACCENT, LangSwitch, LegalLinks, Ring, SectionTitle } from "./ui";
 
 type Source = "loading" | "live" | "offline";
 
@@ -864,7 +864,10 @@ function Footer({ version }: { version?: string }) {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-muted sm:flex-row">
         <Logo />
         <p>{t.footer.note}{version ? ` · ${version}` : ""}</p>
-        <Link href="/app" className="text-teal-ink hover:text-teal-ink">{t.footer.open}</Link>
+        <div className="flex flex-col items-center gap-1.5 sm:items-end">
+          <Link href="/app" className="text-teal-ink hover:text-teal-ink">{t.footer.open}</Link>
+          <LegalLinks className="text-xs" />
+        </div>
       </div>
     </footer>
   );

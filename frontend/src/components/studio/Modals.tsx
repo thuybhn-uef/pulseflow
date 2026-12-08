@@ -5,7 +5,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Check,
+  Download,
   Eye,
+  Loader2,
   Play,
   X,
   Zap,
@@ -15,7 +17,7 @@ import { useLanguage } from "@/lib/i18n";
 import { DeleteAccount } from "../auth/DeleteAccount";
 import type { DashboardViewModel, UserSettings } from "@/lib/types";
 import { fmtClock } from "../desk";
-import { ACCENT, Ring, fmtMl } from "../ui";
+import { ACCENT, LegalLinks, Ring, fmtMl } from "../ui";
 import { beep } from "./StudioHeader";
 import { Card } from "./LogCards";
 
@@ -190,6 +192,7 @@ export function SettingsDrawer({
   busy,
   onSave,
   onDeleteAccount,
+  onExportData,
 }: {
   open: boolean;
   onClose: () => void;
@@ -198,8 +201,11 @@ export function SettingsDrawer({
   onSave: (patch: Partial<UserSettings>) => Promise<unknown>;
   /** Members only: shows the account danger zone. Resolves true once deleted. */
   onDeleteAccount?: () => Promise<boolean>;
+  /** Members only: downloads the personal-data JSON. */
+  onExportData?: () => Promise<unknown>;
 }) {
   const [draft, setDraft] = useState(settings);
+  const [exporting, setExporting] = useState(false);
   const { t } = useLanguage();
   useEffect(() => {
     if (open) setDraft(settings);
@@ -264,6 +270,11 @@ export function SettingsDrawer({
                     onChange={(e) => setDraft({ ...draft, [f.key]: Number(e.target.value) })}
                     className="mt-3 w-full"
                   />
+                  {f.key === "dailyWaterGoalMl" && (
+                    <p className={`mt-1.5 text-[11px] ${draft.dailyWaterGoalMl < 1500 || draft.dailyWaterGoalMl > 3500 ? "font-medium text-honey-ink" : "text-muted"}`}>
+                      {draft.dailyWaterGoalMl < 1500 ? t.settings.goalLow : draft.dailyWaterGoalMl > 3500 ? t.settings.goalHigh : t.settings.goalNote}
+                    </p>
+                  )}
                 </div>
               ))}
               {(["wakeTime", "sleepTime"] as const).map((k) => (
@@ -284,9 +295,28 @@ export function SettingsDrawer({
               {onDeleteAccount && (
                 <section className="border-t border-line pt-4">
                   <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">{t.settings.account}</p>
+                  {onExportData && (
+                    <button
+                      type="button"
+                      disabled={exporting}
+                      onClick={async () => {
+                        setExporting(true);
+                        try {
+                          await onExportData();
+                        } finally {
+                          setExporting(false);
+                        }
+                      }}
+                      className="mb-2 flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-sand text-xs font-semibold text-ink ring-1 ring-line transition hover:bg-sand-2 disabled:opacity-60"
+                    >
+                      {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                      {exporting ? t.settings.exporting : t.settings.exportData}
+                    </button>
+                  )}
                   <DeleteAccount onDelete={async () => (await onDeleteAccount()) && onClose()} />
                 </section>
               )}
+              <LegalLinks />
             </div>
             <div className="border-t border-line px-6 py-4">
               <button
