@@ -578,7 +578,7 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
                   <p className="mt-1 font-display text-2xl font-extrabold leading-tight text-ink">{t.desk.shareTitle}</p>
                   <p className="mt-1 text-xs capitalize text-ink/70">{date}</p>
                 </div>
-                <OttiSvg mood={c.mood} accessory={c.equippedAccessory} size={110} />
+                <OttiSvg mood={c.mood} accessory={c.equippedAccessory} species={c.species} size={110} />
               </div>
               <div className="relative mt-4 space-y-2">
                 {stats.map((s, i) => (

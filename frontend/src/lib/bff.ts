@@ -16,6 +16,7 @@ import type {
   OtpSentResponse,
   QuestId,
   RegisterPendingResponse,
+  ShopCategory,
   ResetPasswordResponse,
   Snapshots,
   UserSettings,
@@ -97,6 +98,9 @@ export const bff = {
     call<Snapshots & { settings: UserSettings }>("/settings", json("PATCH", patch)),
   accessory: (action: "unlock" | "equip", accessoryId: AccessoryId) =>
     call<Snapshots & { companion: CompanionViewModel }>("/companion/accessories", json("POST", { action, accessoryId })),
+  // V8 Cove Shop (member-only): species, habitats & accessories
+  shop: (category: ShopCategory, action: "unlock" | "equip", itemId: string) =>
+    call<Snapshots & { companion: CompanionViewModel }>("/companion/shop", json("POST", { category, action, itemId })),
   completeFocus: (body: { durationMin: number; taskId?: string; taskTitle?: string; markTaskDone?: boolean }) =>
     call<Snapshots & { focusSession: FocusSessionRecord; shellsEarned: number }>("/focus/complete", json("POST", body)),
   createTask: (title: string) => call<Snapshots & { task: DailyTaskRecord }>("/tasks", json("POST", { title })),
