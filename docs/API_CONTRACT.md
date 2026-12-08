@@ -349,5 +349,51 @@ export interface ShopCatalogItem<T extends string = string> {
     - Response `200`: `{ companion: CompanionViewModel, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
     *(Giữ nguyên endpoint cũ `POST /bff/v1/companion/accessories` tương thích ngược 100%.)*
 
+---
+
+## 8. Hợp đồng V11: Mua Bạn Đôi Thành Đôi (`pair`) & Hành vi Thú 3D Tự nhiên
+
+### 8.1. Danh mục Bạn Đôi (`PAIR_CATALOG`)
+Người dùng có thể mua thêm **1 thú cưng thứ 2 cùng loài** để thành đôi (hai bé cùng xuất hiện trong Bể 3D chính & Thế giới ảo 3D Toàn màn hình, biết bơi lượn song song, nằm ngửa nắm tay nhau, cùng ngồi trên bờ cát ban đêm và lần lượt leo cầu gỗ nhảy xuống nước):
+
+| `species` (`itemId`) | `mateName` | `label` | `costShells` |
+|---|---|---|---|
+| `sea_otter` | `Mây` | `Mây · Otter Mate` | `50 🐚` |
+| `capybara` | `Mít` | `Mít · Capybara Mate` | `55 🐚` |
+| `axolotl` | `Bông` | `Bông · Axolotl Mate` | `65 🐚` |
+| `seal` | `Kem` | `Kem · Seal Mate` | `75 🐚` |
+| `penguin` | `Bi` | `Bi · Penguin Mate` | `85 🐚` |
+
+### 8.2. Mở rộng `CompanionViewModel` & Migration #8 (tương thích ngược 100%)
+- SQLite Migration #8:
+  `ALTER TABLE companions ADD COLUMN paired_species_json TEXT NOT NULL DEFAULT '[]';`
+- Bổ sung vào `CompanionState` & `CompanionViewModel`:
+  ```ts
+  export interface PairCatalogItem {
+    species: CompanionSpecies;
+    mateName: string;
+    label: string;
+    costShells: number;
+    speciesUnlocked: boolean;
+    paired: boolean;
+  }
+
+  // Bổ sung vào CompanionViewModel:
+  // pairedSpecies: CompanionSpecies[]            // mặc định []
+  // pairCatalog: PairCatalogItem[]               // đủ 5 loài theo thứ tự SPECIES_CATALOG
+  ```
+- Mở rộng **`POST /bff/v1/companion/shop`**:
+  - Body: `{ category: "species" | "habitat" | "accessory" | "pair", action: "unlock" | "equip", itemId: string }`
+  - Khi `category === "pair"`:
+    - `itemId` phải là `CompanionSpecies` hợp lệ (`sea_otter | capybara | axolotl | seal | penguin`), sai trả `400 VALIDATION_ERROR`.
+    - Chỉ chấp nhận `action === "unlock"` (hoặc `"equip"` nếu đã paired — idempotent; nếu chưa paired mà gọi `"equip"` trả `400 VALIDATION_ERROR`).
+    - Kiểm tra loài `itemId` phải đã mở khóa (`unlockedSpecies.includes(itemId)`) — nếu chưa, trả `400 VALIDATION_ERROR "Unlock species before adopting a mate"`.
+    - Nếu đã paired (`pairedSpecies.includes(itemId)`) → idempotent (không trừ thêm vỏ sò, đồng thời chuyển `activeSpecies = itemId` để thấy ngay cặp đôi!).
+    - Nếu chưa paired & thiếu vỏ sò → trả `400 VALIDATION_ERROR "Not enough shells"`.
+    - Nếu đủ vỏ sò → trừ `costShells`, thêm `itemId` vào `pairedSpecies`, đặt `activeSpecies = itemId`, lưu SQLite trong 1 transaction và trả `200 { companion, dashboard, liveActivity }`.
+  - Khách (`isGuest === true`) gọi `POST /bff/v1/companion/shop` vẫn nhận `401 UNAUTHORIZED` như V8 (Khách vẫn được xem thử cặp đôi 3D trong Cửa hàng).
+  - Merge Guest → User hợp nhất `pairedSpecies` bằng phép hợp (union).
+
+
 
 
