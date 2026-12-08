@@ -41,7 +41,7 @@ import type { AccessoryId, AuthMeResponse, CompanionSpecies, HabitatId, AuthMuta
 import { AccountMenu, useAuthText } from "./auth";
 import DreamWorld from "./dream-world";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
-import { FALLBACK_COMPANION, HABITAT_INFO, OttiAquarium, speciesName, type OttiDisplayMood } from "./otti";
+import { FALLBACK_COMPANION, HABITAT_INFO, OttiAquarium, PAIR_INFO, speciesName, type OttiDisplayMood } from "./otti";
 import { CoveShop, type ShopAction } from "./shop";
 import { PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ProgressionStrip, StreakShieldCard } from "./progression";
@@ -239,14 +239,26 @@ export default function Studio() {
     return run(() => bff.accessory(action, id), () => (action === "unlock" ? t.otti.toastUnlocked(name) : t.otti.toastEquipped(name)));
   };
 
-  // V8 Cove Shop: species & habitats (member-only, §7.3).
-  const onShop = (category: "species" | "habitat", action: ShopAction, id: string) => {
+  // V8 Cove Shop: species & habitats (member-only, §7.3) + V11 companion mates (§8).
+  const onShop = (category: "species" | "habitat" | "pair", action: ShopAction, id: string) => {
     if (isGuest)
       return onRequireAuth(
-        isVi
-          ? "Đăng nhập miễn phí để rước thú cưng & hồ nước mới — vỏ sò của bạn được giữ nguyên!"
-          : "Sign in free to unlock new pets & habitats — your shells are kept!",
+        category === "pair"
+          ? isVi
+            ? "Đăng nhập miễn phí để rước bạn đôi thành đôi — vỏ sò của bạn được giữ nguyên!"
+            : "Sign in free to adopt a mate for your pet — your shells are kept!"
+          : isVi
+            ? "Đăng nhập miễn phí để rước thú cưng & hồ nước mới — vỏ sò của bạn được giữ nguyên!"
+            : "Sign in free to unlock new pets & habitats — your shells are kept!",
       );
+    if (category === "pair") {
+      const sp = id as CompanionSpecies;
+      const mate = companion.pairCatalog?.find((x) => x.species === sp)?.mateName ?? PAIR_INFO[sp].mate;
+      return run(
+        () => bff.shop("pair", action, id),
+        () => (action === "unlock" ? (isVi ? `${mate} đã về thành đôi cùng ${speciesName(sp)}! 💞` : `${mate} and ${speciesName(sp)} are now a pair! 💞`) : isVi ? `Cặp đôi ${speciesName(sp)} & ${mate} đây rồi 💞` : `Here come ${speciesName(sp)} & ${mate} 💞`),
+      );
+    }
     const name = category === "species" ? speciesName(id as CompanionSpecies) : HABITAT_INFO[id as HabitatId].name[isVi ? "vi" : "en"];
     return run(
       () => bff.shop(category, action, id),
@@ -620,6 +632,8 @@ export default function Studio() {
             habitat={companion.activeHabitat ?? "sunlit_cove"}
             accessory={companion.equippedAccessory}
             unlockedSpecies={companion.unlockedSpecies ?? []}
+            paired={companion.pairedSpecies?.includes(companion.species) ?? false}
+            pairedSpecies={companion.pairedSpecies ?? []}
             mood={ottiMood}
             waterPct={dash.hydration.percent}
             justDrankKey={justDrankKey}
@@ -916,6 +930,7 @@ function OttiHero({
         height={tankHeight}
         justDrankKey={justDrankKey}
         onExpand={onOpenDream}
+        paired={c.pairedSpecies?.includes(c.species) ?? false}
       />
 
       {/* 1-tap pours + any other drink, above the fold */}
@@ -1753,7 +1768,7 @@ function MiniApp({ dash, mood }: { dash: DashboardViewModel; mood: OttiDisplayMo
   const { tr } = useLanguage();
   return (
     <div className="flex flex-col items-center text-ink">
-      <OttiAquarium mood={mood} accessory={c.equippedAccessory} species={c.species} habitat={c.activeHabitat} waterPct={dash.hydration.percent} height={200} actions={false} />
+      <OttiAquarium mood={mood} accessory={c.equippedAccessory} species={c.species} habitat={c.activeHabitat} waterPct={dash.hydration.percent} height={200} actions={false} paired={c.pairedSpecies?.includes(c.species) ?? false} />
       <p className="mt-3 font-display text-lg font-semibold" style={{ color }}>{tr(dash.energy.state)}</p>
       <div className="mt-3 grid w-full grid-cols-3 gap-2 text-center text-[11px]">
         <div className="glass rounded-xl p-2"><Droplet size={13} className="mx-auto text-teal-ink" /><p className="mt-1 tabular-nums">{dash.hydration.percent}%</p></div>

@@ -5,7 +5,7 @@ import { Check, Heart, Lock, Maximize2, Shell, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, OttiMood } from "@/lib/types";
-import Aquarium3D from "./aquarium3d";
+import Aquarium3D, { type Aquarium3DAction } from "./aquarium3d";
 
 /** UI-only moods: `resting` during an eye/stretch break, `focusing` during deep work, `thirsty` when the glass is low. */
 export type OttiDisplayMood = OttiMood | "resting" | "focusing" | "thirsty";
@@ -1088,28 +1088,46 @@ function MoodFx({ mood }: { mood: OttiDisplayMood }) {
   return null;
 }
 
-type OttiAction = "pet" | "wave" | "splash";
-const REACTION: Record<OttiAction | "drink", TargetAndTransition> = {
+type OttiAction = Aquarium3DAction;
+/** V11 one-tap behaviours, shared by the tank & the Dream World HUD (labels stay short so 390px phones wrap cleanly). */
+export const BEHAVIOR_ACTIONS: Array<{ id: Aquarium3DAction; icon: string; vi: string; en: string }> = [
+  { id: "pet", icon: "🤲", vi: "Vuốt ve", en: "Pet" },
+  { id: "glide", icon: "🌊", vi: "Lượn sóng", en: "Glide" },
+  { id: "backstroke", icon: "🐚", vi: "Bơi ngửa", en: "Float" },
+  { id: "shore", icon: "🏖️", vi: "Lên bờ cát", en: "Shore" },
+  { id: "dock", icon: "🤸", vi: "Nhảy cầu", en: "Dock jump" },
+];
+/** V11 companion mates (§8.1) — static fallback when the BFF sends no `pairCatalog`. */
+export const PAIR_INFO: Record<CompanionSpecies, { mate: string; cost: number }> = {
+  sea_otter: { mate: "Mây", cost: 50 },
+  capybara: { mate: "Mít", cost: 55 },
+  axolotl: { mate: "Bông", cost: 65 },
+  seal: { mate: "Kem", cost: 75 },
+  penguin: { mate: "Bi", cost: 85 },
+};
+const REACTION: Record<"pet" | "wave" | "splash" | "drink", TargetAndTransition> = {
   drink: { rotate: [0, -7, -7, -3, -7, 0], y: [0, -6, -6, -4, -6, 0] },
   pet: { y: [0, -30, 0, -12, 0], scale: [1, 1.1, 0.95, 1.04, 1] },
   wave: { rotate: [0, -12, 10, -12, 10, 0], y: [0, -6, -4, -6, -4, 0] },
   // Dramatic deep dive: tuck nose, plunge well under the surface, then breach.
   splash: { rotate: [0, 30, 12, -18, 0], y: [0, 58, 64, -28, 0], scale: [1, 0.94, 0.94, 1.06, 1] },
 };
-const ACTION_ICON: Record<OttiAction, string> = { pet: "🤲", wave: "👋", splash: "🌊" };
-const ACTION_LABEL: Record<OttiAction, { vi: string; en: string }> = {
-  pet: { vi: "Vuốt ve", en: "Pet" },
-  wave: { vi: "Vẫy chào", en: "Wave" },
-  splash: { vi: "Lặn sâu", en: "Dive" },
-};
-const ACTION_LINES: Record<"wave" | "splash", { vi: string[]; en: string[] }> = {
-  wave: {
-    vi: ["Xin chào! 👋 Hôm nay uống nước chưa nè?", "Chào bạn nha! Otti nhớ bạn quá 💛", "Hí lô! Cùng giữ nhịp hôm nay nhé 🌊"],
-    en: ["Hi there! 👋 Had some water yet?", "Hello friend! Otti missed you 💛", "Hey hey! Let's keep the flow today 🌊"],
+const ACTION_LINES: Record<Exclude<OttiAction, "pet">, { vi: string[]; en: string[] }> = {
+  glide: {
+    vi: ["Vèo~ lượn sóng rồi xoay một vòng nè 🌊", "Otti lướt êm như gió biển 💨"],
+    en: ["Wheee~ gliding with a barrel roll 🌊", "Otti glides smooth as a sea breeze 💨"],
   },
-  splash: {
-    vi: ["Ùm! Lặn sâu rồi trồi lên nè 🌊", "Bùm! Otti lặn giỏi chưa? 💦"],
-    en: ["Sploosh! Deep dive and back up 🌊", "Ta-da! Nice dive, right? 💦"],
+  backstroke: {
+    vi: ["Nằm ngửa thả trôi, gõ vỏ sò cốc cốc 🐚", "Bơi ngửa thư giãn chút nha~ 💛"],
+    en: ["Floating belly-up, tap-tap on my clam 🐚", "Time for a lazy backstroke~ 💛"],
+  },
+  shore: {
+    vi: ["Lên bờ cát ngồi hóng gió chút nè 🏖️", "Ngồi trên cát chải râu cho đẹp 😌"],
+    en: ["Off to sit on the sandy shore 🏖️", "Sitting on the sand, grooming my whiskers 😌"],
+  },
+  dock: {
+    vi: ["Leo lên cầu gỗ… 1, 2, 3, nhảy! 💦", "Xem Otti nhảy cầu nè! Ùm! 🤸"],
+    en: ["Up the wooden dock… 1, 2, 3, jump! 💦", "Watch this dock dive! Splash! 🤸"],
   },
 };
 
@@ -1131,6 +1149,7 @@ export function OttiAquarium({
   species = "sea_otter",
   habitat = "sunlit_cove",
   onExpand,
+  paired = false,
 }: {
   mood: OttiDisplayMood;
   accessory: AccessoryId;
@@ -1145,6 +1164,8 @@ export function OttiAquarium({
   habitat?: HabitatId;
   /** Shows a corner button that opens the fullscreen 3D Dream World. */
   onExpand?: () => void;
+  /** V11: the companion's mate swims along in the 3D tank. */
+  paired?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const ottiSize = Math.round(height * 0.44);
@@ -1156,6 +1177,8 @@ export function OttiAquarium({
   const name = speciesName(species);
   const [poke, setPoke] = useState(0);
   const [act, setAct] = useState<OttiAction | null>(null);
+  // the 2D fallback tank only knows three moves
+  const act2d = act === "glide" || act === "dock" ? "splash" : act === "pet" ? "pet" : act ? "wave" : null;
   const [pokeLine, setPokeLine] = useState<string | null>(null);
   const [joy, setJoy] = useState(false);
   const [drinking, setDrinking] = useState(false);
@@ -1201,7 +1224,7 @@ export function OttiAquarium({
     later(() => {
       setJoy(false);
       setAct(null);
-    }, 1500);
+    }, 1600);
     later(() => setPokeLine(null), 2600);
   };
   const pet = () => play("pet");
@@ -1235,6 +1258,7 @@ export function OttiAquarium({
               waterPct={waterPct}
               action={act ? { kind: act, key: poke } : null}
               drinking={drinking}
+              paired={paired}
               onPet={pet}
               onFail={() => setGl3d(false)}
             />
@@ -1285,8 +1309,8 @@ export function OttiAquarium({
               ))}
             <motion.div
               key={`${poke}-${drinking}`}
-              animate={drinking ? REACTION.drink : act ? REACTION[act] : undefined}
-              transition={{ duration: drinking ? 2.4 : act === "pet" ? 0.9 : act === "splash" ? 1.6 : 1.3, ease: "easeInOut" }}
+              animate={drinking ? REACTION.drink : act2d ? REACTION[act2d] : undefined}
+              transition={{ duration: drinking ? 2.4 : act2d === "pet" ? 0.9 : act2d === "splash" ? 1.6 : 1.3, ease: "easeInOut" }}
             >
               <OttiSvg
                 mood={mood}
@@ -1295,7 +1319,7 @@ export function OttiAquarium({
                 size={ottiSize}
                 look={{ x: lookX, y: lookY }}
                 joy={joy}
-                waving={act === "wave"}
+                waving={act2d === "wave"}
                 drinking={drinking}
               />
             </motion.div>
@@ -1315,7 +1339,7 @@ export function OttiAquarium({
                     transition={{ duration: 1.1, delay: i * 0.22 }}
                   />
                 ))}
-              {act === "splash" &&
+              {act2d === "splash" &&
                 [-3, -2, -1, 1, 2, 3].map((d) => (
                   <motion.span
                     key={`splash-${poke}-${d}`}
@@ -1326,7 +1350,7 @@ export function OttiAquarium({
                     transition={{ duration: 1.1, delay: 1.05 + Math.abs(d) * 0.04, ease: "easeOut" }}
                   />
                 ))}
-              {act === "splash" &&
+              {act2d === "splash" &&
                 [0, 1, 2, 3, 4].map((i) => (
                   <motion.span
                     key={`sbub-${poke}-${i}`}
@@ -1338,7 +1362,7 @@ export function OttiAquarium({
                     transition={{ duration: 1.4, delay: 0.2 + i * 0.08, ease: "easeOut" }}
                   />
                 ))}
-              {act === "pet" &&
+              {act2d === "pet" &&
                 [0, 1, 2, 3, 4].map((i) => (
                   <motion.span
                     key={`${poke}-${i}`}
@@ -1395,7 +1419,7 @@ export function OttiAquarium({
             </motion.div>
           </AnimatePresence>
           <span className="shrink-0 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-[#0B6D7C] ring-1 ring-[#CFE3E6]">
-            {name} · {t.otti.moods[mood]}
+            {paired ? `${name} & ${PAIR_INFO[species].mate}` : name} · {t.otti.moods[mood]}
           </span>
         </div>
         {onExpand && (
@@ -1410,16 +1434,17 @@ export function OttiAquarium({
         )}
       </div>
       {actions && (
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {(["pet", "wave", "splash"] as const).map((k) => (
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+          {BEHAVIOR_ACTIONS.map((b) => (
             <button
-              key={k}
+              key={b.id}
               type="button"
-              onClick={() => play(k)}
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-teal-soft px-2 py-2 text-xs font-bold text-teal-ink ring-1 ring-teal/20 transition hover:bg-teal/15 active:scale-95"
+              onClick={() => play(b.id)}
+              aria-pressed={act === b.id}
+              className="flex items-center gap-1 whitespace-nowrap rounded-full bg-teal-soft px-3 py-1.5 text-xs font-bold text-teal-ink ring-1 ring-teal/20 transition hover:bg-teal/15 active:scale-95"
             >
-              <span aria-hidden>{ACTION_ICON[k]}</span>
-              <span className="truncate">{ACTION_LABEL[k][isVi ? "vi" : "en"]}</span>
+              <span aria-hidden>{b.icon}</span>
+              {isVi ? b.vi : b.en}
             </button>
           ))}
         </div>
