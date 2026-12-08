@@ -221,3 +221,80 @@ export interface AuthMeResponse {
   - Nếu đúng: cập nhật `password_hash` bằng `scrypt` mới, đánh dấu `email_verified_at` nếu còn null, tiêu thụ OTP.
   - Response `200`: `{ reset: true }`
 
+---
+
+## 6. Hợp đồng Tiến trình, Điểm danh, Chuỗi/Mất chuỗi, Nhiệm vụ XP & Giới hạn Khách V7
+
+### 6.1. Quyền lợi Thành viên vs Giới hạn Khách (`isGuest === true`)
+- **Khách** dùng miễn phí thoải mái trên trình duyệt hiện tại: rót nước/đồ uống, tập trung sâu, Top-3 việc, âm thanh nền, nghỉ mắt, tương tác Otti, và tích XP/vỏ sò từ nhiệm vụ hằng ngày.
+- **Thành viên (đã đăng nhập, `isGuest === false`)** mới được thực hiện các thao tác lưu dài hạn sau (nếu request mang `isGuest === true` → BFF trả **`401 UNAUTHORIZED`** với message `"Sign in required to unlock accessories, check-in streaks, and streak shields"`):
+  1. `POST /bff/v1/checkin` (Điểm danh hằng ngày, tích chuỗi & nhận thưởng chu kỳ 7 ngày)
+  2. `POST /bff/v1/streak/freeze/buy` (Mua Khiên bảo vệ chuỗi bằng `30 🐚`)
+  3. `POST /bff/v1/companion/accessories` (Mua & đeo phụ kiện trong Tủ đồ Otti)
+  *(Lưu ý: dev header `x-user-id` trong các bộ test V1–V5 có `isGuest: false` nên vẫn tương thích ngược 100%.)*
+
+### 6.2. Kiểu dữ liệu Tiến trình & Nhiệm vụ (`DashboardViewModel.progression`)
+```ts
+export type QuestId = "checkin" | "hydration" | "focus" | "wellness";
+
+export interface DailyQuestItem {
+  id: QuestId;
+  xp: number;
+  shells: number;
+  current: number;
+  target: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+export interface ProgressionViewModel {
+  checkedInToday: boolean;
+  checkinDayInCycle: number; // 1..7
+  currentStreak: number;
+  longestStreak: number;
+  streakFreezes: number; // 0..3
+  streakFreezeCost: number; // 30
+  streakStatus: "new" | "active" | "at_risk" | "saved_by_freeze" | "broken";
+  lastBrokenStreak: number;
+  xp: number;
+  level: number;
+  xpInCurrentLevel: number;
+  nextLevelXp: number;
+  dailyQuests: DailyQuestItem[];
+}
+```
+- **4 Nhiệm vụ hằng ngày (tự động hoàn thành & cộng thưởng XP + Vỏ sò 1 lần/ngày):**
+  1. `checkin`: Điểm danh hôm nay (`+15 XP`, `+5 🐚` cơ bản; riêng ngày 7 thưởng `+50 XP`, `+25 🐚` + `1` Khiên miễn phí!).
+  2. `hydration`: Đạt `≥ 50%` mục tiêu nước hôm nay (`+25 XP`, `+10 🐚`).
+  3. `focus`: Hoàn thành `≥ 1` phiên Tập trung sâu hôm nay (`+30 XP`, `+15 🐚`).
+  4. `wellness`: Hoàn thành `≥ 1` lần Nghỉ mắt/Giãn cổ HOẶC hoàn thành `≥ 1` việc Top-3 hôm nay (`+20 XP`, `+10 🐚`).
+- **Quy tắc Chuỗi (Streak) & Mất chuỗi:**
+  - Mỗi ngày lịch (`YYYY-MM-DD`), nếu ngày trước đó đã điểm danh (`lastCheckinDate === yesterday`) → chuỗi giữ liên tục; nếu hôm nay chưa điểm danh → `streakStatus = "at_risk"`.
+  - Nếu bỏ lỡ đúng 1 ngày (`lastCheckinDate === 2 days ago`):
+    - Có Khiên (`streakFreezes > 0`) → khi điểm danh hôm nay, **tự động trừ 1 Khiên**, giữ nguyên chuỗi và cộng tiếp (`usedFreeze: true`, `streakStatus: "saved_by_freeze"`).
+    - Không có Khiên (`streakFreezes === 0`) → **MẤT CHUỖI** (`lastBrokenStreak = oldStreak`, `currentStreak = 0` trước khi điểm danh và đặt lại về `1` khi điểm danh lại, `streakStatus: "broken"`).
+  - Nếu bỏ lỡ `≥ 2` ngày → mất chuỗi (`lastBrokenStreak = oldStreak`).
+
+### 6.3. 2 Endpoints MỚI trong V7
+21. **`POST /bff/v1/checkin`** *(yêu cầu đăng nhập)*
+    - Điểm danh hôm nay (idempotent nếu đã điểm danh trong ngày: trả `alreadyCheckedIn: true`, không cộng trùng thưởng).
+    - Response `200`:
+      ```ts
+      {
+        checkedIn: true,
+        alreadyCheckedIn: boolean,
+        dayInCycle: number,
+        xpEarned: number,
+        shellsEarned: number,
+        freezeEarned: boolean,
+        usedFreeze: boolean,
+        previousStreakBroken: number,
+        dashboard: DashboardViewModel,
+        liveActivity: LiveActivityViewModel
+      }
+      ```
+22. **`POST /bff/v1/streak/freeze/buy`** *(yêu cầu đăng nhập)*
+    - Trừ `30 🐚` vỏ sò để mua `1` Khiên bảo vệ chuỗi (tối đa `3` Khiên; quá 3 trả `400 VALIDATION_ERROR`, thiếu vỏ sò trả `400 VALIDATION_ERROR "Not enough shells"`).
+    - Response `200`: `{ streakFreezes: number, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
+
+
