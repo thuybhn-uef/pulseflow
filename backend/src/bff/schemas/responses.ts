@@ -53,7 +53,10 @@ export const dashboardSchema = z.strictObject({
   focus: z.strictObject({ completedSessionsToday: nonnegative, totalFocusMinutesToday: z.number().nonnegative(), recentSessions: z.array(focusSessionRecordSchema) }),
   tasks: z.array(dailyTaskRecordSchema).max(3),
   energy: z.strictObject({ score: percent, state: energyState, hydrationPoints: nonnegative.max(60), eyeBreakPoints: nonnegative.max(25), caffeinePoints: nonnegative.max(15), nextActionTip: z.string(), isInsufficientData: z.boolean() }),
-  hydration: z.strictObject({ rawVolumeMl: nonnegative, effectiveHydrationMl: nonnegative, goalMl: nonnegative, percent, remainingMl: nonnegative, nextReminderInMin: nonnegative, expectedByNowMl: nonnegative }),
+  hydration: z.strictObject({ rawVolumeMl: nonnegative, effectiveHydrationMl: nonnegative, goalMl: nonnegative, percent, remainingMl: nonnegative, nextReminderInMin: nonnegative, expectedByNowMl: nonnegative,
+    safety: z.strictObject({ minRecommendedMl: z.literal(1500), idealMinMl: z.literal(2000), idealMaxMl: z.literal(2500),
+      hourlySafeMaxMl: z.literal(1000), dailyCautionMl: nonnegative, dailyHighRiskMl: nonnegative,
+      lastHourVolumeMl: nonnegative, status: z.enum(['ok', 'pacing_fast', 'overhydration_caution', 'overhydration_high']), rewardPaused: z.boolean() }) }),
   caffeine: z.strictObject({
     totalLoggedMg: nonnegative, activeCaffeineMg: nonnegative, limitMg: nonnegative, projectedAtBedtimeMg: nonnegative,
     activeRangeMg: z.tuple([nonnegative, nonnegative]), projectedRangeAtBedtimeMg: z.tuple([nonnegative, nonnegative]), cutoffPassed: z.boolean(),
@@ -90,6 +93,8 @@ export const landingSchema = z.strictObject({
   faqs: z.array(z.strictObject({ question: z.string(), answer: z.string() })),
 });
 export const healthSchema = z.strictObject({
+  database: z.literal('ok'),
+  storage: z.strictObject({ driver: z.literal('sqlite'), persistent: z.boolean(), maintenanceEnabled: z.boolean() }),
   status: z.literal('healthy'), service: z.literal('pulseflow-bff'),
   layers: z.strictObject({ bff: z.literal('ready'), application: z.literal('ready'), domain: z.literal('ready'), infrastructure: z.literal('sqlite-ready') }),
 });

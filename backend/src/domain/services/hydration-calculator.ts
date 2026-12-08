@@ -1,6 +1,21 @@
-import type { DrinkCatalogItem, IntakeRecord } from '../entities/models.js';
+import type { DrinkCatalogItem, HydrationSafety, IntakeRecord } from '../entities/models.js';
 
 export class HydrationCalculator {
+  static safety(todayIntakes: readonly IntakeRecord[], goalMl: number, now: Date): HydrationSafety {
+    const dailyCautionMl = Math.max(3500, Math.round(goalMl * 1.5));
+    const dailyHighRiskMl = Math.max(4500, Math.round(goalMl * 2));
+    const rawVolumeMl = todayIntakes.reduce((sum, intake) => sum + intake.volumeMl, 0);
+    const lastHourVolumeMl = todayIntakes.reduce((sum, intake) => {
+      const elapsed = now.getTime() - Date.parse(intake.loggedAt);
+      return sum + (elapsed >= 0 && elapsed <= 60 * 60_000 ? intake.volumeMl : 0);
+    }, 0);
+    const status = rawVolumeMl >= dailyHighRiskMl ? 'overhydration_high'
+      : rawVolumeMl >= dailyCautionMl ? 'overhydration_caution'
+        : lastHourVolumeMl > 1000 ? 'pacing_fast' : 'ok';
+    return { minRecommendedMl: 1500, idealMinMl: 2000, idealMaxMl: 2500, hourlySafeMaxMl: 1000,
+      dailyCautionMl, dailyHighRiskMl, lastHourVolumeMl, status, rewardPaused: status !== 'ok' };
+  }
+
   static effective(volumeMl: number, hydrationFactor: number): number {
     return Math.round(volumeMl * hydrationFactor);
   }

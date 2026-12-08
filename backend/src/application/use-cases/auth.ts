@@ -5,6 +5,32 @@ import { DomainValidationError } from '../../domain/entities/models.js';
 import type { IAccountDeletionRepository, IEmailOtpRepository, IEmailSender, IGuestMergeRepository, IOAuthAccountRepository, IPasswordHasher, IUserRepository } from '../../domain/ports/auth.js';
 import type { Clock, IdGenerator, IUnitOfWork } from '../../domain/ports/repositories.js';
 import { otpEmail } from '../../domain/services/email-template.js';
+import type { ICompanionRepository, IDailyTaskRepository, IEyeBreakRepository, IFocusSessionRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
+import type { IProgressionRepository } from '../../domain/ports/progression.js';
+
+export class ExportAccountData {
+  constructor(private readonly users: IUserRepository, private readonly settings: ISettingsRepository,
+    private readonly companion: ICompanionRepository, private readonly progression: IProgressionRepository,
+    private readonly intakes: IIntakeRepository, private readonly breaks: IEyeBreakRepository,
+    private readonly focus: IFocusSessionRepository, private readonly tasks: IDailyTaskRepository,
+    private readonly unitOfWork: IUnitOfWork, private readonly clock: Clock) {}
+
+  execute(session: AuthSession) {
+    if (session.isGuest) throw new UnauthorizedError('Sign in required to export account data');
+    return this.unitOfWork.transaction(() => {
+      const user = this.users.findById(session.userId);
+      if (!user) throw new UnauthorizedError('Sign in required to export account data');
+      const id = session.userId;
+      // ISO timestamps sort between these bounds, including all historical and future records.
+      const from = '';
+      const until = '\uffff';
+      return { exportedAt: this.clock.now().toISOString(), user, settings: this.settings.get(id),
+        companion: this.companion.get(id), progression: this.progression.get(id),
+        intakes: this.intakes.listBetween(id, from, until), eyeBreaks: this.breaks.listBetween(id, from, until),
+        focusSessions: this.focus.listBetween(id, from, until), dailyTasks: this.tasks.listBetween(id, from, until) };
+    });
+  }
+}
 
 export class DeleteAccount {
   constructor(private readonly accounts: IAccountDeletionRepository) {}

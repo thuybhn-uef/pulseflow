@@ -10,7 +10,9 @@ export interface DashboardData {
   focus: { completedSessionsToday: number; totalFocusMinutesToday: number; recentSessions: FocusSessionRecord[] };
   tasks: DailyTaskRecord[];
   energy: ReturnType<typeof EnergyScoreCalculator.calculate>;
-  hydration: ReturnType<typeof HydrationCalculator.totals> & { nextReminderInMin: number; expectedByNowMl: number };
+  hydration: ReturnType<typeof HydrationCalculator.totals> & {
+    safety: ReturnType<typeof HydrationCalculator.safety>; nextReminderInMin: number; expectedByNowMl: number;
+  };
   caffeine: ReturnType<typeof CaffeineDecayModel.summarize> & { totalLoggedMg: number };
   eyeBreak: {
     completedToday: number;

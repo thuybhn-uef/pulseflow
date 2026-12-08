@@ -17,7 +17,8 @@ export interface LogIntakeInput {
 
 export class LogIntake {
   constructor(private readonly intakes: IIntakeRepository, private readonly clock: Clock, private readonly ids: IdGenerator,
-    private readonly companion: ICompanionRepository, private readonly unitOfWork: IUnitOfWork) {}
+    private readonly companion: ICompanionRepository, private readonly unitOfWork: IUnitOfWork,
+    private readonly settings?: ISettingsRepository) {}
 
   execute(userId: string, input: LogIntakeInput) {
     const now = this.clock.now();
@@ -37,6 +38,9 @@ export class LogIntake {
     };
     return this.unitOfWork.transaction(() => {
       this.intakes.add(userId, intake);
+      const today = this.intakes.listBetween(userId, ...dayRange(now));
+      const safety = HydrationCalculator.safety(today, this.settings?.get(userId).dailyWaterGoalMl ?? 2200, now);
+      if (safety.rewardPaused) return { intake, shellsEarned: 0 };
       // Rewards belong to the action day, so backdating cannot bypass today's cap.
       const reward = OttiCompanion.reward(this.companion.get(userId), dateKey(now), 'drink');
       this.companion.save(userId, reward.state);

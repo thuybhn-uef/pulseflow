@@ -55,6 +55,20 @@ export interface EyeBreakSession {
   completedAt: string;
 }
 
+export type HydrationSafetyLevel = 'ok' | 'pacing_fast' | 'overhydration_caution' | 'overhydration_high';
+
+export interface HydrationSafety {
+  minRecommendedMl: number;
+  idealMinMl: number;
+  idealMaxMl: number;
+  hourlySafeMaxMl: number;
+  dailyCautionMl: number;
+  dailyHighRiskMl: number;
+  lastHourVolumeMl: number;
+  status: HydrationSafetyLevel;
+  rewardPaused: boolean;
+}
+
 export interface SugarSummary {
   totalSugarG: number;
   limitG: number;

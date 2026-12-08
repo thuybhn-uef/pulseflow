@@ -45,6 +45,7 @@ export class GetDashboardData {
     const drinkElapsedMin = Math.max(0, (now.getTime() - (latestIntake ? new Date(latestIntake.loggedAt).getTime() : session.startedAt)) / 60_000);
     const hydration = {
       ...HydrationCalculator.totals(today, settings.dailyWaterGoalMl),
+      safety: HydrationCalculator.safety(today, settings.dailyWaterGoalMl, now),
       expectedByNowMl: Math.round(settings.dailyWaterGoalMl * EnergyScoreCalculator.pacing(now, settings.wakeTime, settings.sleepTime)),
       nextReminderInMin: Math.max(0, Math.ceil(settings.reminderIntervalMin - drinkElapsedMin)),
     };

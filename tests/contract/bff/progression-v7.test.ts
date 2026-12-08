@@ -148,9 +148,11 @@ describe('V7 HTTP progression contract and member gates', () => {
   });
 
   it('auto-awards hydration, focus and wellness XP while claiming bonus shells once', async () => {
-    const below = (await post('/intakes', { drinkType: 'water', volumeMl: 1099 }, member, 201)).data;
+    const below = (await post('/intakes', { drinkType: 'water', volumeMl: 1000 }, member, 201)).data;
     expect(below.dashboard.progression.xp).toBe(0);
-    const water = (await post('/intakes', { drinkType: 'water', volumeMl: 20 }, member, 201)).data;
+    // Cross the quest threshold at a safe pace so both drink rewards still apply in V13.
+    now = new Date(now.getTime() + 61 * 60_000);
+    const water = (await post('/intakes', { drinkType: 'water', volumeMl: 119 }, member, 201)).data;
     expect(water.dashboard.progression.xp).toBe(25);
     expect(water.dashboard.companion.shells).toBe(30);
     const focus = (await post('/focus/complete', { durationMin: 25 }, member, 201)).data;
