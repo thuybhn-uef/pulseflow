@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { ConflictError, EmailNotVerifiedError, RateLimitError, UnauthorizedError } from '../domain/entities/auth.js';
 import type { IEmailSender } from '../domain/ports/auth.js';
-import { AuthenticateOAuthUser, DeleteAccount, EmailOtpService, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../application/use-cases/auth.js';
+import { AuthenticateOAuthUser, DeleteAccount, EmailOtpService, ExportAccountData, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../application/use-cases/auth.js';
 import { HmacSessionSigner, resolveSessionSecret, ScryptPasswordHasher } from '../infrastructure/auth/crypto.js';
 import { EmailSender } from '../infrastructure/auth/email-sender.js';
 import { SqliteEmailOtpRepository } from '../infrastructure/repositories/sqlite-email-otp-repository.js';
@@ -28,6 +28,7 @@ import { openDatabase, SqliteUnitOfWork } from '../infrastructure/db/database.js
 import { seedDemoHistory } from '../infrastructure/db/seed.js';
 import { SqliteCompanionRepository, SqliteDailyTaskRepository, SqliteFocusSessionRepository, SqliteEyeBreakRepository, SqliteIntakeRepository, SqliteSettingsRepository } from '../infrastructure/repositories/sqlite-repositories.js';
 import { registerRoutes } from './routes/register-routes.js';
+import { storageInfo } from './storage-info.js';
 
 export interface AppOptions {
   databasePath?: string;
@@ -77,7 +78,7 @@ export function buildApp(options: AppOptions = {}) {
     origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'x-user-id'],
+    allowedHeaders: ['Content-Type', 'x-user-id', 'Authorization'],
   });
   const envelope = (code: string, message: string, details: unknown[] = []) => ({
     ok: false,
@@ -129,6 +130,7 @@ export function buildApp(options: AppOptions = {}) {
     oauthClient: new OAuthHttpExchangeClient(options.oauthHttpClient),
     currentUser: new GetCurrentAuthUser(users),
     deleteAccount: new DeleteAccount(new SqliteAccountDeletionRepository(db)),
+    exportAccount: new ExportAccountData(users, settings, companion, progression, intakes, breaks, focus, tasks, unitOfWork, clock),
     registerUser: new RegisterUser(users, passwords, ids, clock, unitOfWork, otps),
     verifyEmail: new VerifyEmail(users, guests, clock, unitOfWork, otps),
     resendVerification: new ResendVerification(users, clock, unitOfWork, otps),
@@ -143,9 +145,10 @@ export function buildApp(options: AppOptions = {}) {
     buyStreakFreeze: new BuyStreakFreeze(progression, companion, clock, unitOfWork),
     claimDailyQuest: new ClaimDailyQuest(progression, companion, dashboard, clock, unitOfWork),
     healthCheck: () => { db.prepare('SELECT 1').get(); },
+    storage: storageInfo(options.databasePath, options.maintenance !== false),
     dashboard,
     liveActivity: new GetLiveActivityData(dashboard, clock),
-    logIntake: new LogIntake(intakes, clock, ids, companion, unitOfWork),
+    logIntake: new LogIntake(intakes, clock, ids, companion, unitOfWork, settings),
     deleteIntake: new DeleteIntake(intakes),
     completeEyeBreak: new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork),
     manageCompanionAccessory: new ManageCompanionAccessory(companion, unitOfWork),

@@ -6,7 +6,7 @@ import { UnauthorizedError } from '../../domain/entities/auth.js';
 import { DomainValidationError } from '../../domain/entities/models.js';
 import type { IOAuthExchangeClient, ISessionSigner } from '../../domain/ports/auth.js';
 import type { Clock } from '../../domain/ports/repositories.js';
-import type { AuthenticateOAuthUser, DeleteAccount, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../../application/use-cases/auth.js';
+import type { AuthenticateOAuthUser, DeleteAccount, ExportAccountData, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../../application/use-cases/auth.js';
 import type { GetDashboardData } from '../../application/use-cases/get-dashboard-data.js';
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
@@ -29,6 +29,7 @@ export interface AuthRouteDependencies {
   oauthClient: IOAuthExchangeClient;
   currentUser: GetCurrentAuthUser;
   deleteAccount: DeleteAccount;
+  exportAccount: ExportAccountData;
   registerUser: RegisterUser;
   emailDelivery: EmailDeliveryInfo;
   verifyEmail: VerifyEmail;
@@ -45,7 +46,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   const guestId = (request: FastifyRequest) => request.authSession.isGuest ? request.authSession.userId : null;
   const sameSite = deps.cookieSameSite ?? 'Lax';
   const setSession = (reply: Parameters<typeof setCookie>[0], userId: string) => {
-    setCookie(reply, 'pf_session', deps.signer.signSession({ userId, isGuest: false }), 2_592_000, deps.secureCookies, sameSite);
+    const accessToken = deps.signer.signSession({ userId, isGuest: false });
+    setCookie(reply, 'pf_session', accessToken, 2_592_000, deps.secureCookies, sameSite);
+    return accessToken;
   };
   const snapshots = (userId: string) => {
     const now = deps.clock.now();
@@ -66,16 +69,16 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   });
   app.post('/bff/v1/auth/verify-email', (request, reply) => {
     const result = deps.verifyEmail.execute(verifySchema.parse(request.body), guestId(request));
-    setSession(reply, result.user.id);
-    return success({ ...result, ...snapshots(result.user.id) });
+    const accessToken = setSession(reply, result.user.id);
+    return success({ ...result, accessToken, ...snapshots(result.user.id) });
   });
   app.post('/bff/v1/auth/resend-verification', async request => success(await deps.resendVerification.execute(emailOnlySchema.parse(request.body))));
   app.post('/bff/v1/auth/forgot-password', async request => success(await deps.forgotPassword.execute(emailOnlySchema.parse(request.body))));
   app.post('/bff/v1/auth/reset-password', request => success(deps.resetPassword.execute(resetSchema.parse(request.body))));
   app.post('/bff/v1/auth/login', (request, reply) => {
     const result = deps.loginUser.execute(loginSchema.parse(request.body), guestId(request));
-    setSession(reply, result.user.id);
-    return success({ ...result, ...snapshots(result.user.id) });
+    const accessToken = setSession(reply, result.user.id);
+    return success({ ...result, accessToken, ...snapshots(result.user.id) });
   });
   app.post('/bff/v1/auth/logout', (_request, reply) => {
     setCookie(reply, 'pf_session', '', 0, deps.secureCookies, sameSite);
@@ -84,6 +87,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   app.delete('/bff/v1/auth/account', (request, reply) => {
     const result = deps.deleteAccount.execute(request.authSession);
     setCookie(reply, 'pf_session', '', 0, deps.secureCookies, sameSite);
+    return success(result);
+  });
+  app.get('/bff/v1/auth/export', (request, reply) => {
+    const result = deps.exportAccount.execute(request.authSession);
+    reply.header('Content-Disposition', 'attachment; filename=pulseflow-data.json');
     return success(result);
   });
 

@@ -21,6 +21,7 @@ export interface RouteDependencies {
   claimDailyQuest: ClaimDailyQuest;
   clock: Clock;
   healthCheck(): void;
+  storage: { driver: 'sqlite'; persistent: boolean; maintenanceEnabled: boolean };
   dashboard: GetDashboardData;
   liveActivity: GetLiveActivityData;
   logIntake: LogIntake;
@@ -56,7 +57,8 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
 
   app.get('/bff/v1/health', () => {
     deps.healthCheck();
-    return success(responses.healthSchema, { status: 'healthy', service: 'pulseflow-bff', layers: { bff: 'ready', application: 'ready', domain: 'ready', infrastructure: 'sqlite-ready' } });
+    return success(responses.healthSchema, { status: 'healthy', database: 'ok', storage: deps.storage,
+      service: 'pulseflow-bff', layers: { bff: 'ready', application: 'ready', domain: 'ready', infrastructure: 'sqlite-ready' } });
   });
   app.get('/bff/v1/landing', request => {
     const now = deps.clock.now();

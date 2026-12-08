@@ -11,6 +11,12 @@ export function registerAuthSession(app: FastifyInstance, signer: ISessionSigner
   app.decorateRequest('authSession');
   app.addHook('onRequest', async (request, reply) => {
     if (!request.url.split('?')[0]?.startsWith('/bff/v1/')) return;
+    const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
+    const bearerSession = bearer ? signer.verifySession(bearer) : null;
+    if (bearerSession && (bearerSession.isGuest || !memberExists || memberExists(bearerSession.userId))) {
+      request.authSession = bearerSession;
+      return;
+    }
     const cookie = parseCookies(request.headers.cookie).pf_session;
     const session = cookie ? signer.verifySession(cookie) : null;
     if (session && (session.isGuest || !memberExists || memberExists(session.userId))) { request.authSession = session; return; }
