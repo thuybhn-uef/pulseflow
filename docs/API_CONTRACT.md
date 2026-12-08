@@ -423,6 +423,60 @@ Người dùng có thể mua thêm **1 thú cưng thứ 2 cùng loài** để th
 ### 9.4. Sẵn sàng chuyển PostgreSQL cho Cloud / App Store
 - Cung cấp tệp DDL chuẩn `backend/db/postgres-schema.sql` tương ứng đầy đủ 8 migrations & indexes để triển khai lên Supabase / Neon / Render PostgreSQL khi vượt quy mô 1 máy chủ SQLite.
 
+---
+
+## 10. Hợp đồng V13: Cảnh báo Uống Nước An Toàn, Xuất Dữ Liệu Cá Nhân & Bearer Auth cho iOS App Store
+
+### 10.1. Cảnh báo Uống Nước An Toàn (`dashboard.hydration.safety`)
+Bổ sung trường `safety` vào `dashboard.hydration` (tương thích ngược 100% V1–V12):
+```ts
+export type HydrationSafetyLevel = "ok" | "pacing_fast" | "overhydration_caution" | "overhydration_high";
+
+export interface HydrationSafety {
+  minRecommendedMl: number;   // 1500 ml/ngày (mức tối thiểu khuyến nghị cho người trưởng thành)
+  idealMinMl: number;         // 2000 ml/ngày
+  idealMaxMl: number;         // 2500 ml/ngày
+  hourlySafeMaxMl: number;    // 1000 ml / 60 phút gần nhất
+  dailyCautionMl: number;     // Math.max(3500, Math.round(goalMl * 1.5))
+  dailyHighRiskMl: number;    // Math.max(4500, Math.round(goalMl * 2.0))
+  lastHourVolumeMl: number;   // tổng raw volumeMl trong 60 phút gần nhất
+  status: HydrationSafetyLevel;
+  rewardPaused: boolean;      // true khi status !== "ok"
+}
+```
+- Quy tắc xác định `status`:
+  1. Nếu `rawVolumeMl >= dailyHighRiskMl` → `"overhydration_high"`
+  2. Ngược lại nếu `rawVolumeMl >= dailyCautionMl` → `"overhydration_caution"`
+  3. Ngược lại nếu `lastHourVolumeMl > hourlySafeMaxMl` (`> 1000 ml` trong 60 phút gần nhất) → `"pacing_fast"`
+  4. Ngược lại → `"ok"`
+- **Chống gamification uống nước quá đà (Apple Safety Guideline):**
+  - Trong `LogIntake.execute()`: sau khi tính lượng nước gồm cả lần rót mới, nếu `status !== "ok"` thì vẫn ghi nhận bản ghi trung thực nhưng **không thưởng thêm vỏ sò (`shellsEarned = 0`)**.
+
+### 10.2. Hỗ trợ `Authorization: Bearer <token>` cho App iOS Native
+- `registerAuthSession` chấp nhận `Authorization: Bearer <signedSessionToken>` song song với cookie `pf_session` (ưu tiên `Authorization: Bearer` nếu có, kế tiếp cookie `pf_session`).
+- `POST /bff/v1/auth/login` và `POST /bff/v1/auth/verify-email` trả thêm `accessToken: string` (cùng token đã ký bằng `HmacSessionSigner`) để app iOS lưu vào Keychain mà web vẫn tiếp tục dùng HttpOnly cookie bình thường.
+
+### 10.3. Xuất Dữ Liệu Cá Nhân (Data Portability — GDPR / App Store Privacy)
+26. **`GET /bff/v1/auth/export`** *(yêu cầu đăng nhập thành viên — Khách trả `401 UNAUTHORIZED`)*
+    - Trả toàn bộ dữ liệu cá nhân của thành viên trong 1 JSON nhất quán (`Content-Disposition: attachment; filename="pulseflow-data.json"`):
+      ```ts
+      {
+        exportedAt: string,
+        user: AuthUser,
+        settings: UserSettings,
+        companion: CompanionState,
+        progression: ProgressionState,
+        intakes: IntakeRecord[],
+        eyeBreaks: EyeBreakSession[],
+        focusSessions: FocusSessionRecord[],
+        dailyTasks: DailyTaskRecord[]
+      }
+      ```
+
+### 10.4. Trạng thái Lưu trữ tại `GET /bff/v1/health`
+- Bổ sung `storage: { driver: "sqlite", persistent: boolean, maintenanceEnabled: boolean }` vào `GET /bff/v1/health` (`persistent: false` nếu đường dẫn là `:memory:` hoặc nằm trong `/tmp`, `true` với đĩa bền vững).
+
+
 
 
 
