@@ -64,6 +64,10 @@ type Palette = {
   stars: number;
   aurora: number;
   clouds: number;
+  /** Cloud tint (luminous white by day, peach-gold at sunset). */
+  cloudTint: string;
+  /** Distant coastal hill silhouette tone (blended into the fog colour). */
+  hill: string;
   fireflies: number;
 };
 const PALETTES: Record<DreamTime, Palette> = {
@@ -82,6 +86,8 @@ const PALETTES: Record<DreamTime, Palette> = {
     stars: 0,
     aurora: 0,
     clouds: 1,
+    cloudTint: "#FFFFFF",
+    hill: "#5E9C86",
     fireflies: 0,
   },
   sunset: {
@@ -99,6 +105,8 @@ const PALETTES: Record<DreamTime, Palette> = {
     stars: 0.15,
     aurora: 0,
     clouds: 0.85,
+    cloudTint: "#FFD7B5",
+    hill: "#8A5C82",
     fireflies: 0.35,
   },
   night: {
@@ -116,6 +124,8 @@ const PALETTES: Record<DreamTime, Palette> = {
     stars: 1,
     aurora: 1,
     clouds: 0,
+    cloudTint: "#C9D2F0",
+    hill: "#15183E",
     fireflies: 1,
   },
 };
@@ -140,6 +150,8 @@ function buildIsland(habitat: HabitatId, waterTop: number) {
   g.position.set(-5.2, 0, -4.6);
   const S = new THREE.SphereGeometry(1, 28, 18);
   const th = habitatTheme(habitat);
+  // wide gentle sand apron under the two mounds (stays below the sit spots, so waypoints are unchanged)
+  add(g, S, clay(th.sand, 0.92), [0.3, waterTop - 0.75, 0.3], [3.4, 0.75, 2.9]);
   add(g, S, clay(th.sand, 0.9), [0, waterTop - 0.55, 0], [2.6, 0.9, 2.1]);
   add(g, S, clay(th.slab, 0.85), [0.9, waterTop - 0.6, 0.7], [1.4, 0.75, 1.1]);
   /** Sand height (island-local) on top of the two mounds. */
@@ -191,13 +203,18 @@ function buildIsland(habitat: HabitatId, waterTop: number) {
       add(seg, new THREE.CylinderGeometry(0.11 - i * 0.008, 0.13 - i * 0.008, 0.44, 10), trunk, [0, 0.21, 0]);
       parent = seg;
     }
-    const leaf = clay("#3E9B5B", 0.55);
-    for (let i = 0; i < 7; i++) {
+    // 9 lush arched fronds: each rises, then droops at the tip
+    const leaf = clay("#3E9B5B", 0.55), leaf2 = clay("#56B26E", 0.55);
+    for (let i = 0; i < 9; i++) {
       const fr = grp(parent, [0, 0.42, 0]);
-      fr.rotation.set(0, (i / 7) * Math.PI * 2, 0);
-      add(fr, S, leaf, [0.6, -0.12, 0], [0.7, 0.05, 0.16], [0, 0, -0.35]);
+      fr.rotation.set(0, (i / 9) * Math.PI * 2 + 0.2 * Math.sin(i * 2.3), 0.12 * Math.cos(i * 1.7));
+      const m = i % 2 ? leaf : leaf2;
+      add(fr, S, m, [0.45, 0.02, 0], [0.55, 0.05, 0.17], [0, 0, 0.12]);
+      add(fr, S, m, [1.02, -0.2, 0], [0.45, 0.04, 0.14], [0, 0, -0.55]);
+      add(fr, S, m, [1.38, -0.5, 0], [0.22, 0.03, 0.08], [0, 0, -1.0]);
     }
-    add(parent, S, clay("#7A5230", 0.6), [0.08, 0.34, 0.06], [0.1, 0.1, 0.1]);
+    const nut = clay("#7A5230", 0.6);
+    for (const [x, z] of [[0.08, 0.06], [-0.07, 0.07], [0.0, -0.09]] as const) add(parent, S, nut, [x, 0.32, z], [0.1, 0.1, 0.1]);
     for (const [x, z, s] of [[1.6, -0.6, 0.35], [-1.7, 0.8, 0.28]] as const) add(g, S, clay("#B8B2A6", 0.6), [x, waterTop - 0.02, z], [s, s * 0.6, s * 0.8]);
   } else if (habitat === "onsen_bamboo") {
     // tiny bamboo pavilion
@@ -211,6 +228,15 @@ function buildIsland(habitat: HabitatId, waterTop: number) {
     for (const [x, z, s, m] of [[-0.9, -0.2, 0.55, crystal], [-0.4, -0.6, 0.38, crystal2], [-1.3, 0.4, 0.32, crystal2], [1.4, -0.5, 0.3, crystal]] as const)
       add(g, new THREE.OctahedronGeometry(1, 0), m, [x, waterTop + s * 0.9, z], [s * 0.6, s * 1.6, s * 0.6], [0.1, x, 0.15]);
   }
+  // coastal grass tufts along the sand edge (clear of the sit spots and the dock path)
+  const grass = clay(habitat === "aurora_lagoon" ? "#5BC8A8" : "#6DAA4F", 0.5);
+  const blade = new THREE.ConeGeometry(0.035, 0.42, 5);
+  for (const [x, z] of [[-1.7, -0.9], [-0.3, -1.6], [1.9, -0.5], [-2.1, 0.5], [-0.6, 1.5], [0.9, -1.3]] as const) {
+    const y = ground(x, z);
+    if (!Number.isFinite(y)) continue;
+    for (const k of [-1, 0, 1]) add(g, blade, grass, [x + k * 0.06, y + 0.16, z + 0.03 * k], [1, 1, 1], [0.1 * k, 0, 0.3 * k]);
+  }
+
   // waypoints in world space: the otter sits on this sand and walks these planks
   g.updateMatrixWorld(true);
   const W = (o: THREE.Object3D, x: number, y: number, z: number) => o.localToWorld(new THREE.Vector3(x, y, z));
@@ -285,26 +311,115 @@ function buildSky() {
   const disc = new THREE.Mesh(new THREE.SphereGeometry(4, 32, 20), discMat);
   sky.add(disc);
 
-  // drifting puffy clouds
-  const cloudMat = new THREE.MeshStandardMaterial({ color: "#FFFFFF", roughness: 1, transparent: true, opacity: 0.95, fog: false });
-  const S = new THREE.SphereGeometry(1, 20, 14);
-  const clouds = Array.from({ length: 8 }, (_, i) => {
-    const c = new THREE.Group();
-    const n = 4 + (i % 3);
-    for (let k = 0; k < n; k++) {
-      const m = new THREE.Mesh(S, cloudMat);
-      const s = 1.2 + rand() * 1.3;
-      m.position.set((k - n / 2) * 1.5, rand() * 0.6, rand() * 0.8);
-      m.scale.set(s, s * 0.72, s * 0.8);
-      c.add(m);
-    }
-    const x0 = -40 + i * 11 + rand() * 4;
-    c.position.set(x0, 7 + rand() * 4, -48 - rand() * 14);
-    c.scale.setScalar(1.6);
-    sky.add(c);
-    return { c, x0, v: 0.35 + rand() * 0.4 };
+  // soft radial glow halo behind the sun / moon disc
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = glowCanvas.height = 128;
+  const gg = glowCanvas.getContext("2d");
+  if (gg) {
+    const r = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
+    r.addColorStop(0, "rgba(255,255,255,0.9)");
+    r.addColorStop(0.25, "rgba(255,255,255,0.45)");
+    r.addColorStop(0.6, "rgba(255,255,255,0.12)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    gg.fillStyle = r;
+    gg.fillRect(0, 0, 128, 128);
+  }
+  const glowMap = new THREE.CanvasTexture(glowCanvas);
+  const haloMat = new THREE.SpriteMaterial({ map: glowMap, color: "#FFF7DD", transparent: true, opacity: 0.75, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  const halo = new THREE.Sprite(haloMat);
+  halo.scale.setScalar(30);
+  sky.add(halo);
+
+  // painterly Ghibli cumulus: 3 baked textures on billboards spread evenly around the whole sky ring
+  const cloudMaps = [11, 23, 37].map(cloudTexture);
+  const cloudMat = cloudMaps.map((map) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.95, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  const N_CLOUDS = 12;
+  const clouds = Array.from({ length: N_CLOUDS }, (_, i) => {
+    const w = 15 + rand() * 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), cloudMat[i % 3]);
+    m.renderOrder = -1;
+    sky.add(m);
+    return { m, a: (i / N_CLOUDS) * Math.PI * 2 + (rand() - 0.5) * 0.3, r: 56 + rand() * 18, y: 11 + rand() * 7, v: 0.007 + rand() * 0.004 };
   });
-  return { sky, starMat, auroras, disc, discMat, cloudMat, clouds };
+
+  // misty coastal hill ring near the horizon: a far pale layer + a nearer deeper one
+  const hills = [96, 86].map((R0, layer) => {
+    const segs = 180;
+    const pos = new Float32Array((segs + 1) * 2 * 3);
+    const idx: number[] = [];
+    for (let k = 0; k <= segs; k++) {
+      const a = (k / segs) * Math.PI * 2;
+      const R = R0 + 3 * Math.sin(a * 3 + layer * 1.3);
+      const h = 3.6 + layer * 0.6 + 1.6 * Math.max(0, Math.sin(a * 5 + layer * 2.1)) ** 1.5 + 0.9 * Math.sin(a * 11 + layer) + 0.5 * Math.sin(a * 23 + 0.7 * layer);
+      pos.set([Math.cos(a) * R, 0, Math.sin(a) * R, Math.cos(a) * R, Math.max(1.6, h), Math.sin(a) * R], k * 6);
+      if (k < segs) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({ color: "#9FC7B0", fog: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = -1;
+    sky.add(mesh);
+    return { mat, mix: layer ? 0.42 : 0.24 };
+  });
+  return { sky, starMat, auroras, disc, discMat, halo, haloMat, cloudMat, clouds, hills, textures: [auroraMap, glowMap, ...cloudMaps] };
+}
+
+/** A soft flat-bottomed cumulus dome (512x256): layered radial puffs, feathered edges, no grey shading. */
+function cloudTexture(seed: number) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext("2d");
+  if (g) {
+    const rand = seededRand(seed);
+    const base = 206;
+    const n = 7 + (seed % 3);
+    const puffs = Array.from({ length: n }, (_, i) => {
+      const x = 92 + (i / (n - 1)) * 328 + (rand() - 0.5) * 30;
+      const mid = 1 - Math.abs(x - 256) / 210;
+      const r = 42 + Math.max(0, mid) * 62 + rand() * 18;
+      return { x, y: base - r * 0.5 - Math.max(0, mid) * 34 - rand() * 12, r };
+    });
+    // airy pastel blue-white body
+    for (const q of puffs) {
+      const gr = g.createRadialGradient(q.x, q.y, q.r * 0.15, q.x, q.y, q.r);
+      gr.addColorStop(0, "rgba(246,251,254,0.95)");
+      gr.addColorStop(0.6, "rgba(230,243,250,0.8)");
+      gr.addColorStop(1, "rgba(230,243,250,0)");
+      g.fillStyle = gr;
+      g.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+    }
+    // luminous white sun-kissed tops
+    for (const q of puffs) {
+      const hx = q.x - q.r * 0.12, hy = q.y - q.r * 0.32, hr = q.r * 0.72;
+      const gr = g.createRadialGradient(hx, hy, 0, hx, hy, hr);
+      gr.addColorStop(0, "rgba(255,255,255,1)");
+      gr.addColorStop(0.55, "rgba(255,255,255,0.55)");
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr;
+      g.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+    }
+    // flat, softly feathered base
+    g.globalCompositeOperation = "destination-out";
+    const cut = g.createLinearGradient(0, base - 26, 0, base + 8);
+    cut.addColorStop(0, "rgba(0,0,0,0)");
+    cut.addColorStop(1, "rgba(0,0,0,1)");
+    g.fillStyle = cut;
+    g.fillRect(0, base - 26, 512, 256 - base + 26);
+    // feather the far left/right ends
+    for (const [x0, x1] of [[0, 70], [512, 442]] as const) {
+      const side = g.createLinearGradient(x0, 0, x1, 0);
+      side.addColorStop(0, "rgba(0,0,0,1)");
+      side.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = side;
+      g.fillRect(Math.min(x0, x1), 0, 70, 256);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function buildFireflies(parent: THREE.Object3D) {
@@ -491,7 +606,7 @@ function DreamScene(props: SceneProps) {
     };
 
     // orbit camera: free 360° azimuth, polar kept above the water, zoom 5.5–13
-    let az = 0.35, polar = 1.36, dist = 10.5;
+    let az = 0.35, polar = 1.24, dist = 10.0;
     let vAz = 0;
     const pointers = new Map<number, { x: number; y: number }>();
     let drag: { x: number; y: number; moved: boolean } | null = null;
@@ -576,6 +691,8 @@ function DreamScene(props: SceneProps) {
       hemiGround: new THREE.Color(pal0.hemi[1]),
       sun: new THREE.Color(pal0.sun[0]),
       disc: new THREE.Color(pal0.disc),
+      cloud: new THREE.Color(pal0.cloudTint),
+      hill: new THREE.Color(pal0.hill),
       sunPos: new THREE.Vector3(...pal0.sunPos),
       n: { fogDensity: pal0.fogDensity, hemi: pal0.hemi[2], sun: pal0.sun[1], lantern: pal0.lantern, stars: pal0.stars, aurora: pal0.aurora, clouds: pal0.clouds, fireflies: pal0.fireflies },
     };
@@ -671,11 +788,21 @@ function DreamScene(props: SceneProps) {
       skyParts.discMat.color.copy(cur.disc);
       skyParts.starMat.opacity = n.stars * (0.75 + 0.25 * Math.sin(t * 2.1));
       skyParts.starMat.size = 0.3 + 0.08 * Math.sin(t * 1.3);
-      skyParts.cloudMat.opacity = 0.95 * n.clouds;
-      skyParts.clouds.forEach((c) => {
-        c.c.visible = n.clouds > 0.02;
-        c.c.position.x = ((c.x0 + t * c.v + 45) % 90) - 45;
+      cur.cloud.lerp(tgt.c.set(pal.cloudTint), ke);
+      cur.hill.lerp(tgt.c.set(pal.hill), ke);
+      skyParts.cloudMat.forEach((m) => {
+        m.opacity = 0.95 * n.clouds;
+        m.color.copy(cur.cloud);
       });
+      skyParts.clouds.forEach((c) => {
+        c.m.visible = n.clouds > 0.02;
+        if (!reduced) c.a += dt * c.v;
+        c.m.position.set(Math.cos(c.a) * c.r, c.y, Math.sin(c.a) * c.r);
+        c.m.lookAt(0, c.y, 0);
+      });
+      skyParts.hills.forEach((h) => h.mat.color.copy(cur.fog).lerp(cur.hill, h.mix));
+      skyParts.halo.position.copy(skyParts.disc.position);
+      skyParts.haloMat.color.copy(cur.disc);
       skyParts.auroras.forEach((a) => {
         a.mat.opacity = 0.55 * n.aurora;
         if (n.aurora < 0.02) return;
@@ -771,7 +898,7 @@ function DreamScene(props: SceneProps) {
         vAz *= Math.exp(-dt * 3);
         az += (vAz + (reduced ? 0 : 0.025)) * dt;
       }
-      target.y = lerp(target.y, waterY + 0.85, 1 - Math.exp(-dt * 2));
+      target.y = lerp(target.y, waterY + 0.45, 1 - Math.exp(-dt * 2));
       if (rigs[0]) {
         // softly follow the pet so its trips to the island sand & dock stay in frame
         const kf = 1 - Math.exp(-dt * 0.8);
@@ -780,7 +907,8 @@ function DreamScene(props: SceneProps) {
       }
       camera.position.set(target.x + dist * Math.sin(polar) * Math.sin(az), target.y + dist * Math.cos(polar), target.z + dist * Math.sin(polar) * Math.cos(az));
       camera.position.y = Math.max(camera.position.y, waterY + 0.9);
-      camera.lookAt(target);
+      // aim a touch above the orbit target so the horizon, hills and high clouds keep a sky band in frame
+      camera.lookAt(target.x, target.y + 1.2, target.z);
 
       renderer.render(scene, camera);
     };
@@ -796,6 +924,7 @@ function DreamScene(props: SceneProps) {
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("wheel", onWheel);
       disposeObject3D(scene);
+      skyParts.textures.forEach((x) => x.dispose());
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();
