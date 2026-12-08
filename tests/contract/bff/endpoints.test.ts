@@ -35,7 +35,7 @@ function envelope(response: Awaited<ReturnType<typeof app.inject>>, status = 200
 // Independent field assertions copied from the locked contract, not implementation schemas.
 function companionShape(data: any) {
   keys(data, ['name', 'species', 'mood', 'level', 'xp', 'nextLevelXp', 'shells', 'equippedAccessory', 'unlockedAccessories', 'accessories', 'speechBubble',
-    'unlockedSpecies', 'speciesCatalog', 'activeHabitat', 'unlockedHabitats', 'habitatCatalog']);
+    'unlockedSpecies', 'speciesCatalog', 'activeHabitat', 'unlockedHabitats', 'habitatCatalog', 'pairedSpecies', 'pairCatalog']);
   expect(data.name).toBe('Otti');
   expect(data.species).toBe('sea_otter');
   expect(['chill', 'hydrated', 'zoomies', 'overcaffeinated']).toContain(data.mood);
@@ -83,7 +83,7 @@ function dashboardShape(data: any) {
 }
 function liveShape(data: any) {
   keys(data, ['enabled', 'updatedAt', 'dynamicIsland', 'lockScreen', 'homeWidget', 'companion']);
-  keys(data.companion, ['name', 'mood', 'equippedAccessory', 'shells', 'level', 'species', 'unlockedSpecies', 'speciesCatalog', 'activeHabitat', 'unlockedHabitats', 'habitatCatalog']);
+  keys(data.companion, ['name', 'mood', 'equippedAccessory', 'shells', 'level', 'species', 'unlockedSpecies', 'speciesCatalog', 'activeHabitat', 'unlockedHabitats', 'habitatCatalog', 'pairedSpecies', 'pairCatalog']);
   keys(data.dynamicIsland, ['minimal', 'compact', 'expanded']);
   keys(data.dynamicIsland.minimal, ['hydrationPct', 'accentColor', 'statusIcon']);
   keys(data.dynamicIsland.compact, ['leadingText', 'trailingText', 'progress', 'accentColor']);

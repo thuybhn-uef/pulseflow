@@ -118,6 +118,20 @@ describe('authentication use cases and repositories', async () => {
 });
 
 describe('atomic guest merge', async () => {
+  it('preserves guest mates on verification and unions them with member mates on login', async () => {
+    companions.save(guest, { ...OttiCompanion.initial(), pairedSpecies: ['sea_otter'] });
+    const { user, mergedFromGuest } = await registerAndVerify(input, guest);
+    expect(mergedFromGuest).toBe(true);
+    expect(companions.get(user.id).pairedSpecies).toEqual(['sea_otter']);
+    companions.save(guest, { ...OttiCompanion.initial(), pairedSpecies: ['sea_otter', 'capybara'],
+      unlockedSpecies: ['sea_otter', 'capybara'] });
+    expect(login.execute(input, guest).mergedFromGuest).toBe(true);
+    expect(companions.get(user.id)).toMatchObject({ pairedSpecies: ['sea_otter', 'capybara'],
+      unlockedSpecies: ['sea_otter', 'capybara'] });
+    expect(login.execute(input, guest).mergedFromGuest).toBe(false);
+    expect(companions.get(user.id).pairedSpecies).toEqual(['sea_otter', 'capybara']);
+  });
+
   it('moves every activity type, settings, accessories, shell balance, and reward caps, then deletes guest rows', async () => {
     activity();
     const result = await registerAndVerify(input, guest);

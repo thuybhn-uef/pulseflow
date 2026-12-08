@@ -6,6 +6,16 @@ import { HABITAT_CATALOG, OttiCompanion, SPECIES_CATALOG } from '../../domain/se
 
 type Row = Record<string, SQLOutputValue>;
 
+function pairedSpecies(encoded: unknown): CompanionState['pairedSpecies'] {
+  let parsed: unknown = encoded;
+  if (typeof encoded === 'string') {
+    try { parsed = JSON.parse(encoded); } catch { return []; }
+  }
+  const validIds: readonly string[] = SPECIES_CATALOG.map(item => item.id);
+  return Array.isArray(parsed) ? [...new Set(parsed.filter((id): id is CompanionState['pairedSpecies'][number] =>
+    typeof id === 'string' && validIds.includes(id)))] : [];
+}
+
 function shopSelection<T extends string>(active: unknown, encoded: unknown, catalog: readonly { id: T }[], fallback: T): { active: T; unlocked: T[] } {
   let parsed: unknown;
   try { parsed = JSON.parse(String(encoded)); } catch { parsed = []; }
@@ -105,6 +115,7 @@ export class SqliteCompanionRepository implements ICompanionRepository {
     }
     return {
       activeSpecies: species.active, unlockedSpecies: species.unlocked,
+      pairedSpecies: pairedSpecies(row.paired_species_json),
       activeHabitat: habitat.active, unlockedHabitats: habitat.unlocked,
       shells: Number(row.shells), totalEarnedShells: Number(row.total_earned_shells),
       unlockedAccessories: JSON.parse(String(row.unlocked_accessories)) as CompanionState['unlockedAccessories'],
@@ -115,14 +126,16 @@ export class SqliteCompanionRepository implements ICompanionRepository {
 
   save(userId: string, state: CompanionState): void {
     this.db.prepare(`INSERT INTO companions(user_id,shells,total_earned_shells,unlocked_accessories,equipped_accessory,daily_rewards,
-      active_species,unlocked_species_json,active_habitat,unlocked_habitats_json)
-      VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET shells = excluded.shells,
+      active_species,unlocked_species_json,active_habitat,unlocked_habitats_json,paired_species_json)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET shells = excluded.shells,
       total_earned_shells = excluded.total_earned_shells, unlocked_accessories = excluded.unlocked_accessories,
       equipped_accessory = excluded.equipped_accessory, daily_rewards = excluded.daily_rewards,
       active_species = excluded.active_species, unlocked_species_json = excluded.unlocked_species_json,
-      active_habitat = excluded.active_habitat, unlocked_habitats_json = excluded.unlocked_habitats_json`)
+      active_habitat = excluded.active_habitat, unlocked_habitats_json = excluded.unlocked_habitats_json,
+      paired_species_json = excluded.paired_species_json`)
       .run(userId, state.shells, state.totalEarnedShells, JSON.stringify(state.unlockedAccessories), state.equippedAccessory, JSON.stringify(state.dailyRewards),
-        state.activeSpecies, JSON.stringify(state.unlockedSpecies), state.activeHabitat, JSON.stringify(state.unlockedHabitats));
+        state.activeSpecies, JSON.stringify(state.unlockedSpecies), state.activeHabitat, JSON.stringify(state.unlockedHabitats),
+        JSON.stringify(pairedSpecies(state.pairedSpecies)));
     const saveCap = this.db.prepare(`INSERT INTO daily_shell_caps(user_id,day,daily_focus_shells,daily_task_shells)
       VALUES (?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET
       daily_focus_shells = excluded.daily_focus_shells, daily_task_shells = excluded.daily_task_shells`);

@@ -17,6 +17,14 @@ export const HABITAT_CATALOG = Object.freeze([
   { id: 'aurora_lagoon', label: 'Aurora Lagoon', costShells: 100 },
 ] as const);
 
+export const PAIR_CATALOG = Object.freeze([
+  { species: 'sea_otter', mateName: 'Mây', label: 'Mây · Otter Mate', costShells: 50 },
+  { species: 'capybara', mateName: 'Mít', label: 'Mít · Capybara Mate', costShells: 55 },
+  { species: 'axolotl', mateName: 'Bông', label: 'Bông · Axolotl Mate', costShells: 65 },
+  { species: 'seal', mateName: 'Kem', label: 'Kem · Seal Mate', costShells: 75 },
+  { species: 'penguin', mateName: 'Bi', label: 'Bi · Penguin Mate', costShells: 85 },
+] as const);
+
 function catalogView<T extends string>(catalog: readonly Pick<ShopCatalogItem<T>, 'id' | 'label' | 'costShells'>[], unlocked: readonly T[], active: T): ShopCatalogItem<T>[] {
   return catalog.map(item => ({ ...item, unlocked: unlocked.includes(item.id), equipped: active === item.id }));
 }
@@ -33,7 +41,7 @@ export const ACCESSORIES = Object.freeze([
 export class OttiCompanion {
   static initial(): CompanionState {
     return { shells: 20, totalEarnedShells: 0, unlockedAccessories: ['none'], equippedAccessory: 'none', dailyRewards: {},
-      activeSpecies: 'sea_otter', unlockedSpecies: ['sea_otter'], activeHabitat: 'sunlit_cove', unlockedHabitats: ['sunlit_cove'] };
+      activeSpecies: 'sea_otter', unlockedSpecies: ['sea_otter'], pairedSpecies: [], activeHabitat: 'sunlit_cove', unlockedHabitats: ['sunlit_cove'] };
   }
 
   static reward(state: CompanionState, day: string, kind: 'drink' | 'eyeBreak' | 'focus' | 'task') {
@@ -62,6 +70,17 @@ export class OttiCompanion {
 
   static applyShopAction(state: CompanionState, input: CompanionShopAction): CompanionState {
     const { category, action, itemId } = input;
+    if (category === 'pair') {
+      const item = PAIR_CATALOG.find(entry => entry.species === itemId);
+      if (!item) throw new DomainValidationError('Unknown shop item');
+      if (action !== 'unlock' && action !== 'equip') throw new DomainValidationError('Unknown shop action');
+      const paired = state.pairedSpecies.includes(item.species);
+      if (action === 'equip' && !paired) throw new DomainValidationError('Item is not unlocked');
+      if (!state.unlockedSpecies.includes(item.species)) throw new DomainValidationError('Unlock species before adopting a mate');
+      if (!paired && state.shells < item.costShells) throw new DomainValidationError('Not enough shells');
+      return { ...state, activeSpecies: item.species, shells: state.shells - (paired ? 0 : item.costShells),
+        pairedSpecies: paired ? [...state.pairedSpecies] : [...state.pairedSpecies, item.species] };
+    }
     const catalog = category === 'species' ? SPECIES_CATALOG : category === 'habitat' ? HABITAT_CATALOG : category === 'accessory' ? ACCESSORIES : [];
     const item = catalog.find(entry => entry.id === itemId);
     if (!item) throw new DomainValidationError('Unknown shop item');
@@ -89,6 +108,8 @@ export class OttiCompanion {
     return {
       name: 'Otti', species: state.activeSpecies, mood, level: 1 + Math.floor(state.totalEarnedShells / 40),
       unlockedSpecies: [...state.unlockedSpecies], speciesCatalog: catalogView(SPECIES_CATALOG, state.unlockedSpecies, state.activeSpecies),
+      pairedSpecies: [...state.pairedSpecies], pairCatalog: PAIR_CATALOG.map(item => ({ ...item,
+        speciesUnlocked: state.unlockedSpecies.includes(item.species), paired: state.pairedSpecies.includes(item.species) })),
       activeHabitat: state.activeHabitat, unlockedHabitats: [...state.unlockedHabitats], habitatCatalog: catalogView(HABITAT_CATALOG, state.unlockedHabitats, state.activeHabitat),
       xp: state.totalEarnedShells % 40, nextLevelXp: 40, shells: state.shells,
       equippedAccessory: state.equippedAccessory, unlockedAccessories: [...state.unlockedAccessories],
