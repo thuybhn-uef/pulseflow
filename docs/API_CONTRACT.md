@@ -394,6 +394,36 @@ Người dùng có thể mua thêm **1 thú cưng thứ 2 cùng loài** để th
   - Khách (`isGuest === true`) gọi `POST /bff/v1/companion/shop` vẫn nhận `401 UNAUTHORIZED` như V8 (Khách vẫn được xem thử cặp đôi 3D trong Cửa hàng).
   - Merge Guest → User hợp nhất `pairedSpecies` bằng phép hợp (union).
 
+---
+
+## 9. Hợp đồng V12: Chống Spam (Rate Limit), Tự Dọn Rác Dữ Liệu (TTL) & Xóa Tài Khoản chuẩn App Store
+
+### 9.1. Rate Limiting chống spam ghi DB (trên mọi `/bff/v1/*` trừ `/health`)
+- Áp dụng bộ giới hạn cửa sổ cố định/trượt theo cặp `(bucket, clientIp, sessionScope)` với 3 mức mặc định (cấu hình được qua biến môi trường):
+  - **Auth/OTP** (`POST /bff/v1/auth/(register|login|verify-email|resend-verification|forgot-password|reset-password)`): `15 req / phút` (`RATE_LIMIT_AUTH_MAX`)
+  - **Write** (`POST | PATCH | DELETE` trên `/bff/v1/*` còn lại): `60 req / phút` (`RATE_LIMIT_WRITE_MAX`)
+  - **Read** (`GET /bff/v1/*` trừ `/health`): `180 req / phút` (`RATE_LIMIT_READ_MAX`)
+- Gắn response header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+- Khi vượt giới hạn: trả **`429 RATE_LIMITED`** theo đúng error envelope kèm header `Retry-After` (giây) và `details: [{ retryAfterSec }]`.
+- Trong `buildApp(options)`: hỗ trợ `rateLimit?: boolean | Partial<RateLimitConfig>` (mặc định bật khi chạy thực tế, mặc định tắt khi `databasePath === ':memory:'` để không ảnh hưởng bộ test cũ trừ khi test bật tường minh).
+
+### 9.2. Job Tự Dọn Rác & Chống Phình Data (`SqliteDataMaintenance`)
+- Chạy định kỳ mỗi `6 giờ` (và 1 lần sau khởi động) khi dùng SQLite file (tắt timer khi `:memory:`, hủy sạch khi `app.close()`):
+  1. Xóa bản ghi `email_otps` đã hết hạn hoặc đã dùng quá `24 giờ`.
+  2. Xóa toàn bộ dữ liệu khách vãng lai (`user_id LIKE 'guest:%'`) không có hoạt động nào trong `14 ngày` gần nhất (`GUEST_RETENTION_DAYS`, mặc định `14`) trên toàn bộ 8 bảng (`intakes`, `eye_breaks`, `focus_sessions`, `daily_tasks`, `daily_shell_caps`, `companions`, `settings`, `user_progression`).
+  3. Cắt gọn JSON theo ngày trong `companions.daily_rewards` và `user_progression.claimed_quests_json` chỉ giữ tối đa `30 ngày` gần nhất (`JSON_HISTORY_DAYS`, mặc định `30`).
+  4. Chạy `PRAGMA wal_checkpoint(PASSIVE)` nhẹ nhàng để tránh file `-wal` phình lớn.
+
+### 9.3. Endpoint MỚI chuẩn Apple App Store Guideline 5.1.1(v)
+25. **`DELETE /bff/v1/auth/account`** *(yêu cầu đăng nhập thành viên — Khách trả `401 UNAUTHORIZED`)*
+    - Xóa vĩnh viễn tài khoản thành viên hiện tại cùng toàn bộ dữ liệu liên quan trong 1 transaction (`intakes`, `eye_breaks`, `focus_sessions`, `daily_tasks`, `daily_shell_caps`, `companions`, `settings`, `user_progression`, `email_otps` theo email, `oauth_accounts`, `users`).
+    - Xóa cookie phiên `pf_session` (`Max-Age=0`).
+    - Response `200`: `{ deleted: true }`
+
+### 9.4. Sẵn sàng chuyển PostgreSQL cho Cloud / App Store
+- Cung cấp tệp DDL chuẩn `backend/db/postgres-schema.sql` tương ứng đầy đủ 8 migrations & indexes để triển khai lên Supabase / Neon / Render PostgreSQL khi vượt quy mô 1 máy chủ SQLite.
+
+
 
 
 

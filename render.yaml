@@ -13,8 +13,18 @@ services:
         value: production
       - key: PORT
         value: "3001"
+      # Production / App Store: attach a Render Persistent Disk mounted at /var/data
+      # and change DATABASE_PATH to /var/data/pulseflow.sqlite (or migrate to PostgreSQL using backend/db/postgres-schema.sql).
       - key: DATABASE_PATH
         value: /tmp/pulseflow.sqlite
+      - key: RATE_LIMIT_AUTH_MAX
+        value: "15"
+      - key: RATE_LIMIT_WRITE_MAX
+        value: "60"
+      - key: RATE_LIMIT_READ_MAX
+        value: "180"
+      - key: GUEST_RETENTION_DAYS
+        value: "14"
       - key: AUTH_SESSION_SECRET
         generateValue: true
       - key: PUBLIC_APP_URL
