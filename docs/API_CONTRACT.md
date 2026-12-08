@@ -296,5 +296,9 @@ export interface ProgressionViewModel {
 22. **`POST /bff/v1/streak/freeze/buy`** *(yêu cầu đăng nhập)*
     - Trừ `30 🐚` vỏ sò để mua `1` Khiên bảo vệ chuỗi (tối đa `3` Khiên; quá 3 trả `400 VALIDATION_ERROR`, thiếu vỏ sò trả `400 VALIDATION_ERROR "Not enough shells"`).
     - Response `200`: `{ streakFreezes: number, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
+23. **`POST /bff/v1/quests/:id/claim`** *(dùng được cho cả Khách & Thành viên)*
+    - Nhận thưởng vỏ sò bổ sung cho nhiệm vụ hằng ngày đã hoàn thành (`hydration`, `focus`, `wellness`; riêng `checkin` nhận thưởng trực tiếp qua `POST /checkin` và tự đánh dấu `claimed: true`).
+    - Idempotent: nếu đã nhận trong ngày trả `alreadyClaimed: true, shellsEarned: 0`; nếu nhiệm vụ chưa hoàn thành trả `400 VALIDATION_ERROR`.
+    - Response `200`: `{ questId: QuestId, alreadyClaimed: boolean, shellsEarned: number, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
 
 
