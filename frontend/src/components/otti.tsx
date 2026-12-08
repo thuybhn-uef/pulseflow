@@ -35,11 +35,11 @@ const fill = { transformBox: "fill-box", transformOrigin: "center" } as const;
 type Bi = { vi: string; en: string };
 export const SPECIES_ORDER: CompanionSpecies[] = ["sea_otter", "capybara", "axolotl", "seal", "penguin"];
 export const SPECIES_INFO: Record<CompanionSpecies, { name: string; kind: Bi; tagline: Bi; cost: number }> = {
-  sea_otter: { name: "Otti", kind: { vi: "Rái cá biển", en: "Sea otter" }, tagline: { vi: "Vui tính, mê lặn ngụp", en: "Playful diver, loves a splash" }, cost: 0 },
-  capybara: { name: "Capi", kind: { vi: "Chuột lang nước", en: "Capybara" }, tagline: { vi: "Chill như suối nóng, đội quả quýt", en: "Zen onsen vibes, tangerine hat" }, cost: 45 },
-  axolotl: { name: "Loti", kind: { vi: "Kỳ nhông nước hồng", en: "Axolotl" }, tagline: { vi: "Cười tươi, mang hồng phấp phới", en: "Big smile, wiggly pink gills" }, cost: 60 },
-  seal: { name: "Mochi", kind: { vi: "Hải cẩu tròn", en: "Baby seal" }, tagline: { vi: "Tròn ủm, má hồng, quẫy vây", en: "Round, rosy & paddly" }, cost: 75 },
-  penguin: { name: "Pino", kind: { vi: "Chim cánh cụt nhỏ", en: "Baby penguin" }, tagline: { vi: "Lạch bạch, vỗ cánh cổ vũ", en: "Waddly little cheerleader" }, cost: 90 },
+  sea_otter: { name: "Otti", kind: { vi: "Rái cá biển", en: "Sea otter" }, tagline: { vi: "Mê lặn ngụp · khăn thủy thủ xanh ngọc, mặt sò vàng", en: "Playful diver · teal sailor neckerchief & gold scallop" }, cost: 0 },
+  capybara: { name: "Capi", kind: { vi: "Chuột lang nước", en: "Capybara" }, tagline: { vi: "Chill suối nóng · khăn tắm Onsen, quả yuzu, khăn cổ xanh lá", en: "Zen onsen · towel & yuzu hat, sage neck wrap" }, cost: 45 },
+  axolotl: { name: "Loti", kind: { vi: "Kỳ nhông nước hồng", en: "Axolotl" }, tagline: { vi: "Cười tươi · vương miện sao biển, chuỗi ngọc trai", en: "Big smile · starfish tiara & pearl necklace" }, cost: 60 },
+  seal: { name: "Mochi", kind: { vi: "Hải cẩu tròn", en: "Baby seal" }, tagline: { vi: "Tròn ủm · mũ len xanh pom-pom, khăn len sọc", en: "Round & rosy · pom-pom beanie & striped scarf" }, cost: 75 },
+  penguin: { name: "Pino", kind: { vi: "Chim cánh cụt nhỏ", en: "Baby penguin" }, tagline: { vi: "Lạch bạch · nơ đỏ, mũ nồi thủy thủ mỏ neo vàng", en: "Waddly · crimson bow tie & anchor sailor beret" }, cost: 90 },
 };
 export const HABITAT_ORDER: HabitatId[] = ["sunlit_cove", "onsen_bamboo", "coral_reef", "koi_pond", "aurora_lagoon"];
 export const HABITAT_INFO: Record<HabitatId, { name: Bi; tagline: Bi; cost: number }> = {

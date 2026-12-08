@@ -123,7 +123,8 @@ export type Rig = {
   acc: THREE.Group;
   float: THREE.Group;
   cup: THREE.Group;
-  topper: THREE.Group | null;
+  /** Species' built-in signature headwear; hidden while a shop headwear is equipped. */
+  signatureHat: THREE.Group;
   gills: THREE.Group[];
   pearls: THREE.Group | null;
   baseEye: number;
@@ -155,7 +156,6 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
   const tailBase = grp(hips);
   const tailTip = grp(tailBase);
   const gills: THREE.Group[] = [];
-  let topper: THREE.Group | null = null;
 
   // the mate wears a warmer honey-cream coat so the pair is easy to tell apart
   const honey = new THREE.Color("#F3C98B");
@@ -194,93 +194,170 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
     add(tailTip, S, mat, [0, -tipLen / 2, 0], [tipW, tipLen / 2 + 0.02, th * 0.85]);
   };
 
+  /** Built-in signature headwear (+ the mate's blossom): hidden when a shop headwear is equipped, so nothing clips. */
+  const signatureHat = grp(head);
+  /** Snug neck piece (scarf / collar / necklace) hugging the top of the chest; `stripe` adds knitted bands. */
+  const collar = (y: number, rx: number, rz: number, tube: number, mat: THREE.Material, stripe?: THREE.Material, n = 8) => {
+    const g = grp(chest, [0, y, 0]);
+    g.scale.set(1, 1, rz / rx);
+    add(g, new THREE.TorusGeometry(rx, tube, 14, 44), mat, [0, 0, 0], [1, 1, 1], [HALF_PI, 0, 0]);
+    if (stripe) {
+      const arc = new THREE.TorusGeometry(rx, tube * 1.05, 14, 6, Math.PI / n);
+      for (let k = 0; k < n; k++) add(g, arc, stripe, [0, 0, 0], [1, 1, 1], [HALF_PI, 0, (k / n) * Math.PI * 2]);
+    }
+    return g;
+  };
+  const blush = (x: number, y: number, z: number, s: V3, mat: THREE.Material = blushMat) => {
+    for (const k of [-1, 1]) add(head, S, mat, [k * x, y, z], s).castShadow = false;
+  };
+
   let d: Dims;
   let baseEye = 1;
   let sitH = 0.63, walkH = 0.5, front = 0.37;
   switch (species) {
     case "capybara": {
-      const coat = fur("#B9824F"), dark = fur("#8E5E35"), snout = fur("#A06C40", 0.72), belly = fur("#CFA06E");
-      add(hips, S, coat, [0, -0.2, 0], [0.5, 0.5, 0.48]);
-      add(chest, S, coat, [0, 0.2, 0], [0.48, 0.48, 0.46]);
-      add(chest, S, belly, [0, 0.02, 0.2], [0.38, 0.42, 0.3]);
+      // two-tone caramel coat, wide cinnamon muzzle, zen half-closed eyes, chunky padded feet
+      const coat = fur("#B47C4A"), dark = fur("#73492A", 0.75), snout = fur("#8C5A35", 0.72), belly = fur("#D8AD7C", 0.75);
+      add(hips, S, coat, [0, -0.2, 0], [0.53, 0.52, 0.5]);
+      add(chest, S, coat, [0, 0.2, 0], [0.5, 0.5, 0.48]);
+      add(chest, S, belly, [0, 0, 0.22], [0.4, 0.46, 0.3]);
+      add(hips, S, belly, [0, -0.2, 0.22], [0.4, 0.4, 0.3]);
       setHead(0.86, 0.1);
-      add(head, new RoundedBoxGeometry(0.7, 0.58, 0.76, 4, 0.22), coat);
-      add(head, new RoundedBoxGeometry(0.54, 0.38, 0.3, 4, 0.13), snout, [0, -0.09, 0.32]);
-      for (const s of [-1, 1]) add(head, S, gloss("#2A1A10"), [s * 0.09, -0.02, 0.47], [0.032, 0.02, 0.02]);
-      eyes.position.set(0, 0.09, 0.33);
-      eye(-0.24, 0.05);
-      eye(0.24, 0.05);
-      baseEye = 0.55; // calm zen squint
-      for (const s of [-1, 1]) add(ears, S, dark, [s * 0.27, 0.27, -0.2], [0.07, 0.08, 0.045]);
-      topper = grp(head, [0, 0.27, -0.02]);
-      add(topper, S, gloss("#FF8A1F", { roughness: 0.28 }), [0, 0.15, 0], [0.18, 0.15, 0.18]);
-      add(topper, new THREE.CylinderGeometry(0.014, 0.018, 0.06, 6), clay("#5B3A1E"), [0, 0.32, 0]);
-      add(topper, S, clay("#3FAE5A", 0.45), [0.08, 0.33, 0], [0.09, 0.02, 0.045], [0, 0.3, 0.5]);
-      paw(frontLeftPaw, dark, [-0.33, 0.12, 0.28], [0.11, 0.12, 0.12], -1);
-      paw(frontRightPaw, dark, [0.33, 0.12, 0.28], [0.11, 0.12, 0.12], 1);
-      foot(backLeftFoot, dark, [-0.27, -0.6, 0.12], [0.11, 0.12, 0.06]);
-      foot(backRightFoot, dark, [0.27, -0.6, 0.12], [0.11, 0.12, 0.06]);
+      add(head, new RoundedBoxGeometry(0.72, 0.6, 0.8, 5, 0.25), coat);
+      add(head, new RoundedBoxGeometry(0.6, 0.4, 0.34, 5, 0.16), snout, [0, -0.1, 0.33]);
+      for (const s of [-1, 1]) add(head, S, coat, [s * 0.28, -0.12, 0.2], [0.15, 0.14, 0.13]);
+      add(head, new RoundedBoxGeometry(0.24, 0.08, 0.07, 3, 0.03), gloss("#2A1A10"), [0, 0.02, 0.5]);
+      for (const s of [-1, 1]) add(head, S, clay("#1A0F08", 0.6), [s * 0.07, 0.0, 0.535], [0.028, 0.016, 0.012]).castShadow = false;
+      add(head, new THREE.TorusGeometry(0.06, 0.009, 6, 16, Math.PI), clay("#3A2414", 0.6), [0, -0.1, 0.5], [1, 0.7, 1], [0, 0, Math.PI]);
+      eyes.position.set(0, 0.1, 0.36);
+      eye(-0.25, 0.05);
+      eye(0.25, 0.05);
+      baseEye = 0.5; // serene zen squint
+      for (const s of [-1, 1]) {
+        add(ears, S, dark, [s * 0.27, 0.29, -0.18], [0.075, 0.085, 0.05]);
+        add(ears, S, clay("#E5A58A", 0.8), [s * 0.27, 0.29, -0.15], [0.04, 0.05, 0.02]).castShadow = false;
+      }
+      blush(0.3, -0.06, 0.34, [0.07, 0.04, 0.03]);
+      const pad = clay("#F0C9A8", 0.85);
+      for (const [g, x, y, z] of [[frontLeftPaw, -0.32, 0.1, 0.27], [frontRightPaw, 0.32, 0.1, 0.27]] as const) {
+        paw(g, dark, [x, y, z], [0.12, 0.13, 0.13], 0);
+        add(g, S, pad, [0, -0.24, 0.05], [0.08, 0.03, 0.07]).castShadow = false;
+      }
+      foot(backLeftFoot, dark, [-0.28, -0.6, 0.12], [0.12, 0.12, 0.07]);
+      foot(backRightFoot, dark, [0.28, -0.6, 0.12], [0.12, 0.12, 0.07]);
       tail(dark, [0, -0.62, -0.22], 0.12, 0.07, 0.06, 0.08, 0.05);
-      d = { headR: 0.38, eyeX: 0.24, eyeY: 0.09, eyeZ: 0.33, hatY: 0.28, waistY: -0.12, waistR: 0.54 };
+      // signature: folded cream onsen towel + glossy yuzu, and a sage-green onsen neck wrap
+      const towel = clay("#FFF6E6", 0.85), towelBand = clay("#E9D5B5", 0.85);
+      add(signatureHat, new RoundedBoxGeometry(0.44, 0.09, 0.36, 3, 0.04), towel, [0, 0.33, -0.02], [1, 1, 1], [0, 0.12, 0]);
+      add(signatureHat, new RoundedBoxGeometry(0.4, 0.075, 0.32, 3, 0.035), towel, [0.01, 0.405, -0.02], [1, 1, 1], [0, 0.18, 0]);
+      add(signatureHat, new RoundedBoxGeometry(0.405, 0.022, 0.08, 2, 0.01), towelBand, [0.01, 0.405, 0.08], [1, 1, 1], [0, 0.18, 0]);
+      const yuzu = grp(signatureHat, [0.02, 0.44, -0.02]);
+      add(yuzu, S, gloss("#FF8A1F", { roughness: 0.28 }), [0, 0.13, 0], [0.15, 0.13, 0.15]);
+      add(yuzu, new THREE.CylinderGeometry(0.012, 0.016, 0.05, 6), clay("#5B3A1E"), [0, 0.28, 0]);
+      add(yuzu, S, clay("#3FAE5A", 0.45), [0.07, 0.28, 0], [0.08, 0.018, 0.04], [0, 0.3, 0.5]);
+      const sage = clay("#9CBF8E", 0.85);
+      collar(0.5, 0.39, 0.38, 0.07, sage);
+      add(chest, S, sage, [0.2, 0.47, 0.38], [0.07, 0.06, 0.06]);
+      for (const k of [0, 1]) add(chest, new RoundedBoxGeometry(0.08, 0.2, 0.035, 2, 0.015), sage, [0.2 + k * 0.06, 0.36, 0.44 - k * 0.02], [1, 1, 1], [-0.2, 0, 0.15 + k * 0.2]);
+      d = { headR: 0.38, eyeX: 0.25, eyeY: 0.1, eyeZ: 0.36, hatY: 0.28, waistY: -0.12, waistR: 0.55 };
       sitH = 0.7;
       walkH = 0.6;
       front = 0.5;
       break;
     }
     case "axolotl": {
-      const pink = fur("#F7B8C8", 0.6), belly = fur("#FCD9E2", 0.7), gillMat = fur("#EC6F8E", 0.55);
-      add(hips, S, pink, [0, -0.17, 0], [0.44, 0.48, 0.42]);
-      add(chest, S, pink, [0, 0.2, 0], [0.45, 0.46, 0.43]);
+      // pearlescent pink body, creamy tummy, translucent ruffled crest into a ribbon fin tail, 6 feathery gills
+      const pink = new THREE.MeshPhysicalMaterial({ color: tint("#F8B4C8"), roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.3, sheen: 1, sheenColor: new THREE.Color("#FFFFFF") });
+      const belly = fur("#FFE3EA", 0.7), gillMat = fur("#F0607F", 0.5);
+      const fin = new THREE.MeshPhysicalMaterial({ color: tint("#F9A9C0"), roughness: 0.3, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+      add(hips, S, pink, [0, -0.17, 0], [0.42, 0.5, 0.4]);
+      add(chest, S, pink, [0, 0.2, 0], [0.44, 0.47, 0.42]);
       add(chest, S, belly, [0, 0, 0.18], [0.34, 0.5, 0.3]);
+      add(hips, S, belly, [0, -0.15, 0.17], [0.32, 0.42, 0.28]);
+      // ruffled dorsal crest running down the spine
+      for (const [g, y, z, h] of [[chest, 0.36, -0.36, 0.14], [chest, 0.1, -0.42, 0.18], [hips, -0.15, -0.4, 0.18], [hips, -0.45, -0.3, 0.16]] as const)
+        add(g, S, fin, [0, y, z], [0.02, h, 0.1]).castShadow = false;
       setHead(0.8, 0.05);
-      add(head, S, pink, [0, 0, 0], [0.62, 0.44, 0.48]);
-      const frond = new THREE.CylinderGeometry(0.03, 0.045, 0.34, 8);
+      add(head, S, pink, [0, 0, 0], [0.64, 0.44, 0.5]);
+      add(head, S, belly, [0, -0.16, 0.12], [0.48, 0.22, 0.36]);
+      const frond = new THREE.CylinderGeometry(0.026, 0.042, 0.38, 8);
       for (const side of [-1, 1]) {
         const base = grp(head, [side * 0.5, 0.08, -0.06]);
         [-1, 0, 1].forEach((k) => {
           const g = grp(base);
           g.rotation.z = -side * (1.05 + k * 0.45);
-          add(g, frond, gillMat, [0, 0.17, 0]);
-          for (const y of [0.1, 0.2, 0.3]) for (const sx of [-1, 1]) add(g, S, gillMat, [sx * 0.045, y, 0], [0.04, 0.025, 0.03]);
+          add(g, frond, gillMat, [0, 0.19, 0]);
+          add(g, S, gillMat, [0, 0.39, 0], [0.035, 0.035, 0.035]);
+          for (const y of [0.1, 0.18, 0.26, 0.34]) for (const sx of [-1, 1]) add(g, S, gillMat, [sx * 0.05, y, 0], [0.05, 0.02, 0.028], [0, 0, sx * -0.5]).castShadow = false;
           gills.push(g);
         });
       }
-      eyes.position.set(0, 0.08, 0.4);
-      eye(-0.3, 0.065);
-      eye(0.3, 0.065);
-      add(head, new THREE.TorusGeometry(0.11, 0.016, 8, 24, Math.PI), clay("#7A2E44", 0.5), [0, -0.08, 0.45], [1, 1, 1], [0, 0, Math.PI]);
-      for (const s of [-1, 1]) add(head, S, blushMat, [s * 0.4, -0.1, 0.3], [0.08, 0.05, 0.04]);
+      eyes.position.set(0, 0.08, 0.42);
+      eye(-0.3, 0.07);
+      eye(0.3, 0.07);
+      add(head, new THREE.TorusGeometry(0.12, 0.016, 8, 24, Math.PI), clay("#7A2E44", 0.5), [0, -0.08, 0.46], [1, 1, 1], [0, 0, Math.PI]);
+      blush(0.4, -0.1, 0.3, [0.08, 0.05, 0.04]);
       paw(frontLeftPaw, pink, [-0.36, 0.15, 0.2], [0.09, 0.12, 0.09], -1);
       paw(frontRightPaw, pink, [0.36, 0.15, 0.2], [0.09, 0.12, 0.09], 1);
       foot(backLeftFoot, pink, [-0.3, -0.5, 0.08], [0.09, 0.12, 0.045]);
       foot(backRightFoot, pink, [0.3, -0.5, 0.08], [0.09, 0.12, 0.045]);
-      // laterally flattened fin tail
-      const fin = new THREE.MeshPhysicalMaterial({ color: tint("#F59AB4"), roughness: 0.35, transparent: true, opacity: 0.78 });
-      tail(fin, [0, -0.55, -0.08], 0.45, 0.06, 0.22, 0.4, 0.045);
-      d = { headR: 0.55, eyeX: 0.3, eyeY: 0.08, eyeZ: 0.4, hatY: 0.36, waistY: -0.1, waistR: 0.48 };
+      tail(fin, [0, -0.58, -0.08], 0.55, 0.05, 0.28, 0.5, 0.035);
+      // signature: golden-coral starfish & pearl tiara + an iridescent pearl necklace
+      const gold = new THREE.MeshStandardMaterial({ color: "#F2C14E", metalness: 0.75, roughness: 0.25 });
+      const pearl = new THREE.MeshPhysicalMaterial({ color: "#FFF8F2", roughness: 0.15, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.3 });
+      const tiara = grp(signatureHat, [0, 0.3, 0.12]);
+      tiara.rotation.x = -0.35;
+      add(tiara, new THREE.TorusGeometry(0.26, 0.014, 8, 32, Math.PI), gold);
+      for (let k = 1; k < 6; k++) if (k !== 3) add(tiara, S, pearl, [Math.cos((k / 6) * Math.PI) * 0.26, Math.sin((k / 6) * Math.PI) * 0.26 + 0.03, 0], [0.032, 0.032, 0.032]);
+      add(tiara, starGeometry(0.11, 0.05, 0.02), gloss("#FFA36B", { roughness: 0.3 }), [0, 0.3, 0.01], [1, 1, 1]);
+      add(tiara, S, pearl, [0, 0.3, 0.045], [0.025, 0.025, 0.025]);
+      const lace = grp(chest, [0, 0.38, 0]);
+      for (let k = 0; k < 18; k++) {
+        const a = (k / 18) * Math.PI * 2;
+        add(lace, S, pearl, [Math.sin(a) * 0.42, -0.04 * Math.cos(a), Math.cos(a) * 0.41], [0.035, 0.035, 0.035]);
+      }
+      d = { headR: 0.55, eyeX: 0.3, eyeY: 0.08, eyeZ: 0.42, hatY: 0.36, waistY: -0.1, waistR: 0.48 };
       sitH = 0.64;
       walkH = 0.52;
       front = 0.45;
       break;
     }
     case "seal": {
-      const white = fur("#F4F1EA", 0.72), grey = fur("#C3C8CF", 0.62);
-      add(hips, S, white, [0, -0.2, 0], [0.55, 0.56, 0.5]);
-      add(chest, S, white, [0, 0.24, 0], [0.5, 0.5, 0.47]);
+      // plump snowy harbor seal: velvety cheeks, heart nose, grey-tipped flippers, twin webbed rear flippers
+      const white = fur("#F6F2EA", 0.72), snow = fur("#FFFFFF", 0.78), grey = fur("#B8C0CA", 0.62);
+      add(hips, S, white, [0, -0.22, 0], [0.56, 0.6, 0.52]);
+      add(hips, S, white, [0, -0.62, -0.06], [0.34, 0.32, 0.3]);
+      add(chest, S, white, [0, 0.22, 0], [0.52, 0.52, 0.49]);
+      add(chest, S, snow, [0, 0, 0.2], [0.42, 0.55, 0.34]);
       setHead(0.88, 0.06);
       add(head, S, white, [0, 0, 0], [0.5, 0.47, 0.47]);
-      add(head, S, white, [0, -0.13, 0.36], [0.18, 0.12, 0.12]);
-      add(head, S, gloss("#2B2626"), [0, -0.05, 0.47], [0.06, 0.045, 0.04]);
-      for (const s of [-1, 1]) add(head, S, blushMat, [s * 0.28, -0.1, 0.33], [0.09, 0.06, 0.04]);
-      whiskers(clay("#9AA1AA"), -0.13, 0.38, 0.24);
+      for (const s of [-1, 1]) add(head, S, snow, [s * 0.09, -0.13, 0.36], [0.12, 0.09, 0.1]);
+      add(head, heartGeometry(), gloss("#2B2626"), [0, -0.05, 0.47], [0.14, 0.12, 0.12]);
+      blush(0.28, -0.1, 0.33, [0.09, 0.06, 0.04], new THREE.MeshStandardMaterial({ color: "#FFB8A0", roughness: 0.8, transparent: true, opacity: 0.8 }));
+      whiskers(clay("#9AA1AA"), -0.13, 0.4, 0.24);
       eyes.position.set(0, 0.08, 0.38);
-      eye(-0.18, 0.08);
-      eye(0.18, 0.08);
-      paw(frontLeftPaw, grey, [-0.46, 0.14, 0.14], [0.11, 0.22, 0.06], -1, 0.3);
-      paw(frontRightPaw, grey, [0.46, 0.14, 0.14], [0.11, 0.22, 0.06], 1, 0.3);
-      foot(backLeftFoot, grey, [-0.15, -0.66, -0.12], [0.13, 0.2, 0.04], false);
-      foot(backRightFoot, grey, [0.15, -0.66, -0.12], [0.13, 0.2, 0.04], false);
-      tail(white, [0, -0.7, -0.16], 0.1, 0.08, 0.06, 0.06, 0.05);
+      eye(-0.18, 0.09);
+      eye(0.18, 0.09);
+      for (const [g, x] of [[frontLeftPaw, -0.46], [frontRightPaw, 0.46]] as const) {
+        paw(g, white, [x, 0.14, 0.14], [0.11, 0.22, 0.06], Math.sign(x), 0.3);
+        add(g, S, grey, [Math.sign(x) * 0.05, -0.36, 0], [0.085, 0.08, 0.05]);
+      }
+      foot(backLeftFoot, grey, [-0.13, -0.84, -0.1], [0.14, 0.2, 0.035]);
+      foot(backRightFoot, grey, [0.13, -0.84, -0.1], [0.14, 0.2, 0.035]);
+      tail(white, [0, -0.78, -0.18], 0.1, 0.08, 0.06, 0.06, 0.05);
+      // signature: sky-blue knitted beanie with ribbed cuff & pom-pom, plus a striped winter scarf
+      const knit = clay("#7EC8F0", 0.9), creamKnit = clay("#FFF6E6", 0.9);
+      add(signatureHat, new THREE.SphereGeometry(1, 32, 14, 0, Math.PI * 2, 0, HALF_PI), knit, [0, 0.22, -0.01], [0.49, 0.3, 0.47]);
+      for (const y of [0.22, 0.27]) add(signatureHat, new THREE.TorusGeometry(0.44, 0.03, 10, 40), creamKnit, [0, y, -0.01], [1, 1, 1], [HALF_PI, 0, 0]);
+      add(signatureHat, S, creamKnit, [0, 0.55, -0.02], [0.1, 0.1, 0.1]);
+      for (let k = 0; k < 6; k++) add(signatureHat, S, creamKnit, [0.06 * Math.cos(k), 0.56 + 0.03 * Math.sin(k * 2), 0.06 * Math.sin(k)], [0.05, 0.05, 0.05]);
+      collar(0.46, 0.5, 0.47, 0.075, knit, creamKnit, 8);
+      for (const k of [0, 1]) {
+        const end = grp(chest, [0.22 + k * 0.08, 0.42, 0.44 - k * 0.03]);
+        end.rotation.set(-0.25, 0, 0.12 + k * 0.18);
+        add(end, new RoundedBoxGeometry(0.13, 0.3, 0.04, 2, 0.018), knit, [0, -0.15, 0]);
+        for (const y of [-0.08, -0.2]) add(end, new RoundedBoxGeometry(0.135, 0.04, 0.045, 2, 0.015), creamKnit, [0, y, 0]);
+      }
       d = { headR: 0.5, eyeX: 0.18, eyeY: 0.08, eyeZ: 0.38, hatY: 0.42, waistY: -0.1, waistR: 0.58 };
       sitH = 0.74;
       walkH = 0.54;
@@ -288,23 +365,41 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
       break;
     }
     case "penguin": {
-      const navy = fur("#2F3A52", 0.42), white = fur("#FBFBF8", 0.65), orange = gloss("#FF9A2E", { roughness: 0.3 });
+      // sleek baby emperor: navy-slate plumage, teardrop belly, golden neck blush, coral beak, orange webbed feet
+      const navy = fur("#2E3B55", 0.42), white = fur("#FBFBF8", 0.65), orange = gloss("#FF9A2E", { roughness: 0.3 }), butter = fur("#FFD27A", 0.6);
       add(hips, S, navy, [0, -0.2, 0], [0.52, 0.56, 0.48]);
       add(chest, S, navy, [0, 0.24, 0], [0.48, 0.52, 0.46]);
       add(chest, S, white, [0, 0.02, 0.16], [0.4, 0.62, 0.36]);
+      add(hips, S, white, [0, -0.22, 0.17], [0.38, 0.42, 0.33]);
+      for (const s of [-1, 1]) add(chest, S, butter, [s * 0.3, 0.5, 0.24], [0.12, 0.15, 0.09]);
       setHead(0.92, 0.04);
       add(head, S, navy, [0, 0, 0], [0.46, 0.44, 0.44]);
       add(head, S, white, [0, -0.04, 0.16], [0.36, 0.32, 0.32]);
-      add(head, new THREE.ConeGeometry(0.08, 0.2, 18), orange, [0, -0.07, 0.55], [1, 1, 0.8], [HALF_PI, 0, 0]);
-      for (const s of [-1, 1]) add(head, S, blushMat, [s * 0.22, -0.13, 0.4], [0.07, 0.045, 0.03]);
+      const beak = gloss("#FF8A4C", { roughness: 0.3 });
+      add(head, new THREE.ConeGeometry(0.08, 0.2, 18), beak, [0, -0.06, 0.55], [1, 1, 0.75], [HALF_PI, 0, 0]);
+      add(head, new THREE.ConeGeometry(0.06, 0.15, 18), beak, [0, -0.1, 0.52], [1, 1, 0.6], [HALF_PI + 0.25, 0, 0]);
+      blush(0.22, -0.13, 0.4, [0.07, 0.045, 0.03]);
       eyes.position.set(0, 0.06, 0.43);
       eye(-0.14, 0.06);
       eye(0.14, 0.06);
-      paw(frontLeftPaw, navy, [-0.5, 0.32, 0], [0.09, 0.3, 0.18], -1, 0.2);
-      paw(frontRightPaw, navy, [0.5, 0.32, 0], [0.09, 0.3, 0.18], 1, 0.2);
+      paw(frontLeftPaw, navy, [-0.5, 0.32, 0], [0.08, 0.32, 0.17], -1, 0.2);
+      paw(frontRightPaw, navy, [0.5, 0.32, 0], [0.08, 0.32, 0.17], 1, 0.2);
       foot(backLeftFoot, orange, [-0.18, -0.68, 0.12], [0.12, 0.14, 0.045]);
       foot(backRightFoot, orange, [0.18, -0.68, 0.12], [0.12, 0.14, 0.045]);
       tail(navy, [0, -0.62, -0.32], 0.14, 0.1, 0.05, 0.08, 0.07);
+      // signature: crimson satin bow tie + mini navy sailor beret with a gold anchor button
+      const satin = gloss("#D7263D", { roughness: 0.22 });
+      for (const s of [-1, 1]) add(chest, new THREE.ConeGeometry(0.075, 0.14, 4), satin, [s * 0.075, 0.52, 0.42], [1, 1, 0.45], [0, 0, s * HALF_PI]);
+      add(chest, S, satin, [0, 0.52, 0.43], [0.035, 0.035, 0.03]);
+      const beret = grp(signatureHat, [0.04, 0.42, -0.02]);
+      beret.rotation.z = -0.2;
+      add(beret, S, clay("#1F2A44", 0.7), [0, 0, 0], [0.38, 0.1, 0.36]);
+      add(beret, new THREE.TorusGeometry(0.29, 0.03, 8, 36), clay("#2E3B55", 0.6), [0, -0.07, 0], [1, 1, 1], [HALF_PI, 0, 0]);
+      add(beret, S, clay("#1F2A44", 0.7), [0, 0.1, 0], [0.04, 0.03, 0.04]);
+      const goldBtn = new THREE.MeshStandardMaterial({ color: "#F2C14E", metalness: 0.8, roughness: 0.25 });
+      add(beret, new THREE.CylinderGeometry(0.04, 0.04, 0.015, 18), goldBtn, [0, -0.02, 0.36], [1, 1, 1], [HALF_PI, 0, 0]);
+      add(beret, new THREE.BoxGeometry(0.008, 0.045, 0.01), clay("#1F2A44"), [0, -0.02, 0.372]);
+      add(beret, new THREE.BoxGeometry(0.035, 0.008, 0.01), clay("#1F2A44"), [0, -0.005, 0.372]);
       d = { headR: 0.46, eyeX: 0.14, eyeY: 0.06, eyeZ: 0.42, hatY: 0.38, waistY: -0.1, waistR: 0.56 };
       sitH = 0.78;
       walkH = 0.56;
@@ -334,6 +429,14 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
       foot(backLeftFoot, dark, [-0.2, -0.55, 0.05], [0.11, 0.17, 0.045]);
       foot(backRightFoot, dark, [0.2, -0.55, 0.05], [0.11, 0.17, 0.045]);
       tail(dark, [0, -0.5, -0.14], 0.34, 0.13, 0.06, 0.32, 0.1);
+      // signature: nautical sailor neckerchief with a tiny golden scallop charm (the mate: coral-pink)
+      const scarf = clay(isMate ? "#FF8A7A" : "#1FA6A0", 0.6), creamBand = clay("#FFF3DC", 0.7);
+      collar(0.5, 0.29, 0.3, 0.05, scarf, creamBand, 6);
+      add(chest, new THREE.ConeGeometry(0.12, 0.17, 3), scarf, [0, 0.43, 0.36], [1, 1, 0.35], [-0.3, 0, Math.PI]);
+      add(chest, S, scarf, [0, 0.51, 0.35], [0.05, 0.045, 0.04]);
+      const scallop = new THREE.MeshStandardMaterial({ color: "#F2C14E", metalness: 0.8, roughness: 0.25 });
+      add(chest, S, scallop, [0, 0.37, 0.385], [0.04, 0.036, 0.014], [-0.2, 0, 0]);
+      for (const k of [-1, 0, 1]) add(chest, new THREE.BoxGeometry(0.006, 0.05, 0.006), scallop, [k * 0.018, 0.37, 0.398], [1, 1, 1], [-0.2, 0, -k * 0.35]);
       d = { headR: 0.36, eyeX: 0.14, eyeY: 0.06, eyeZ: 0.27, hatY: 0.29, waistY: -0.12, waistR: 0.42 };
     }
   }
@@ -353,9 +456,9 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
   add(cup, new THREE.CircleGeometry(0.14, 24), gloss("#7FD3DE", { transparent: true, opacity: 0.85 }), [0, -0.02, 0], [1, 1, 1], [-HALF_PI, 0, 0]);
   cup.visible = false;
 
-  // the mate's coral flower ribbon by the ear
+  // the mate's coral blossom by the ear (part of the signature headwear so it never clips a shop hat)
   if (isMate) {
-    const bow = grp(head, [d.headR * 0.68, d.headR * 0.62, 0.04]);
+    const bow = grp(signatureHat, [d.headR * 0.68, d.headR * 0.62, 0.04]);
     bow.rotation.set(0.2, 0.5, -0.4);
     const petal = clay("#FF7F6E", 0.45);
     for (let i = 0; i < 5; i++) {
@@ -365,7 +468,7 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
     add(bow, S, clay("#FFE07A", 0.4), [0, 0, 0.02], [0.03, 0.03, 0.025]);
   }
 
-  const pearls = buildAccessory(accessory, d, acc, float, S, topper);
+  const pearls = buildAccessory(accessory, d, acc, float, S, signatureHat);
   return {
     species,
     accessory,
@@ -389,7 +492,7 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
     acc,
     float,
     cup,
-    topper,
+    signatureHat,
     gills,
     pearls,
     baseEye,
@@ -400,8 +503,8 @@ export function createPetRig(species: CompanionSpecies, accessory: AccessoryId, 
   };
 }
 
-function buildAccessory(a: AccessoryId, d: Dims, acc: THREE.Group, float: THREE.Group, S: THREE.SphereGeometry, topper: THREE.Group | null) {
-  if (topper && (a === "bucket_hat" || a === "leaf_crown")) topper.position.y += a === "bucket_hat" ? 0.26 : 0.1;
+function buildAccessory(a: AccessoryId, d: Dims, acc: THREE.Group, float: THREE.Group, S: THREE.SphereGeometry, signatureHat: THREE.Group) {
+  signatureHat.visible = a !== "bucket_hat" && a !== "leaf_crown" && a !== "headphones";
   switch (a) {
     case "sunglasses": {
       const lens = gloss("#141821", { metalness: 0.2, roughness: 0.06 });
@@ -576,14 +679,7 @@ export function createHabitatProps(id: HabitatId, open = false): Habitat {
     kelp(0.1, -1.85, 5, "#5DB37E", 1.3);
     kelp(2.8, -1.5, 7, "#3E9B6B", 2.1);
     for (const [x, z, s, c] of [[-1.7, 1.2, 0.18, "#B8B2A6"], [1.9, 1.4, 0.14, "#9E9A92"], [2.3, 0.9, 0.22, "#C9C2B4"], [-2.6, 0.6, 0.15, "#A49E94"]] as const) pebble(x, z, s, c);
-    const star = new THREE.Shape();
-    for (let i = 0; i <= 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-      const r = i % 2 ? 0.09 : 0.24;
-      if (i === 0) star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    add(group, new THREE.ExtrudeGeometry(star, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3 }), clay("#FF8A5B", 0.55), [1.3, 0.1, 1.5], [1, 1, 1], [-Math.PI / 2, 0, 0.4]);
+    add(group, starGeometry(0.24, 0.09, 0.04), clay("#FF8A5B", 0.55), [1.3, 0.1, 1.5], [1, 1, 1], [-Math.PI / 2, 0, 0.4]);
     ups.push(swim(fish(group, S, "#FF7A2F", "#FF7A2F", "#FFFFFF"), 2.7, 1.3, 0.55, 0, 0));
     ups.push(swim(fish(group, S, "#FFD23F", "#FFC21A"), 2.3, 1.1, -0.42, 2, 0.25));
   } else if (id === "onsen_bamboo") {
@@ -760,6 +856,18 @@ export function emit(ps: Particle[], p: THREE.Vector3, v: THREE.Vector3, size: n
   q.m.scale.setScalar(size);
 }
 
+/** Puffy 5-point starfish, extruded along +Z. */
+function starGeometry(outer: number, inner: number, bevel: number) {
+  const star = new THREE.Shape();
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const r = i % 2 ? inner : outer;
+    if (i === 0) star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return new THREE.ExtrudeGeometry(star, { depth: bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 });
+}
+
 export function heartGeometry() {
   const s = new THREE.Shape();
   s.moveTo(0, 0.25);
@@ -782,10 +890,10 @@ export type Drive = Record<SmoothKey, number> & { pose: PoseName; eye: number; m
 const DRIVE0: Omit<Drive, "pose" | "eye" | "mood"> = { kick: 0, gait: 0, lookYaw: 0, lookPitch: 0, lookRoll: 0, groom: 0, tap: 0, holdL: 0, holdR: 0, wave: 0, hi: 0, cup: 0, barrel: 0 };
 
 /** Blends the posture toward `d.pose` and animates spine S-wave, 2-segment tail, flippers, paws, head, eyes. */
-export function poseRig(R: Rig, d: Drive, t: number, dt: number) {
+export function poseRig(R: Rig, d: Drive, t: number, dt: number, poseRate = 3.4) {
   const p = R.pose;
   const tgt = POSES[d.pose];
-  const kp = 1 - Math.exp(-dt * 3.4);
+  const kp = 1 - Math.exp(-dt * poseRate);
   (Object.keys(tgt) as Array<keyof PoseVec>).forEach((key) => (p[key] = lerp(p[key], tgt[key], kp)));
   const s = R.sm;
   const kd = 1 - Math.exp(-dt * 7);
@@ -858,7 +966,7 @@ export function poseRig(R: Rig, d: Drive, t: number, dt: number) {
   R.ears.rotation.z = 0.18 * Math.pow(Math.max(0, Math.sin(tb * 2.7)), 12);
   R.gills.forEach((g, i) => (g.rotation.x = 0.25 * Math.sin(t * 2.2 + i * 0.7)));
   if (R.pearls) R.pearls.rotation.y = t * 0.6;
-  if (R.topper) R.topper.rotation.z = 0.06 * Math.sin(t * 1.7);
+  R.signatureHat.rotation.z = 0.035 * Math.sin(t * 1.7);
 }
 
 /* ---------------- V11 autonomous behaviour state machine (shared with Dream World) ---------------- */
@@ -923,7 +1031,7 @@ type PetSt = {
   barrelAt: number;
   anchor: THREE.Vector3;
   ang: number;
-  dive: { a: THREE.Vector3; h0: number; curve: number; len: number; depth: number; dur: number; box: boolean } | null;
+  dive: { a: THREE.Vector3; h0: number; curve: number; len: number; depth: number; dur: number; box: boolean; plunge: boolean } | null;
   wasUnder: boolean;
   lastBreach: number;
   nextTrail: number;
@@ -1061,12 +1169,14 @@ export function createPetLife(opts: { waterOnly?: boolean } = {}) {
       startHop(b, 0.85, 0.5 * sc, false);
       return hopWant();
     };
-    const goShore = (g: THREE.Vector3): Want | null => {
-      if (s.onLand) return walkTo(g);
+    /** Swim to the beach entry and scramble up to `g`; `brisk` = eager dock run (fast swim + quick climb). */
+    const goShore = (g: THREE.Vector3, brisk = false): Want | null => {
+      if (s.onLand) return walkTo(g, brisk ? 1.75 : 0.85);
       const ex = sh!.entry.x + (i ? 0.45 * sc : 0), ez = sh!.entry.z + (i ? 0.35 * sc : 0);
-      const m = swimTo(ex, ez);
+      const m = swimTo(ex, ez, brisk ? 2.5 : 1.5);
       if (m) return m;
-      s.climb = { a: s.pos.clone(), g: g.clone(), t0: s.clk, dur: Math.max(1.3, s.pos.distanceTo(landP(g, R.walkH)) / (0.8 * sc)) };
+      const dist = s.pos.distanceTo(landP(g, R.walkH));
+      s.climb = { a: s.pos.clone(), g: g.clone(), t0: s.clk, dur: brisk ? Math.max(0.65, dist / (2.2 * sc)) : Math.max(1.3, dist / (0.8 * sc)) };
       return want(s.pos.clone(), "walk", {}, { gait: 1 });
     };
     const glideAt = (c: number, depth: number) => {
@@ -1161,15 +1271,16 @@ export function createPetLife(opts: { waterOnly?: boolean } = {}) {
           x = clamp(x, sw.cx - sw.ax - 0.5 * sc, sw.cx + sw.ax + 0.5 * sc);
           z = clamp(z, sw.cz - sw.bz - 0.5 * sc, sw.cz + sw.bz + 0.5 * sc);
         }
-        return [x, base - D.depth * Math.pow(Math.sin(Math.PI * uu), 1.3), z];
+        // plunge (dock dive): steep entry so the hop's downward speed carries straight into the glide
+        return [x, base - D.depth * Math.pow(Math.sin(Math.PI * uu), D.plunge ? 0.75 : 1.3), z];
       };
       const a = at(u), b = at(Math.min(1, u + 0.01));
       const ds = Math.max(1e-4, Math.hypot(b[0] - a[0], b[2] - a[2]));
       return want(new THREE.Vector3(...a), "swim", { rate: 6, yaw: D.h0 + D.curve * u, pitch: clamp(Math.atan2(-(b[1] - a[1]), ds), -0.8, 0.8), bank: -Math.sign(D.curve) * 0.3 * Math.sin(Math.PI * u) }, { kick: 0.9 });
     };
-    const setDive = (h0: number, len: number, depthMax: number, dur: number, box: boolean) => {
+    const setDive = (h0: number, len: number, depthMax: number, dur: number, box: boolean, plunge = false) => {
       const toC = Math.atan2(sw.cx - s.pos.x, sw.cz - s.pos.z);
-      s.dive = { a: s.pos.clone(), h0, curve: (wrapAngle(toC - h0) >= 0 ? 1 : -1) * 1.35, len, depth: Math.max(0.15, Math.min(w.waterY - 0.1 * sc - w.floorY, depthMax)), dur, box };
+      s.dive = { a: s.pos.clone(), h0, curve: (wrapAngle(toC - h0) >= 0 ? 1 : -1) * 1.35, len, depth: Math.max(0.15, Math.min(w.waterY - 0.1 * sc - w.floorY, depthMax)), dur, box, plunge };
     };
     const idle = (): Want => {
       if (s.onLand) return want(landP(tmp2.set(s.pos.x, s.ground, s.pos.z), R.sitH), "sit", { rate: 4 }, { lookYaw: 0.5 * Math.sin(w.t * 0.6) });
@@ -1180,11 +1291,13 @@ export function createPetLife(opts: { waterOnly?: boolean } = {}) {
     s.barrel = 0;
     if (s.hop) {
       if (s.clk - s.hop.t0 < s.hop.dur) return hopWant();
+      // touchdown on this exact frame: snap onto the landing point, splash, and carry straight on
       const H = s.hop;
       s.hop = null;
       s.onLand = false;
-      fx.splash(H.b.x, H.b.z, H.big ? 24 : 10, H.big ? 1.15 : 0.6);
-      if (H.big) fx.bubbles(H.b, 10);
+      s.pos.copy(H.b);
+      fx.splash(H.b.x, H.b.z, H.big ? 26 : 10, H.big ? 1.25 : 0.6);
+      if (H.big) fx.bubbles(H.b, 12);
       s.pt = s.clk;
       s.carrot.copy(H.b);
     }
@@ -1239,11 +1352,12 @@ export function createPetLife(opts: { waterOnly?: boolean } = {}) {
         return sitAt(g, el());
       }
       case "dock_jump": {
-        const g = i ? sh!.sit2 : sh!.sit;
+        // leader heads straight for the dock (no sit detour); the mate waits its turn on the sand
+        const g = i ? sh!.sit2 : sh!.dockBase;
         if (s.phase === 0) {
-          const m = goShore(g);
+          const m = goShore(g, !i);
           if (m) return m;
-          next(i ? 10 : 1);
+          next(i ? 10 : 2);
         }
         // the mate sits shoulder-to-shoulder and takes its turn once the leader has leapt
         if (s.phase === 10) {
@@ -1251,29 +1365,34 @@ export function createPetLife(opts: { waterOnly?: boolean } = {}) {
           else return sitAt(g, el());
         }
         if (s.phase === 1) {
-          const m = walkTo(sh!.dockBase);
+          const m = walkTo(sh!.dockBase, 1.75);
           if (m) return m;
           next(2);
         }
         if (s.phase === 2) {
-          const m = walkTo(sh!.dockTip, 1.15);
+          const m = walkTo(sh!.dockTip, 1.75);
           if (m) return m;
           next(3);
         }
         if (s.phase === 3) {
+          // crisp springy 0.32 s crouch, then a snappy head-first parabolic dive
           const e = el();
           const dirYaw = Math.atan2(sh!.landing.x - sh!.dockTip.x, sh!.landing.z - sh!.dockTip.z);
-          if (e > 0.85) {
+          if (e > 0.32) {
             const b = new THREE.Vector3(sh!.landing.x + (i ? 0.35 * sc : 0), 0, sh!.landing.z);
             b.y = swimY(b.x, b.z);
-            startHop(b, 1.05, 1.0 * sc, true);
+            startHop(b, 0.66, 0.85 * sc, true);
             next(4);
             return hopWant();
           }
-          return want(landP(sh!.dockTip, R.walkH * (1 - 0.25 * smooth(e / 0.5))), "crouch", { rate: 8, yaw: dirYaw }, { eye: 1, lookPitch: -0.1 + 0.05 * Math.sin(e * 20) });
+          return want(landP(sh!.dockTip, R.walkH * (1 - 0.28 * smooth(e / 0.22))), "crouch", { rate: 14, yaw: dirYaw }, { eye: 1, lookPitch: -0.1 + 0.05 * Math.sin(e * 20) });
         }
         if (s.phase === 4) {
-          if (!s.dive) setDive(s.yaw, 2.6 * sc, 1.2 * sc, 2.6, false);
+          // underwater sweep launched from the splash point at the hop's own forward speed
+          if (!s.dive) {
+            const L = 2.6 * sc, hopV = Math.hypot(sh!.landing.x - sh!.dockTip.x, sh!.landing.z - sh!.dockTip.z) / 0.66;
+            setDive(s.yaw, L, 1.2 * sc, clamp(L / Math.max(0.5, hopV), 1.1, 2.2), false, true);
+          }
           const u = el() / s.dive!.dur;
           if (u < 1) return diveWant(u);
           s.dive = null;
@@ -1371,17 +1490,25 @@ export function createPetLife(opts: { waterOnly?: boolean } = {}) {
         const R = rigs[i];
         const W = (s.react && reactWant(s, R, w, fx)) || think(s, R, i, i ? pets[0] : null, w, fx, dt * w.pace);
         if (!s.react) s.clk += dt * w.pace;
-        // silky follow with a speed cap so nothing ever teleports
-        tmp.lerpVectors(s.pos, W.p, 1 - Math.exp(-dt * W.rate)).sub(s.pos);
-        const cap = W.vmax * dt;
-        if (tmp.length() > cap) tmp.setLength(cap);
-        s.pos.add(tmp);
-        s.yaw += wrapAngle(W.yaw - s.yaw) * (1 - Math.exp(-dt * 4.5));
-        s.pitch = lerp(s.pitch, W.pitch, 1 - Math.exp(-dt * Math.min(W.rate, 10)));
+        if (s.hop) {
+          // mid-leap: ride the parabola exactly (zero lag) with fast heading/pitch tracking
+          s.pos.copy(W.p);
+          s.yaw += wrapAngle(W.yaw - s.yaw) * (1 - Math.exp(-dt * 20));
+          s.pitch = lerp(s.pitch, W.pitch, 1 - Math.exp(-dt * 20));
+        } else {
+          // silky follow with a speed cap so nothing ever teleports
+          tmp.lerpVectors(s.pos, W.p, 1 - Math.exp(-dt * W.rate)).sub(s.pos);
+          const cap = W.vmax * dt;
+          if (tmp.length() > cap) tmp.setLength(cap);
+          s.pos.add(tmp);
+          s.yaw += wrapAngle(W.yaw - s.yaw) * (1 - Math.exp(-dt * 4.5));
+          s.pitch = lerp(s.pitch, W.pitch, 1 - Math.exp(-dt * Math.min(W.rate, 10)));
+        }
         s.bank = lerp(s.bank, W.bank, 1 - Math.exp(-dt * 4));
         R.root.position.copy(s.pos);
         R.root.rotation.set(s.pitch, s.yaw, s.bank);
-        poseRig(R, { ...DRIVE0, eye: R.baseEye, ...W.d, mood, barrel: s.barrel }, w.t, dt);
+        // snappy posture blend while leaping/diving so the body stretches head-first instantly
+        poseRig(R, { ...DRIVE0, eye: R.baseEye, ...W.d, mood, barrel: s.barrel }, w.t, dt, s.hop || s.dive ? 12 : 3.4);
         // trailing bubbles underwater + a soft ring whenever it breaks the surface
         if (!s.onLand && !s.hop && s.pos.y < w.waterY - 0.35 * w.scale && w.t > s.nextTrail) {
           s.nextTrail = w.t + 0.13;
