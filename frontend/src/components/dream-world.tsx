@@ -1,0 +1,1066 @@
+"use client";
+
+/**
+ * PulseFlow V10 — fullscreen 3D Dream World / Sanctuary.
+ * A cozy lofi focus companion: open lagoon to the horizon, 3 times of day, the active pet gliding a
+ * figure-8 up front with unlocked buddies in the back, plus a tiny HUD (timer, sound, pour, pet).
+ * Reuses the clay rigs, habitat props & glide choreography from aquarium3d.tsx.
+ */
+import { AnimatePresence, motion } from "framer-motion";
+import { Droplet, Eye, EyeOff, Heart, Maximize2, Minimize2, Pause, Play, Sparkles, Volume2, VolumeX, Waves, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { useLanguage } from "@/lib/i18n";
+import { PRESETS, Soundscape } from "@/lib/soundscapes";
+import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
+import {
+  PITCH_MAX,
+  ROLL_MAX,
+  add,
+  animatePetGlide,
+  animateRigParts,
+  clay,
+  createHabitatProps,
+  createPetRig,
+  disposeObject3D,
+  emit,
+  fish,
+  glidePose,
+  gloss,
+  grp,
+  habitatTheme,
+  heartGeometry,
+  pool,
+  swimmer,
+  waveAt,
+  type GlidePath,
+  type Habitat,
+  type Rig,
+} from "./aquarium3d";
+import { fmtClock, type FocusTimer } from "./desk";
+import { speciesName } from "./otti";
+
+export type DreamTime = "morning" | "sunset" | "night";
+type DreamAction = "pet" | "splash";
+
+/* ---------------- palettes ---------------- */
+
+type Palette = {
+  sky: string;
+  fog: string;
+  fogDensity: number;
+  water: string;
+  deep: string;
+  hemi: [string, string, number];
+  sun: [string, number];
+  sunPos: [number, number, number];
+  disc: string;
+  discPos: [number, number, number];
+  lantern: number;
+  stars: number;
+  aurora: number;
+  clouds: number;
+  fireflies: number;
+};
+const PALETTES: Record<DreamTime, Palette> = {
+  morning: {
+    sky: "linear-gradient(180deg,#8FD3F0 0%,#BFE8F2 45%,#F3F8EC 78%,#FFF1DA 100%)",
+    fog: "#EEF6EC",
+    fogDensity: 0.03,
+    water: "#3FC1CF",
+    deep: "#1E8FA6",
+    hemi: ["#FFF6E4", "#7FC6C9", 1.2],
+    sun: ["#FFF0D2", 2.6],
+    sunPos: [8, 16, 6],
+    disc: "#FFF7DD",
+    discPos: [26, 20, -70],
+    lantern: 0,
+    stars: 0,
+    aurora: 0,
+    clouds: 1,
+    fireflies: 0,
+  },
+  sunset: {
+    sky: "linear-gradient(180deg,#6E6AA8 0%,#D58AA0 34%,#F6A878 62%,#FFD6A0 85%,#FFE7C4 100%)",
+    fog: "#F7C9A4",
+    fogDensity: 0.032,
+    water: "#E59A74",
+    deep: "#7A5A8C",
+    hemi: ["#FFD9B0", "#7A5A8C", 1.0],
+    sun: ["#FFB06A", 2.2],
+    sunPos: [-12, 4, -14],
+    disc: "#FFC27A",
+    discPos: [-24, 6, -70],
+    lantern: 4,
+    stars: 0.15,
+    aurora: 0,
+    clouds: 0.85,
+    fireflies: 0.35,
+  },
+  night: {
+    sky: "linear-gradient(180deg,#070B24 0%,#141A44 40%,#272A63 75%,#3D3A78 100%)",
+    fog: "#2B2C66",
+    fogDensity: 0.034,
+    water: "#3348A8",
+    deep: "#141A4E",
+    hemi: ["#9FB0FF", "#22204A", 0.75],
+    sun: ["#C9D6FF", 0.9],
+    sunPos: [10, 14, -16],
+    disc: "#F4F1DD",
+    discPos: [30, 22, -70],
+    lantern: 7,
+    stars: 1,
+    aurora: 1,
+    clouds: 0,
+    fireflies: 1,
+  },
+};
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const dreamWater = (pct: number) => 1.25 + 0.75 * clamp(pct / 100, 0, 1);
+const FLOOR_Y = 0.95;
+const PET_SCALE_DREAM = 1.25;
+
+/* ---------------- scene builders ---------------- */
+
+function seededRand(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function buildIsland(habitat: HabitatId, waterTop: number) {
+  const g = new THREE.Group();
+  g.position.set(-5.2, 0, -4.6);
+  const S = new THREE.SphereGeometry(1, 28, 18);
+  const th = habitatTheme(habitat);
+  add(g, S, clay(th.sand, 0.9), [0, waterTop - 0.55, 0], [2.6, 0.9, 2.1]);
+  add(g, S, clay(th.slab, 0.85), [0.9, waterTop - 0.6, 0.7], [1.4, 0.75, 1.1]);
+  // wooden dock reaching toward the lagoon centre
+  const wood = clay("#9A6B43", 0.8), woodDark = clay("#734D2E", 0.85);
+  const dock = grp(g, [1.6, waterTop + 0.18, 1.3]);
+  dock.rotation.y = -0.75;
+  for (let i = 0; i < 7; i++) add(dock, new THREE.BoxGeometry(0.95, 0.08, 0.3), i % 2 ? wood : woodDark, [0, 0, i * 0.34]);
+  for (const [x, z] of [[-0.42, 0.3], [0.42, 0.3], [-0.42, 2.1], [0.42, 2.1]] as const)
+    add(dock, new THREE.CylinderGeometry(0.06, 0.07, 1.6, 10), woodDark, [x, -0.7, z]);
+
+  // lantern: a wooden post everywhere, a stone toro in the koi pond
+  const lanternGlass = new THREE.MeshStandardMaterial({ color: "#FFE2A0", emissive: "#FFB347", emissiveIntensity: 0, roughness: 0.4 });
+  const lanternPos = new THREE.Vector3();
+  if (habitat === "koi_pond") {
+    const stone = clay("#9C9A90", 0.95);
+    const toro = grp(g, [0.4, waterTop + 0.2, 0.2]);
+    add(toro, new THREE.CylinderGeometry(0.32, 0.4, 0.18, 6), stone, [0, 0.09, 0]);
+    add(toro, new THREE.CylinderGeometry(0.1, 0.12, 0.7, 8), stone, [0, 0.5, 0]);
+    add(toro, new THREE.BoxGeometry(0.42, 0.34, 0.42), lanternGlass, [0, 1.02, 0]);
+    add(toro, new THREE.ConeGeometry(0.42, 0.3, 4), stone, [0, 1.34, 0], [1, 1, 1], [0, Math.PI / 4, 0]);
+    lanternPos.set(0.4, waterTop + 1.22, 0.2);
+  } else {
+    const post = grp(g, [0.5, waterTop + 0.15, 0.4]);
+    add(post, new THREE.CylinderGeometry(0.06, 0.08, 1.9, 10), woodDark, [0, 0.95, 0]);
+    add(post, new THREE.BoxGeometry(0.5, 0.06, 0.06), woodDark, [0.22, 1.85, 0]);
+    add(post, new THREE.BoxGeometry(0.24, 0.3, 0.24), lanternGlass, [0.42, 1.6, 0]);
+    add(post, new THREE.ConeGeometry(0.2, 0.14, 4), woodDark, [0.42, 1.82, 0], [1, 1, 1], [0, Math.PI / 4, 0]);
+    lanternPos.set(0.92, waterTop + 1.75, 0.4);
+  }
+  const light = new THREE.PointLight("#FFB35C", 0, 10, 1);
+  light.position.copy(lanternPos);
+  g.add(light);
+
+  if (habitat === "sunlit_cove" || habitat === "coral_reef") {
+    // curved palm
+    const trunk = clay("#A77B4F", 0.8);
+    let parent: THREE.Object3D = grp(g, [-0.8, waterTop + 0.2, -0.3]);
+    for (let i = 0; i < 7; i++) {
+      const seg = grp(parent, [0, i ? 0.42 : 0, 0]);
+      seg.rotation.z = 0.09;
+      add(seg, new THREE.CylinderGeometry(0.11 - i * 0.008, 0.13 - i * 0.008, 0.44, 10), trunk, [0, 0.21, 0]);
+      parent = seg;
+    }
+    const leaf = clay("#3E9B5B", 0.55);
+    for (let i = 0; i < 7; i++) {
+      const fr = grp(parent, [0, 0.42, 0]);
+      fr.rotation.set(0, (i / 7) * Math.PI * 2, 0);
+      add(fr, S, leaf, [0.6, -0.12, 0], [0.7, 0.05, 0.16], [0, 0, -0.35]);
+    }
+    add(parent, S, clay("#7A5230", 0.6), [0.08, 0.34, 0.06], [0.1, 0.1, 0.1]);
+    for (const [x, z, s] of [[1.6, -0.6, 0.35], [-1.7, 0.8, 0.28]] as const) add(g, S, clay("#B8B2A6", 0.6), [x, waterTop - 0.02, z], [s, s * 0.6, s * 0.8]);
+  } else if (habitat === "onsen_bamboo") {
+    // tiny bamboo pavilion
+    const bamboo = clay("#6DAA4F", 0.5), roof = clay("#5A3B2A", 0.8);
+    for (const [x, z] of [[-0.9, -0.7], [0.9, -0.7], [-0.9, 0.7], [0.9, 0.7]] as const)
+      add(g, new THREE.CylinderGeometry(0.07, 0.08, 1.8, 10), bamboo, [x - 0.6, waterTop + 1.0, z - 0.2]);
+    add(g, new THREE.ConeGeometry(1.75, 0.8, 4), roof, [-0.6, waterTop + 2.25, -0.2], [1, 1, 1], [0, Math.PI / 4, 0]);
+  } else if (habitat === "aurora_lagoon") {
+    const crystal = new THREE.MeshStandardMaterial({ color: "#B9FFF0", emissive: "#5BF5C8", emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.1 });
+    const crystal2 = new THREE.MeshStandardMaterial({ color: "#E2CCFF", emissive: "#A87BFF", emissiveIntensity: 1.1, roughness: 0.2 });
+    for (const [x, z, s, m] of [[-0.9, -0.2, 0.55, crystal], [-0.4, -0.6, 0.38, crystal2], [-1.3, 0.4, 0.32, crystal2], [1.4, -0.5, 0.3, crystal]] as const)
+      add(g, new THREE.OctahedronGeometry(1, 0), m, [x, waterTop + s * 0.9, z], [s * 0.6, s * 1.6, s * 0.6], [0.1, x, 0.15]);
+  }
+  return { group: g, light, lanternGlass };
+}
+
+function buildSky() {
+  const sky = new THREE.Group();
+  const rand = seededRand(7);
+  // stars on a dome (no fog so they stay crisp)
+  const N = 420;
+  const pts = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const a = rand() * Math.PI * 2, e = 0.08 + rand() * 1.3, r = 46;
+    pts.set([Math.cos(a) * Math.cos(e) * r, 4 + Math.sin(e) * r * 0.75, Math.sin(a) * Math.cos(e) * r], i * 3);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(pts, 3));
+  const starMat = new THREE.PointsMaterial({ color: "#FFFFFF", size: 0.35, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  sky.add(new THREE.Points(starGeo, starMat));
+
+  // aurora ribbons: a soft feathered texture so they read as glowing curtains, not flat sheets
+  const tex = document.createElement("canvas");
+  tex.width = tex.height = 64;
+  const g2 = tex.getContext("2d");
+  if (g2) {
+    const v = g2.createLinearGradient(0, 0, 0, 64);
+    v.addColorStop(0, "rgba(255,255,255,0)");
+    v.addColorStop(0.6, "rgba(255,255,255,1)");
+    v.addColorStop(1, "rgba(255,255,255,0)");
+    g2.fillStyle = v;
+    g2.fillRect(0, 0, 64, 64);
+    g2.globalCompositeOperation = "destination-in";
+    const h = g2.createLinearGradient(0, 0, 64, 0);
+    h.addColorStop(0, "rgba(255,255,255,0)");
+    h.addColorStop(0.25, "rgba(255,255,255,1)");
+    h.addColorStop(0.75, "rgba(255,255,255,1)");
+    h.addColorStop(1, "rgba(255,255,255,0)");
+    g2.fillStyle = h;
+    g2.fillRect(0, 0, 64, 64);
+  }
+  const auroraMap = new THREE.CanvasTexture(tex);
+  const auroras = (
+    [
+      ["#5BF5C8", 15, -34, 0],
+      ["#A87BFF", 18, -38, 2],
+      ["#7FE3FF", 13, -30, 4],
+    ] as const
+  ).map(([c, y, z, ph]) => {
+    const geo = new THREE.PlaneGeometry(70, 5, 90, 1);
+    const base = Float32Array.from(geo.attributes.position.array as Float32Array);
+    const mat = new THREE.MeshBasicMaterial({ color: c, map: auroraMap, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(0, y, z);
+    sky.add(m);
+    return { geo, base, mat, ph };
+  });
+
+  // sun / moon disc
+  const discMat = new THREE.MeshBasicMaterial({ color: "#FFF7DD", fog: false, transparent: true, opacity: 0.95 });
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(4, 32, 20), discMat);
+  sky.add(disc);
+
+  // drifting puffy clouds
+  const cloudMat = new THREE.MeshStandardMaterial({ color: "#FFFFFF", roughness: 1, transparent: true, opacity: 0.95, fog: false });
+  const S = new THREE.SphereGeometry(1, 20, 14);
+  const clouds = Array.from({ length: 8 }, (_, i) => {
+    const c = new THREE.Group();
+    const n = 4 + (i % 3);
+    for (let k = 0; k < n; k++) {
+      const m = new THREE.Mesh(S, cloudMat);
+      const s = 1.2 + rand() * 1.3;
+      m.position.set((k - n / 2) * 1.5, rand() * 0.6, rand() * 0.8);
+      m.scale.set(s, s * 0.72, s * 0.8);
+      c.add(m);
+    }
+    const x0 = -40 + i * 11 + rand() * 4;
+    c.position.set(x0, 7 + rand() * 4, -48 - rand() * 14);
+    c.scale.setScalar(1.6);
+    sky.add(c);
+    return { c, x0, v: 0.35 + rand() * 0.4 };
+  });
+  return { sky, starMat, auroras, disc, discMat, cloudMat, clouds };
+}
+
+function buildFireflies(parent: THREE.Object3D) {
+  const rand = seededRand(31);
+  const geo = new THREE.SphereGeometry(1, 10, 8);
+  return Array.from({ length: 25 }, (_, i) => {
+    const mat = new THREE.MeshBasicMaterial({ color: "#FFD86B", transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const m = new THREE.Mesh(geo, mat);
+    parent.add(m);
+    return { m, mat, x: (rand() - 0.5) * 16, z: -7 + rand() * 9, y: 2.4 + rand() * 2.4, ph: i * 1.37 };
+  });
+}
+
+/* ---------------- 3D canvas ---------------- */
+
+type SceneProps = {
+  species: CompanionSpecies;
+  habitat: HabitatId;
+  accessory: AccessoryId;
+  buddies: CompanionSpecies[];
+  mood: string;
+  waterPct: number;
+  time: DreamTime;
+  action: { kind: DreamAction; key: number } | null;
+  drinkKey: number;
+  onPet: () => void;
+  onFail: () => void;
+};
+
+function DreamScene(props: SceneProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const live = useRef(props);
+  useEffect(() => {
+    live.current = props;
+  });
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      live.current.onFail();
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x000000, 0);
+    const canvas = renderer.domElement;
+    canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none;cursor:grab;";
+    host.appendChild(canvas);
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      live.current.onFail();
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+
+    const scene = new THREE.Scene();
+    const fog = new THREE.FogExp2(PALETTES[live.current.time].fog, PALETTES[live.current.time].fogDensity);
+    scene.fog = fog;
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 140);
+    const target = new THREE.Vector3(0, 1.7, 0);
+
+    const pal0 = PALETTES[live.current.time];
+    const hemi = new THREE.HemisphereLight(pal0.hemi[0], pal0.hemi[1], pal0.hemi[2]);
+    const sun = new THREE.DirectionalLight(pal0.sun[0], pal0.sun[1]);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 50 });
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.02;
+    const fill = new THREE.DirectionalLight("#BFE3FF", 0.4);
+    fill.position.set(-6, 4, 6);
+    scene.add(hemi, sun, sun.target, fill);
+
+    // seabed + open lagoon (50×36 animated wave mesh)
+    const seabedMat = clay(habitatTheme(live.current.habitat).sand, 0.92);
+    const seabed = new THREE.Mesh(new THREE.PlaneGeometry(260, 190), seabedMat);
+    seabed.rotation.x = -Math.PI / 2;
+    seabed.receiveShadow = true;
+    scene.add(seabed);
+    const waterGeo = new THREE.PlaneGeometry(240, 170, 50, 36);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterPos = waterGeo.attributes.position as THREE.BufferAttribute;
+    const waterMat = new THREE.MeshPhysicalMaterial({ color: pal0.water, transparent: true, opacity: 0.72, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, depthWrite: false, side: THREE.DoubleSide });
+    const water = new THREE.Mesh(waterGeo, waterMat);
+    water.renderOrder = 2;
+    scene.add(water);
+
+    const skyParts = buildSky();
+    scene.add(skyParts.sky);
+    skyParts.disc.position.set(...pal0.discPos);
+    const flies = buildFireflies(scene);
+
+    // particles
+    const unit = new THREE.SphereGeometry(1, 14, 10);
+    const bubbles = pool(scene, 30, unit, () => new THREE.MeshPhysicalMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.5, roughness: 0.05, clearcoat: 1, depthWrite: false }), 3);
+    const drops = pool(scene, 36, unit, () => new THREE.MeshPhysicalMaterial({ color: "#BFE8EF", transparent: true, opacity: 0.85, roughness: 0.08, clearcoat: 1 }), 3);
+    const hearts = pool(scene, 8, heartGeometry(), () => gloss("#FF5C8A", { transparent: true, roughness: 0.2 }), 4);
+
+    // companion fish always share the lagoon
+    const fishGroup = new THREE.Group();
+    scene.add(fishGroup);
+    const fS = new THREE.SphereGeometry(1, 18, 12);
+    const fishUps = [
+      swimmer(fish(fishGroup, fS, "#FF7A2F", "#FF7A2F", "#FFFFFF"), 5.5, 3.2, 0.32, 0, 0.1),
+      swimmer(fish(fishGroup, fS, "#2F6BFF", "#FFD23F"), 4.4, 2.6, -0.4, 2, 0.3),
+      swimmer(fish(fishGroup, fS, "#FFD23F", "#FFC21A"), 6.2, 2.2, 0.26, 4, -0.1),
+    ];
+
+    // habitat props + island (rebuilt when the habitat changes)
+    let habitat: Habitat | null = null;
+    let island: ReturnType<typeof buildIsland> | null = null;
+    let habitatId: HabitatId | null = null;
+    const setHabitat = (id: HabitatId) => {
+      for (const o of [habitat?.group, island?.group]) {
+        if (!o) continue;
+        scene.remove(o);
+        disposeObject3D(o);
+      }
+      habitat = createHabitatProps(id, true);
+      island = buildIsland(id, dreamWater(100));
+      scene.add(habitat.group, island.group);
+      seabedMat.color.set(habitatTheme(id).sand);
+      habitatId = id;
+    };
+    setHabitat(live.current.habitat);
+
+    // pets
+    type Pet = { rig: Rig; path: GlidePath; pace: number; c: number; scale: number };
+    let hero: Rig | null = null;
+    let heroBorn = 0;
+    let buddies: Pet[] = [];
+    let buddyKey = "";
+    const setHero = (s: CompanionSpecies, a: AccessoryId, t: number) => {
+      const prev = hero;
+      hero = createPetRig(s, a);
+      if (prev) {
+        hero.root.position.copy(prev.root.position);
+        scene.remove(prev.root);
+        disposeObject3D(prev.root);
+      } else hero.root.position.set(0, 2, 1);
+      scene.add(hero.root);
+      heroBorn = t;
+    };
+    const setBuddies = (list: CompanionSpecies[]) => {
+      buddies.forEach((b) => (scene.remove(b.rig.root), disposeObject3D(b.rig.root)));
+      buddies = list.slice(0, 3).map((s, i) => {
+        const rig = createPetRig(s, "none");
+        rig.root.position.set(-3 + i * 3, 1.8, -3.5);
+        scene.add(rig.root);
+        return { rig, path: { ax: 3.8 + i * 0.6, zc: -3.6 - i * 0.9, bz: 0.9, surfY: 2, underY: 1, depth: 0.45, minY: FLOOR_Y, phase: i * 2.1 }, pace: 0.2 + i * 0.03, c: 0, scale: 0.95 };
+      });
+      buddyKey = list.join(",");
+    };
+
+    // orbit camera: free 360° azimuth, polar kept above the water, zoom 5.5–13
+    let az = 0.35, polar = 1.36, dist = 10.5;
+    let vAz = 0;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let drag: { x: number; y: number; moved: boolean } | null = null;
+    let pinch0 = 0, dist0 = dist;
+    const onDown = (e: PointerEvent) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {}
+      if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false };
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
+        dist0 = dist;
+        if (drag) drag.moved = true;
+      }
+      canvas.style.cursor = "grabbing";
+    };
+    const onMove = (e: PointerEvent) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch0 > 0) dist = clamp((dist0 * pinch0) / Math.max(1, d), 5.5, 13);
+        return;
+      }
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
+      if (!drag.moved) return;
+      az -= dx * 0.006;
+      vAz = -dx * 0.006 * 60;
+      polar = clamp(polar - dy * 0.004, 0.6, 1.5);
+    };
+    const onUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) {
+        if (drag && !drag.moved) live.current.onPet();
+        drag = null;
+        canvas.style.cursor = "grab";
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      dist = clamp(dist * Math.exp(e.deltaY * 0.0012), 5.5, 13);
+    };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    const resize = () => {
+      const w = host.clientWidth, h = host.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.fov = w < h ? 58 : 45;
+      camera.updateProjectionMatrix();
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(host);
+    resize();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // state
+    const t0 = performance.now() / 1000;
+    let last = t0;
+    let waterY = dreamWater(live.current.waterPct);
+    let lastActKey = live.current.action?.key ?? -1;
+    let lastDrink = live.current.drinkKey;
+    let reaction: { kind: DreamAction | "drink"; t0: number; fx: number } | null = null;
+    let glideC = 0, nextTrail = 0, nextAmbient = 0;
+    const pos = new THREE.Vector3(0, 2, 1);
+    let yaw = 0, pitch = 0, roll = 0;
+    const tmp = new THREE.Vector3(), tmpV = new THREE.Vector3();
+    const cur = {
+      fog: new THREE.Color(pal0.fog),
+      water: new THREE.Color(pal0.water),
+      hemiSky: new THREE.Color(pal0.hemi[0]),
+      hemiGround: new THREE.Color(pal0.hemi[1]),
+      sun: new THREE.Color(pal0.sun[0]),
+      disc: new THREE.Color(pal0.disc),
+      sunPos: new THREE.Vector3(...pal0.sunPos),
+      n: { fogDensity: pal0.fogDensity, hemi: pal0.hemi[2], sun: pal0.sun[1], lantern: pal0.lantern, stars: pal0.stars, aurora: pal0.aurora, clouds: pal0.clouds, fireflies: pal0.fireflies },
+    };
+    const tgt = { c: new THREE.Color(), v: new THREE.Vector3() };
+
+    const splashAt = (x: number, z: number, n: number, power: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+        emit(drops, tmp.set(x, waterY + 0.05, z), tmpV.set(Math.cos(a) * (0.8 + Math.random()) * power, (2.4 + Math.random() * 1.6) * power, Math.sin(a) * 0.7 * power), 0.05 + Math.random() * 0.04, 1.3);
+      }
+    };
+
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const now = performance.now() / 1000;
+      const dt = Math.min(0.05, now - last);
+      last = now;
+      const t = now - t0;
+      const p = live.current;
+      if (p.habitat !== habitatId) setHabitat(p.habitat);
+      if (!hero || p.species !== hero.species || p.accessory !== hero.accessory) setHero(p.species, p.accessory, t);
+      if (p.buddies.join(",") !== buddyKey) setBuddies(p.buddies);
+      const R = hero!;
+      if (p.action && p.action.key !== lastActKey) {
+        lastActKey = p.action.key;
+        reaction = { kind: p.action.kind, t0: t, fx: 0 };
+      }
+      if (p.drinkKey !== lastDrink) {
+        lastDrink = p.drinkKey;
+        reaction = { kind: "drink", t0: t, fx: 0 };
+      }
+
+      // ---- atmosphere eases toward the chosen time of day ----
+      const pal = PALETTES[p.time];
+      const ke = 1 - Math.exp(-dt * 2.2);
+      cur.fog.lerp(tgt.c.set(pal.fog), ke);
+      cur.water.lerp(tgt.c.set(pal.water), ke);
+      cur.hemiSky.lerp(tgt.c.set(pal.hemi[0]), ke);
+      cur.hemiGround.lerp(tgt.c.set(pal.hemi[1]), ke);
+      cur.sun.lerp(tgt.c.set(pal.sun[0]), ke);
+      cur.disc.lerp(tgt.c.set(pal.disc), ke);
+      cur.sunPos.lerp(tgt.v.set(...pal.sunPos), ke);
+      const n = cur.n;
+      n.fogDensity = lerp(n.fogDensity, pal.fogDensity, ke);
+      n.hemi = lerp(n.hemi, pal.hemi[2], ke);
+      n.sun = lerp(n.sun, pal.sun[1], ke);
+      n.lantern = lerp(n.lantern, pal.lantern, ke);
+      n.stars = lerp(n.stars, pal.stars, ke);
+      n.aurora = lerp(n.aurora, Math.max(pal.aurora, p.habitat === "aurora_lagoon" ? 0.45 : 0), ke);
+      n.clouds = lerp(n.clouds, pal.clouds, ke);
+      n.fireflies = lerp(n.fireflies, pal.fireflies, ke);
+      fog.color.copy(cur.fog);
+      fog.density = n.fogDensity;
+      waterMat.color.copy(cur.water);
+      hemi.color.copy(cur.hemiSky);
+      hemi.groundColor.copy(cur.hemiGround);
+      hemi.intensity = n.hemi;
+      sun.color.copy(cur.sun);
+      sun.intensity = n.sun;
+      sun.position.copy(cur.sunPos);
+      skyParts.disc.position.lerp(tgt.v.set(...pal.discPos), ke);
+      skyParts.discMat.color.copy(cur.disc);
+      skyParts.starMat.opacity = n.stars * (0.75 + 0.25 * Math.sin(t * 2.1));
+      skyParts.starMat.size = 0.3 + 0.08 * Math.sin(t * 1.3);
+      skyParts.cloudMat.opacity = 0.95 * n.clouds;
+      skyParts.clouds.forEach((c) => {
+        c.c.visible = n.clouds > 0.02;
+        c.c.position.x = ((c.x0 + t * c.v + 45) % 90) - 45;
+      });
+      skyParts.auroras.forEach((a) => {
+        a.mat.opacity = 0.55 * n.aurora;
+        if (n.aurora < 0.02) return;
+        const ap = a.geo.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < ap.count; i++) {
+          const x = a.base[i * 3];
+          ap.setY(i, a.base[i * 3 + 1] + 1.6 * Math.sin(x * 0.09 + t * 0.35 + a.ph));
+          ap.setZ(i, 3 * Math.sin(x * 0.06 - t * 0.25 + a.ph));
+        }
+        ap.needsUpdate = true;
+      });
+      if (island) {
+        island.light.intensity = n.lantern * (1 + 0.06 * Math.sin(t * 7) + 0.04 * Math.sin(t * 13));
+        island.lanternGlass.emissiveIntensity = 0.2 + n.lantern * 0.22;
+      }
+      flies.forEach((f) => {
+        f.mat.opacity = n.fireflies * (0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + f.ph), 2));
+        f.m.visible = n.fireflies > 0.02;
+        f.m.position.set(f.x + 0.6 * Math.sin(t * 0.3 + f.ph), waterY + f.y - 1.6 + 0.35 * Math.sin(t * 0.8 + f.ph * 2), f.z + 0.5 * Math.cos(t * 0.27 + f.ph));
+        f.m.scale.setScalar(0.045 + 0.02 * Math.sin(t * 3 + f.ph));
+      });
+
+      // ---- water ----
+      waterY = lerp(waterY, dreamWater(p.waterPct), 1 - Math.exp(-dt * 1.2));
+      for (let i = 0; i < waterPos.count; i++) {
+        const x = waterPos.getX(i), z = waterPos.getZ(i);
+        waterPos.setY(i, 2.2 * waveAt(x * 0.3, z * 0.3, t * 0.8));
+      }
+      waterPos.needsUpdate = true;
+      waterGeo.computeVertexNormals();
+      water.position.y = waterY;
+
+      // ---- hero glide ----
+      const surfY = waterY + 0.06 + 2.2 * waveAt(pos.x * 0.3, pos.z * 0.3, t * 0.8);
+      const path: GlidePath = { ax: 2.6, zc: 1.1, bz: 0.85, surfY, underY: Math.max(FLOOR_Y, waterY - 1.35), depth: p.mood === "resting" ? 0 : 1, minY: FLOOR_Y };
+      const still = reaction && reaction.kind !== "splash";
+      let tx: number, ty: number, tz: number, tYaw: number, tPitch: number, tRoll: number;
+      let kick = 0.5, eyeOpen = R.baseEye, speed = 5;
+      let lp: { x: number; z: number } | undefined, rp: { x: number; z: number } | undefined, head: [number, number, number] = [0, 0.15 * Math.sin(t * 0.7), 0];
+      if (!still) glideC += dt * 0.3 * (p.mood === "zoomies" ? 1.5 : 1);
+      if (reaction?.kind === "splash") {
+        const e = t - reaction.t0;
+        const s = Math.sin(Math.PI * clamp(e / 2.8, 0, 1));
+        glideC += dt * 0.3 * 1.7 * s;
+        path.depth = 1 + 0.9 * s;
+        path.ax += 0.8 * s;
+        path.bz += 0.3 * s;
+        kick = 1;
+        if (e > 0.3 && reaction.fx < 1) {
+          reaction.fx = 1;
+          splashAt(pos.x, pos.z, 18, 1.1);
+        }
+        if (e > 2.3 && reaction.fx < 2) {
+          reaction.fx = 2;
+          splashAt(pos.x, pos.z, 12, 0.8);
+        }
+        if (e > 2.8) reaction = null;
+      }
+      const g = glidePose(glideC, path);
+      tx = g.x;
+      ty = g.y;
+      tz = g.z;
+      tYaw = g.yaw;
+      tPitch = g.pitch;
+      tRoll = g.roll;
+      if (!still) kick = Math.max(kick, 0.45 + 0.55 * Math.abs(g.pitch / PITCH_MAX));
+      if (reaction && still) {
+        const e = t - reaction.t0;
+        tx = pos.x;
+        tz = pos.z;
+        tYaw = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
+        tPitch = 0;
+        tRoll = 0;
+        speed = 9;
+        if (reaction.kind === "pet") {
+          ty = surfY + Math.sin(Math.PI * clamp(e / 0.8, 0, 1)) * 0.9 + Math.sin(Math.PI * clamp((e - 0.8) / 0.45, 0, 1)) * 0.25;
+          const w = 2.2 + 0.45 * Math.sin(e * 22);
+          lp = { x: 0, z: -w };
+          rp = { x: 0, z: w };
+          eyeOpen = 0.25;
+          head = [0, 0, 0.12 * Math.sin(e * 8)];
+          if (!reaction.fx) {
+            reaction.fx = 1;
+            R.head.getWorldPosition(tmp);
+            for (let i = 0; i < 6; i++) emit(hearts, tmpV.copy(tmp).add(new THREE.Vector3((i - 2.5) * 0.2, 0.5, 0.3)), new THREE.Vector3((i - 2.5) * 0.35, 1.4 + (i % 2) * 0.5, 0.3), 0.22 + (i % 3) * 0.05, 1.5);
+            splashAt(pos.x, pos.z, 8, 0.6);
+          }
+          if (e > 1.5) reaction = null;
+        } else {
+          ty = surfY;
+          head = [-0.42 * Math.sin(Math.PI * clamp(e / 2.3, 0, 1)), 0, 0];
+          lp = { x: -0.9, z: -0.9 };
+          rp = { x: -0.9, z: 0.9 };
+          eyeOpen = 0.35;
+          R.cup.visible = true;
+          R.cup.rotation.x = -0.9 * Math.sin(Math.PI * clamp(e / 2.3, 0, 1));
+          if (!reaction.fx) {
+            reaction.fx = 1;
+            splashAt(pos.x + 0.6, pos.z, 14, 0.8);
+          }
+          if (e > 2.5) {
+            reaction = null;
+            R.cup.visible = false;
+          }
+        }
+      }
+      if (reaction?.kind !== "drink") R.cup.visible = false;
+      const k = 1 - Math.exp(-dt * speed);
+      pos.x = lerp(pos.x, tx, k);
+      pos.y = lerp(pos.y, ty, k);
+      pos.z = lerp(pos.z, tz, k);
+      yaw += wrapAngle(tYaw - yaw) * (1 - Math.exp(-dt * 4));
+      pitch = clamp(lerp(pitch, tPitch, 1 - Math.exp(-dt * 5)), -PITCH_MAX, PITCH_MAX);
+      roll = clamp(lerp(roll, tRoll, k), -ROLL_MAX, ROLL_MAX);
+      R.root.position.copy(pos);
+      R.root.rotation.set(pitch, yaw, roll);
+      const born = clamp((t - heroBorn) / 0.55, 0, 1);
+      const pop = born < 1 ? 1 + 2.2 * Math.pow(born - 1, 3) + 1.2 * Math.pow(born - 1, 2) : 1;
+      R.root.scale.setScalar(PET_SCALE_DREAM * Math.max(0.3, pop));
+      animateRigParts(R, t, dt, { kick, eyeOpen, mood: p.mood, head, lp, rp });
+      if (pos.y < waterY - 0.6 && t > nextTrail) {
+        nextTrail = t + 0.14;
+        R.tail.getWorldPosition(tmp);
+        emit(bubbles, tmp, tmpV.set(0, 0.8, 0), 0.035 + Math.random() * 0.035, 3);
+      }
+
+      // ---- buddies lazily glide in the back ----
+      for (const b of buddies) {
+        b.c += dt * b.pace;
+        b.path.surfY = waterY + 0.05 + 2.2 * waveAt(b.rig.root.position.x * 0.3, b.rig.root.position.z * 0.3, t * 0.8);
+        b.path.underY = Math.max(FLOOR_Y, waterY - 1.1);
+        animatePetGlide(b.rig, b.c, t, dt, b.path);
+        b.rig.root.scale.setScalar(b.scale);
+      }
+
+      // ---- particles ----
+      if (t > nextAmbient) {
+        nextAmbient = t + 0.6 + Math.random() * 0.6;
+        emit(bubbles, tmp.set((Math.random() - 0.5) * 9, 0.3, -2 + Math.random() * 4), tmpV.set(0, 0.6, 0), 0.04 + Math.random() * 0.05, 5);
+      }
+      for (const b of bubbles) {
+        if (!b.m.visible) continue;
+        b.age += dt;
+        b.m.position.y += (b.v.y + b.size * 3) * dt;
+        b.m.position.x += Math.sin(t * 3.2 + b.seed) * 0.25 * dt;
+        if (b.m.position.y > waterY || b.age > b.life) b.m.visible = false;
+      }
+      for (const q of drops) {
+        if (!q.m.visible) continue;
+        q.age += dt;
+        q.v.y -= 9 * dt;
+        q.m.position.addScaledVector(q.v, dt);
+        if ((q.v.y < 0 && q.m.position.y < waterY) || q.age > q.life) q.m.visible = false;
+      }
+      for (const h of hearts) {
+        if (!h.m.visible) continue;
+        h.age += dt;
+        h.v.multiplyScalar(1 - dt * 1.2);
+        h.m.position.addScaledVector(h.v, dt);
+        h.m.rotation.y = Math.sin(t * 4 + h.seed) * 0.6;
+        const f = h.age / h.life;
+        h.m.scale.setScalar(h.size * (0.6 + 0.6 * clamp(f * 4, 0, 1)));
+        (h.m.material as THREE.MeshPhysicalMaterial).opacity = 1 - clamp((f - 0.6) / 0.4, 0, 1);
+        if (f >= 1) h.m.visible = false;
+      }
+      habitat?.update(t, waterY);
+      fishUps.forEach((u) => u(t, waterY));
+
+      // ---- camera: orbit with gentle inertia + idle drift ----
+      if (!drag) {
+        vAz *= Math.exp(-dt * 3);
+        az += (vAz + (reduced ? 0 : 0.025)) * dt;
+      }
+      target.y = lerp(target.y, waterY + 0.85, 1 - Math.exp(-dt * 2));
+      camera.position.set(target.x + dist * Math.sin(polar) * Math.sin(az), target.y + dist * Math.cos(polar), target.z + dist * Math.sin(polar) * Math.cos(az));
+      camera.position.y = Math.max(camera.position.y, waterY + 0.9);
+      camera.lookAt(target);
+
+      renderer.render(scene, camera);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("wheel", onWheel);
+      disposeObject3D(scene);
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    };
+  }, []);
+
+  return <div ref={hostRef} className="absolute inset-0" aria-hidden />;
+}
+
+/* ---------------- HUD + overlay ---------------- */
+
+const TIMES: Array<{ id: DreamTime; icon: string; vi: string; en: string }> = [
+  { id: "morning", icon: "☀️", vi: "Sáng", en: "Morning" },
+  { id: "sunset", icon: "🌅", vi: "Hoàng hôn", en: "Sunset" },
+  { id: "night", icon: "🌙", vi: "Đêm sao", en: "Starry" },
+];
+const SOUND_ORDER = ["quietOcean", "rainyCafe", "deepCode"] as const;
+
+export type DreamWorldProps = {
+  onClose: () => void;
+  species: CompanionSpecies;
+  habitat: HabitatId;
+  accessory: AccessoryId;
+  unlockedSpecies: CompanionSpecies[];
+  mood: string;
+  waterPct: number;
+  justDrankKey: number;
+  busy: boolean;
+  onPour: () => void;
+  timer: FocusTimer;
+  taskTitle: string | null;
+};
+
+export default function DreamWorld(p: DreamWorldProps) {
+  const { t, lang } = useLanguage();
+  const vi = lang === "vi";
+  const [time, setTime] = useState<DreamTime>(() => {
+    const h = new Date().getHours();
+    return h >= 6 && h < 17 ? "morning" : h >= 17 && h < 19 ? "sunset" : "night";
+  });
+  const [hud, setHud] = useState(true);
+  const [fs, setFs] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [act, setAct] = useState<{ kind: DreamAction; key: number } | null>(null);
+  const [cheer, setCheer] = useState(0);
+  const engine = useRef<Soundscape | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [preset, setPreset] = useState<(typeof SOUND_ORDER)[number]>("quietOcean");
+  const { onClose } = p;
+
+  const play = (kind: DreamAction) => setAct((a) => ({ kind, key: (a?.key ?? 0) + 1 }));
+  const onPet = useCallback(() => setAct((a) => ({ kind: "pet", key: (a?.key ?? 0) + 1 })), []);
+
+  // celebrate each pour that lands while we're inside
+  const firstDrink = useRef(p.justDrankKey);
+  useEffect(() => {
+    if (p.justDrankKey !== firstDrink.current) setCheer((c) => c + 1);
+  }, [p.justDrankKey]);
+
+  // Esc to exit, lock page scroll, leave browser fullscreen on the way out
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.fullscreenElement && onClose();
+    const onFs = () => setFs(!!document.fullscreenElement);
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
+      document.body.style.overflow = prevOverflow;
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      engine.current?.dispose();
+    };
+  }, [onClose]);
+
+  const toggleFs = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  const sound = async (on: boolean, which = preset) => {
+    engine.current ??= new Soundscape();
+    try {
+      await engine.current.setPlaying(on);
+      engine.current.setMix(PRESETS[which]);
+      setPlaying(on);
+    } catch {
+      /* audio unavailable */
+    }
+  };
+  const nextPreset = () => {
+    const n = SOUND_ORDER[(SOUND_ORDER.indexOf(preset) + 1) % SOUND_ORDER.length];
+    setPreset(n);
+    sound(true, n);
+  };
+
+  const tm = p.timer;
+  const clock = fmtClock(tm.active ? tm.remaining : 25 * 60);
+  const toggleTimer = () => (!tm.active ? tm.start(25 * 60) : tm.running ? tm.pause() : tm.resume());
+  const name = speciesName(p.species);
+  const buddies = p.unlockedSpecies.filter((s) => s !== p.species).slice(0, 3);
+  const night = time === "night";
+  const glass = night || time === "sunset" ? "bg-[#14163A]/55 text-white ring-white/15" : "bg-white/70 text-[#1F2421] ring-white/70";
+  const chip = `rounded-full backdrop-blur-xl ring-1 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.35)] ${glass}`;
+  const iconBtn = `${chip} grid h-10 w-10 shrink-0 place-items-center transition hover:scale-105 active:scale-95`;
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-[75] overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label={vi ? "Thế giới ảo 3D" : "3D Dream World"}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.45 }}
+    >
+      {/* sky layers cross-fade (CSS gradients can't animate, opacity can) */}
+      {TIMES.map((x) => (
+        <div key={x.id} className="absolute inset-0 transition-opacity duration-[1600ms]" style={{ background: PALETTES[x.id].sky, opacity: time === x.id ? 1 : 0 }} />
+      ))}
+      {failed ? (
+        <div className="absolute inset-0 grid place-items-center p-6 text-center text-white">
+          <p className="max-w-sm rounded-2xl bg-black/40 px-5 py-4 text-sm backdrop-blur">
+            {vi ? "Trình duyệt này chưa bật WebGL nên chưa mở được Thế giới ảo 3D." : "This browser can't start WebGL, so the 3D Dream World is unavailable."}
+          </p>
+        </div>
+      ) : (
+        <DreamScene
+          species={p.species}
+          habitat={p.habitat}
+          accessory={p.accessory}
+          buddies={buddies}
+          mood={p.mood}
+          waterPct={p.waterPct}
+          time={time}
+          action={act}
+          drinkKey={p.justDrankKey}
+          onPet={onPet}
+          onFail={() => setFailed(true)}
+        />
+      )}
+
+      {/* top bar */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-5" style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}>
+        <AnimatePresence>
+          {hud && (
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className={`pointer-events-auto flex min-w-0 items-center gap-2 py-1.5 pl-1.5 pr-3.5 ${chip}`}>
+              <button
+                type="button"
+                onClick={toggleTimer}
+                aria-label={tm.running ? (vi ? "Tạm dừng" : "Pause") : vi ? "Bắt đầu tập trung" : "Start focus"}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0E8A9D] text-white transition hover:bg-[#0B7485]"
+              >
+                {tm.running ? <Pause size={15} /> : <Play size={15} className="translate-x-px" />}
+              </button>
+              <div className="min-w-0 leading-tight">
+                <p className="font-display text-lg font-bold tabular-nums">{clock}</p>
+                <p className="max-w-[9.5rem] truncate text-[11px] opacity-80 sm:max-w-[16rem]">
+                  {p.taskTitle ?? (tm.active ? (vi ? "Đang tập trung" : "Focusing") : vi ? "Phiên tập trung 25 phút" : "25-min focus session")}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {hud && (
+            <div className={`hidden items-center gap-0.5 p-1 sm:flex ${chip}`}>
+              {TIMES.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={time === x.id}
+                  onClick={() => setTime(x.id)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${time === x.id ? "bg-white text-[#1F2421] shadow" : "opacity-85 hover:opacity-100"}`}
+                >
+                  {x.icon} {vi ? x.vi : x.en}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" onClick={() => setHud((h) => !h)} className={iconBtn} aria-label={hud ? (vi ? "Ẩn giao diện" : "Hide HUD") : vi ? "Hiện giao diện" : "Show HUD"} title={hud ? (vi ? "Ẩn HUD" : "Hide HUD") : vi ? "Hiện HUD" : "Show HUD"}>
+            {hud ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+          {hud && (
+            <button type="button" onClick={toggleFs} className={`${iconBtn} hidden sm:grid`} aria-label={fs ? (vi ? "Thoát toàn màn hình" : "Exit fullscreen") : vi ? "Toàn màn hình" : "Fullscreen"}>
+              {fs ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </button>
+          )}
+          {hud && (
+            <button type="button" onClick={onClose} className={`${chip} flex h-10 shrink-0 items-center gap-1.5 px-3.5 text-xs font-bold transition hover:scale-105`} aria-label={vi ? "Thoát Thế giới ảo" : "Exit Dream World"}>
+              <X size={16} /> <span className="hidden sm:inline">{vi ? "Thoát" : "Exit"}</span> <kbd className="hidden rounded bg-black/10 px-1 text-[10px] sm:inline">Esc</kbd>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {hud && (
+          <>
+            {/* time-of-day switcher, phones */}
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`absolute left-1/2 top-[76px] flex -translate-x-1/2 items-center gap-0.5 p-1 sm:hidden ${chip}`}>
+              {TIMES.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={time === x.id}
+                  onClick={() => setTime(x.id)}
+                  className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-bold transition ${time === x.id ? "bg-white text-[#1F2421] shadow" : "opacity-85"}`}
+                >
+                  {x.icon} {vi ? x.vi : x.en}
+                </button>
+              ))}
+            </motion.div>
+
+            {/* bottom dock */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-3 sm:pb-6"
+              style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
+            >
+              <div className={`flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[26px] p-2 sm:gap-2 ${glass} ring-1 backdrop-blur-xl shadow-[0_12px_40px_-14px_rgba(0,0,0,0.45)]`}>
+                <span className="flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-2 text-xs font-bold">
+                  <Waves size={14} /> {name} · <Droplet size={13} /> <span className="tabular-nums">{Math.round(p.waterPct)}%</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={p.busy}
+                  onClick={p.onPour}
+                  className="flex items-center gap-1.5 rounded-full bg-[#0E8A9D] px-3.5 py-2 text-xs font-bold text-white shadow transition hover:bg-[#0B7485] active:scale-95 disabled:opacity-60"
+                >
+                  <Droplet size={14} /> +250ml <span className="hidden sm:inline">{vi ? "Rót nước" : "Pour"}</span>
+                </button>
+                <span className="flex items-center rounded-full bg-black/10">
+                  <button type="button" onClick={() => sound(!playing)} aria-pressed={playing} aria-label={playing ? t.desk.mute : t.desk.play} className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-black/10">
+                    {playing ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                  </button>
+                  <button type="button" onClick={nextPreset} className="whitespace-nowrap rounded-full py-2 pl-1 pr-3 text-xs font-bold" title={vi ? "Đổi âm thanh" : "Switch soundscape"}>
+                    {t.desk.presets[preset]}
+                  </button>
+                </span>
+                <button type="button" onClick={() => play("pet")} className="flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-2 text-xs font-bold transition hover:bg-black/15 active:scale-95">
+                  <Heart size={14} /> {vi ? "Vuốt ve" : "Pet"}
+                </button>
+                <button type="button" onClick={() => play("splash")} className="flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-2 text-xs font-bold transition hover:bg-black/15 active:scale-95">
+                  <Sparkles size={14} /> {vi ? "Lượn sâu" : "Deep glide"}
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* drink celebration */}
+      <AnimatePresence>
+        {cheer > 0 && (
+          <motion.div
+            key={cheer}
+            className="pointer-events-none absolute left-1/2 top-[30%] -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-sm font-bold text-[#0B6D7C] shadow-lg ring-1 ring-[#CFE3E6]"
+            initial={{ opacity: 0, y: 14, scale: 0.8 }}
+            animate={{ opacity: [0, 1, 1, 0], y: [14, -6, -16, -36], scale: 1 }}
+            transition={{ duration: 2.6, times: [0, 0.15, 0.75, 1] }}
+          >
+            💧 +250ml · {vi ? `${name} uống ngon lành!` : `${name} is sipping happily!`} 🐚
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

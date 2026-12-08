@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, MotionConfig, motion, useSpring, type MotionValue, type TargetAndTransition, type Transition } from "framer-motion";
-import { Check, Heart, Lock, Shell, Sparkles } from "lucide-react";
+import { Check, Heart, Lock, Maximize2, Shell, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, OttiMood } from "@/lib/types";
@@ -1130,6 +1130,7 @@ export function OttiAquarium({
   actions = true,
   species = "sea_otter",
   habitat = "sunlit_cove",
+  onExpand,
 }: {
   mood: OttiDisplayMood;
   accessory: AccessoryId;
@@ -1142,6 +1143,8 @@ export function OttiAquarium({
   actions?: boolean;
   species?: CompanionSpecies;
   habitat?: HabitatId;
+  /** Shows a corner button that opens the fullscreen 3D Dream World. */
+  onExpand?: () => void;
 }) {
   const { t, lang } = useLanguage();
   const ottiSize = Math.round(height * 0.44);
@@ -1395,6 +1398,16 @@ export function OttiAquarium({
             {name} · {t.otti.moods[mood]}
           </span>
         </div>
+        {onExpand && (
+          <button
+            type="button"
+            onClick={onExpand}
+            className="absolute bottom-2.5 right-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#4B4FC9] shadow-sm ring-1 ring-[#D9DBF7] transition hover:bg-white active:scale-95"
+            aria-label={isVi ? "Mở Thế giới ảo 3D toàn màn hình" : "Open the fullscreen 3D Dream World"}
+          >
+            <Maximize2 size={12} /> {isVi ? "Thế giới ảo" : "Dream World"}
+          </button>
+        )}
       </div>
       {actions && (
         <div className="mt-2 grid grid-cols-3 gap-2">

@@ -24,7 +24,7 @@ export type Aquarium3DProps = {
   onFail: () => void;
 };
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const smooth = (x: number) => {
   const c = clamp(x, 0, 1);
@@ -39,15 +39,15 @@ const TANK_W = 7.4;
 const TANK_D = 4.2;
 const PET_SCALE = 1.4;
 const SHORE_Y = 1.02;
-const waterFor = (pct: number) => 0.22 + 1.75 * clamp(pct / 75, 0, 1);
+const waterFor = (pct: number) => 0.22 + 2.08 * clamp(pct / 75, 0, 1);
 
 /* ---------------- materials & mesh helpers ---------------- */
 
-const clay = (c: THREE.ColorRepresentation, roughness = 0.68) => new THREE.MeshStandardMaterial({ color: c, roughness, metalness: 0 });
-const gloss = (c: THREE.ColorRepresentation, extra: THREE.MeshPhysicalMaterialParameters = {}) =>
+export const clay = (c: THREE.ColorRepresentation, roughness = 0.68) => new THREE.MeshStandardMaterial({ color: c, roughness, metalness: 0 });
+export const gloss = (c: THREE.ColorRepresentation, extra: THREE.MeshPhysicalMaterialParameters = {}) =>
   new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, ...extra });
 
-function add(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, p: V3 = [0, 0, 0], s: V3 = [1, 1, 1], r: V3 = [0, 0, 0]) {
+export function add(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, p: V3 = [0, 0, 0], s: V3 = [1, 1, 1], r: V3 = [0, 0, 0]) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(...p);
   m.scale.set(...s);
@@ -57,7 +57,7 @@ function add(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mater
   parent.add(m);
   return m;
 }
-function grp(parent: THREE.Object3D, p: V3 = [0, 0, 0]) {
+export function grp(parent: THREE.Object3D, p: V3 = [0, 0, 0]) {
   const g = new THREE.Group();
   g.position.set(...p);
   parent.add(g);
@@ -75,7 +75,7 @@ function disposeTree(root: THREE.Object3D) {
 /* ---------------- companion rigs ---------------- */
 
 type Dims = { headR: number; eyeX: number; eyeY: number; eyeZ: number; hatY: number; waistY: number; waistR: number };
-type Rig = {
+export type Rig = {
   species: CompanionSpecies;
   accessory: AccessoryId;
   root: THREE.Group;
@@ -95,7 +95,7 @@ type Rig = {
   baseEye: number;
 };
 
-function buildRig(species: CompanionSpecies, accessory: AccessoryId): Rig {
+export function createPetRig(species: CompanionSpecies, accessory: AccessoryId): Rig {
   const S = new THREE.SphereGeometry(1, 32, 22);
   const root = new THREE.Group();
   root.rotation.order = "YXZ";
@@ -229,8 +229,9 @@ function buildRig(species: CompanionSpecies, accessory: AccessoryId): Rig {
     default: {
       // sea_otter
       const fur = clay("#8A5A3B"), dark = clay("#6B4329"), cream = clay("#F4E2C6", 0.75);
-      add(body, S, fur, [0, 0, 0], [0.62, 0.68, 0.55]);
-      add(body, S, cream, [0, -0.02, 0.24], [0.46, 0.52, 0.36]);
+      // V10: a touch sleeker & longer so the glide reads as a real sea otter
+      add(body, S, fur, [0, 0, 0], [0.56, 0.72, 0.5]);
+      add(body, S, cream, [0, -0.02, 0.22], [0.42, 0.56, 0.33]);
       head.position.set(0, 0.88, 0.05);
       add(head, S, fur, [0, 0, 0], [0.5, 0.45, 0.46]);
       for (const s of [-1, 1]) add(head, S, cream, [s * 0.13, -0.12, 0.35], [0.17, 0.13, 0.14]);
@@ -243,8 +244,8 @@ function buildRig(species: CompanionSpecies, accessory: AccessoryId): Rig {
       for (const s of [-1, 1]) add(ears, S, dark, [s * 0.36, 0.26, -0.02], [0.1, 0.1, 0.06]);
       paw(leftPaw, dark, [-0.44, 0.2, 0.3], [0.13, 0.15, 0.13], -1);
       paw(rightPaw, dark, [0.44, 0.2, 0.3], [0.13, 0.15, 0.13], 1);
-      tail.position.set(0, -0.45, -0.42);
-      add(tail, S, dark, [0, 0, -0.25], [0.16, 0.07, 0.34]);
+      tail.position.set(0, -0.48, -0.36);
+      add(tail, S, dark, [0, 0, -0.3], [0.13, 0.06, 0.42]);
       d = { headR: 0.5, eyeX: 0.19, eyeY: 0.08, eyeZ: 0.38, hatY: 0.4, waistY: -0.05, waistR: 0.62 };
     }
   }
@@ -344,7 +345,7 @@ function buildAccessory(a: AccessoryId, d: Dims, acc: THREE.Group, float: THREE.
 
 /* ---------------- habitats ---------------- */
 
-type HabitatTheme = { sand: string; slab: string; water: string; deep: string; sky: string; hemi: [string, string, number]; key: [string, number]; glow: boolean };
+export type HabitatTheme = { sand: string; slab: string; water: string; deep: string; sky: string; hemi: [string, string, number]; key: [string, number]; glow: boolean };
 const THEMES: Record<HabitatId, HabitatTheme> = {
   sunlit_cove: { sand: "#EFD3A0", slab: "#D9B57E", water: "#56C3CF", deep: "#2E9FB0", sky: "linear-gradient(180deg,#CDEFF2 0%,#EAF7F4 55%,#FFF4E2 100%)", hemi: ["#FFF4E0", "#9CC8C4", 1.15], key: ["#FFF1DA", 2.4], glow: false },
   onsen_bamboo: { sand: "#CFC3AA", slab: "#B3A588", water: "#7CCBB2", deep: "#3F9E86", sky: "linear-gradient(180deg,#DDEBD9 0%,#EEF3E6 55%,#FAF3E3 100%)", hemi: ["#FFF6E6", "#A9C9B4", 1.1], key: ["#FFEBD0", 2.3], glow: false },
@@ -353,10 +354,11 @@ const THEMES: Record<HabitatId, HabitatTheme> = {
   aurora_lagoon: { sand: "#8A86B4", slab: "#6B6798", water: "#5866D6", deep: "#2A2D7A", sky: "linear-gradient(180deg,#141838 0%,#2A2558 55%,#463A78 100%)", hemi: ["#AEB8FF", "#4A3F7A", 1.45], key: ["#E4ECFF", 2.1], glow: true },
 };
 export const habitatSky = (h: HabitatId) => (THEMES[h] ?? THEMES.sunlit_cove).sky;
+export const habitatTheme = (h: HabitatId) => THEMES[h] ?? THEMES.sunlit_cove;
 
-type Habitat = { id: HabitatId; group: THREE.Group; update: (t: number, waterY: number) => void };
+export type Habitat = { id: HabitatId; group: THREE.Group; update: (t: number, waterY: number) => void };
 
-function fish(parent: THREE.Object3D, S: THREE.SphereGeometry, bodyC: string, tailC: string, stripeC?: string, len = 1) {
+export function fish(parent: THREE.Object3D, S: THREE.SphereGeometry, bodyC: string, tailC: string, stripeC?: string, len = 1) {
   const f = grp(parent);
   const body = gloss(bodyC, { roughness: 0.35 });
   add(f, S, body, [0, 0, 0], [0.32 * len, 0.2, 0.12]);
@@ -371,7 +373,7 @@ function fish(parent: THREE.Object3D, S: THREE.SphereGeometry, bodyC: string, ta
   return { f, tail };
 }
 
-function swimmer(f: { f: THREE.Group; tail: THREE.Group }, rx: number, rz: number, speed: number, phase: number, yOff: number) {
+export function swimmer(f: { f: THREE.Group; tail: THREE.Group }, rx: number, rz: number, speed: number, phase: number, yOff: number) {
   return (t: number, waterY: number) => {
     const a = t * speed + phase;
     const x = rx * Math.cos(a), z = rz * Math.sin(a) * 0.9 - 0.2;
@@ -383,14 +385,15 @@ function swimmer(f: { f: THREE.Group; tail: THREE.Group }, rx: number, rz: numbe
   };
 }
 
-function buildHabitat(id: HabitatId): Habitat {
+/** Habitat props. `open` skips the tank slab & dunes so the props sit on an open-world seabed (Dream World). */
+export function createHabitatProps(id: HabitatId, open = false): Habitat {
   const th = THEMES[id] ?? THEMES.sunlit_cove;
   const S = new THREE.SphereGeometry(1, 24, 16);
   const group = new THREE.Group();
   const ups: Array<(t: number, w: number) => void> = [];
 
   // sculpted clay diorama slab + dunes
-  add(group, new RoundedBoxGeometry(TANK_W + 0.3, 0.9, TANK_D + 0.3, 4, 0.18), clay(th.slab, 0.8), [0, -0.45, 0]);
+  if (!open) add(group, new RoundedBoxGeometry(TANK_W + 0.3, 0.9, TANK_D + 0.3, 4, 0.18), clay(th.slab, 0.8), [0, -0.45, 0]);
   const dunes = new THREE.PlaneGeometry(TANK_W, TANK_D, 48, 26);
   dunes.rotateX(-Math.PI / 2);
   const dp = dunes.attributes.position as THREE.BufferAttribute;
@@ -400,7 +403,8 @@ function buildHabitat(id: HabitatId): Habitat {
     dp.setY(i, Math.min(1, edge * 3) * (0.07 * Math.sin(x * 1.3 + z * 0.7) + 0.05 * Math.cos(z * 2.1 - x * 0.4) + 0.06) + (z < -1 ? (-1 - z) * 0.12 : 0));
   }
   dunes.computeVertexNormals();
-  add(group, dunes, clay(th.sand, 0.88), [0, 0, 0]).castShadow = false;
+  if (open) dunes.dispose();
+  else add(group, dunes, clay(th.sand, 0.88), [0, 0, 0]).castShadow = false;
 
   const pebble = (x: number, z: number, s: number, c: string, r = 0.55) => add(group, S, clay(c, r), [x, 0.06, z], [s, s * 0.55, s * 0.8], [0, x * 3, 0]);
   const kelp = (x: number, z: number, n: number, c: string, phase: number) => {
@@ -562,8 +566,8 @@ function buildHabitat(id: HabitatId): Habitat {
 
 /* ---------------- particles ---------------- */
 
-type Particle = { m: THREE.Mesh; v: THREE.Vector3; life: number; age: number; size: number; seed: number };
-function pool(scene: THREE.Scene, n: number, geo: THREE.BufferGeometry, mat: () => THREE.Material, order: number): Particle[] {
+export type Particle = { m: THREE.Mesh; v: THREE.Vector3; life: number; age: number; size: number; seed: number };
+export function pool(scene: THREE.Object3D, n: number, geo: THREE.BufferGeometry, mat: () => THREE.Material, order: number): Particle[] {
   return Array.from({ length: n }, (_, i) => {
     const m = new THREE.Mesh(geo, mat());
     m.visible = false;
@@ -572,7 +576,7 @@ function pool(scene: THREE.Scene, n: number, geo: THREE.BufferGeometry, mat: () 
     return { m, v: new THREE.Vector3(), life: 0, age: 0, size: 0, seed: i * 1.7 };
   });
 }
-function emit(ps: Particle[], p: THREE.Vector3, v: THREE.Vector3, size: number, life: number) {
+export function emit(ps: Particle[], p: THREE.Vector3, v: THREE.Vector3, size: number, life: number) {
   const q = ps.find((x) => !x.m.visible) ?? ps[0];
   q.m.visible = true;
   q.m.position.copy(p);
@@ -583,7 +587,7 @@ function emit(ps: Particle[], p: THREE.Vector3, v: THREE.Vector3, size: number, 
   q.m.scale.setScalar(size);
 }
 
-function heartGeometry() {
+export function heartGeometry() {
   const s = new THREE.Shape();
   s.moveTo(0, 0.25);
   s.bezierCurveTo(0, 0.3, -0.05, 0.42, -0.22, 0.42);
@@ -596,6 +600,110 @@ function heartGeometry() {
   g.center();
   return g;
 }
+
+/* ---------------- V10 graceful glide (shared with Dream World) ---------------- */
+
+/** Pitch never leaves ±16° and banking never leaves ±12°: a lazy otter arc, never a butt-up headstand. */
+export const PITCH_MAX = 0.28;
+export const ROLL_MAX = (12 * Math.PI) / 180;
+
+export type GlidePath = {
+  /** Half-width of the figure-8 (x ∈ [-ax, ax]). */
+  ax: number;
+  /** z centre & half-depth of the figure-8. */
+  zc: number;
+  bz: number;
+  /** y floating at the surface / y at the bottom of a shallow dip. */
+  surfY: number;
+  underY: number;
+  /** 0 = stay at the surface, 1 = full dip to underY (can exceed 1 for a deep sweep, clamped to `minY`). */
+  depth: number;
+  minY?: number;
+  phase?: number;
+};
+export type GlidePose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
+
+function pathAt(c: number, o: GlidePath): V3 {
+  const a = c + (o.phase ?? 0);
+  // dip cycle runs at 1.5× the loop so surfacing points drift around the figure-8
+  const dip = Math.pow(0.5 - 0.5 * Math.cos(a * 1.5 + 0.7), 1.3);
+  const y = Math.max(o.minY ?? -Infinity, lerp(o.surfY, o.underY, dip * o.depth));
+  return [o.ax * Math.sin(a), y, o.zc + o.bz * Math.sin(2 * a)];
+}
+const velAt = (c: number, o: GlidePath, h: number): V3 => {
+  const p0 = pathAt(c - h, o), p1 = pathAt(c + h, o);
+  return [(p1[0] - p0[0]) / (2 * h), (p1[1] - p0[1]) / (2 * h), (p1[2] - p0[2]) / (2 * h)];
+};
+
+/** Pose on the figure-8 / lazy-S at glide clock `c` (radians of loop). Yaw follows velocity, pitch & roll are clamped. */
+export function glidePose(c: number, o: GlidePath): GlidePose {
+  const h = 0.03;
+  const [x, y, z] = pathAt(c, o);
+  const [vx, vy, vz] = velAt(c, o, h);
+  const yaw = Math.atan2(vx, vz);
+  const [ax, , az] = velAt(c - h, o, h), [bx, , bz] = velAt(c + h, o, h);
+  const yawRate = wrapAngle(Math.atan2(bx, bz) - Math.atan2(ax, az)) / (2 * h);
+  return {
+    x,
+    y,
+    z,
+    yaw,
+    pitch: clamp(Math.atan2(-vy, Math.hypot(vx, vz)), -PITCH_MAX, PITCH_MAX),
+    roll: clamp(-yawRate * 0.12, -ROLL_MAX, ROLL_MAX),
+  };
+}
+
+export type PartsPose = {
+  kick: number;
+  eyeOpen: number;
+  mood: string;
+  head?: V3;
+  lp?: { x: number; z: number };
+  rp?: { x: number; z: number };
+};
+/** Tail undulation, alternating paddles, blinking, ears, gills — the "alive" layer on top of any root pose. */
+export function animateRigParts(R: Rig, t: number, dt: number, o: PartsPose) {
+  const { kick, mood } = o;
+  const [hPitch, hYaw, hRoll] = o.head ?? [0, 0, 0];
+  const lp = o.lp ?? { x: 0, z: 0 }, rp = o.rp ?? { x: 0, z: 0 };
+  R.body.scale.set(1, 1 + 0.025 * Math.sin(t * 2.2), 1);
+  const ka = 1 - Math.exp(-dt * 10);
+  R.head.rotation.x = lerp(R.head.rotation.x, hPitch, ka);
+  R.head.rotation.y = lerp(R.head.rotation.y, hYaw, ka);
+  R.head.rotation.z = lerp(R.head.rotation.z, hRoll, ka);
+  const blink = (t % 3.7) < 0.13 || (t % 11.3) < 0.1;
+  R.eyes.scale.y = lerp(R.eyes.scale.y, blink ? 0.08 : mood === "resting" ? 0.3 : mood === "thirsty" ? Math.min(o.eyeOpen, 0.65) : o.eyeOpen, 1 - Math.exp(-dt * 24));
+  R.ears.rotation.z = 0.18 * Math.pow(Math.max(0, Math.sin(t * 2.7)), 12);
+  // rhythmic tail undulation: faster & wider while gliding hard
+  const tf = 2.6 + kick * 5.5;
+  R.tail.rotation.y = (0.18 + 0.22 * kick) * Math.sin(t * tf);
+  R.tail.rotation.x = 0.16 * kick * Math.sin(t * tf - 1.1);
+  // alternating paddling paws
+  const paddle = kick * 0.75 * Math.sin(t * (3 + kick * 6));
+  const kp = 1 - Math.exp(-dt * 14);
+  R.leftPaw.rotation.x = lerp(R.leftPaw.rotation.x, lp.x || paddle, kp);
+  R.rightPaw.rotation.x = lerp(R.rightPaw.rotation.x, rp.x || -paddle, kp);
+  R.leftPaw.rotation.z = lerp(R.leftPaw.rotation.z, lp.z, kp);
+  R.rightPaw.rotation.z = lerp(R.rightPaw.rotation.z, rp.z, kp);
+  R.gills.forEach((g, i) => (g.rotation.x = 0.25 * Math.sin(t * 2.2 + i * 0.7)));
+  if (R.pearls) R.pearls.rotation.y = t * 0.6;
+  if (R.topper) R.topper.rotation.z = 0.06 * Math.sin(t * 1.7);
+}
+
+/** Damped root follow of a glide pose + parts animation: one call per frame for background buddies. */
+export function animatePetGlide(R: Rig, c: number, t: number, dt: number, path: GlidePath, mood = "chill") {
+  const g = glidePose(c, path);
+  const k = 1 - Math.exp(-dt * 5);
+  R.root.position.lerp(tmpGlide.set(g.x, g.y, g.z), k);
+  R.root.rotation.y += wrapAngle(g.yaw - R.root.rotation.y) * (1 - Math.exp(-dt * 4));
+  R.root.rotation.x = lerp(R.root.rotation.x, g.pitch, k);
+  R.root.rotation.z = lerp(R.root.rotation.z, g.roll, k);
+  animateRigParts(R, t, dt, { kick: 0.5 + 0.5 * Math.abs(g.pitch / PITCH_MAX), eyeOpen: R.baseEye, mood });
+  return g;
+}
+const tmpGlide = new THREE.Vector3();
+
+export { disposeTree as disposeObject3D, waveAt };
 
 /* ---------------- component ---------------- */
 
@@ -678,7 +786,7 @@ export default function Aquarium3D(props: Aquarium3DProps) {
         scene.remove(habitat.group);
         disposeTree(habitat.group);
       }
-      habitat = buildHabitat(id);
+      habitat = createHabitatProps(id);
       scene.add(habitat.group);
       const th = THEMES[id] ?? THEMES.sunlit_cove;
       surfMat.color.set(th.water);
@@ -699,7 +807,7 @@ export default function Aquarium3D(props: Aquarium3DProps) {
     let rigBorn = 0;
     const setRig = (s: CompanionSpecies, a: AccessoryId, t: number) => {
       const prev = rig;
-      rig = buildRig(s, a);
+      rig = createPetRig(s, a);
       if (prev) {
         rig.root.position.copy(prev.root.position);
         rig.root.rotation.copy(prev.root.rotation);
@@ -777,8 +885,8 @@ export default function Aquarium3D(props: Aquarium3DProps) {
     let lastActKey = live.current.action?.key ?? -1;
     let lastDrinking = live.current.drinking;
     let reaction: { kind: Aquarium3DAction | "drink"; t0: number; fx: number } | null = null;
-    let cycleT0 = 0;
-    let lastCycle = -1;
+    let glideC = 0;
+    let wasUnder = false, lastBreach = -10;
     let nextTrail = 0, nextAmbient = 0;
     let ripple = { x: 0, z: 0, t: -10, a: 0 };
     const pos = new THREE.Vector3(0, SHORE_Y, 0.5);
@@ -822,9 +930,9 @@ export default function Aquarium3D(props: Aquarium3DProps) {
       // water level eases toward hydration
       waterY = lerp(waterY, waterFor(p.waterPct), 1 - Math.exp(-dt * 1.6));
       const shore = p.waterPct < 20;
-      const diving = !shore && p.mood !== "resting";
       const surfY = Math.max(SHORE_Y - 0.05, waterY + 0.04 + waveAt(pos.x, pos.z, t) * 0.8);
-      const diveY = Math.max(0.95, waterY - 1.05);
+      // shallow underwater glide: head slips just under the surface, feet never touch the sand
+      const underY = Math.max(SHORE_Y - 0.02, Math.min(surfY, waterY - 1.3));
 
       // wavy surface (+ splash ripple)
       const rAge = t - ripple.t;
@@ -843,13 +951,14 @@ export default function Aquarium3D(props: Aquarium3DProps) {
       surface.position.y = waterY;
       volume.scale.y = Math.max(0.01, waterY - 0.02);
 
-      // ---- companion motion targets ----
+      // ---- companion motion targets: graceful figure-8 glide ----
+      const pace = p.mood === "zoomies" ? 1.6 : p.mood === "resting" ? 0.45 : 1;
+      const path: GlidePath = { ax: 1.35, zc: 0.05, bz: 0.5, surfY, underY, depth: p.mood === "resting" ? 0 : 1, minY: SHORE_Y - 0.02 };
       let tx = 0, ty = SHORE_Y, tz = 0.55, tYaw = 0, tPitch = 0, tRoll = 0;
       let hYaw = 0, hPitch = 0, hRoll = 0, kick = 0, eyeOpen = R.baseEye;
       let lp = { x: 0, z: 0 }, rp = { x: 0, z: 0 };
-      let directPitch: number | null = null;
       let speed = 5;
-      const period = p.mood === "zoomies" ? 7.5 : 11;
+      const still = reaction && reaction.kind !== "splash";
 
       if (shore) {
         ty = SHORE_Y + 0.02 * Math.sin(t * 2);
@@ -857,69 +966,55 @@ export default function Aquarium3D(props: Aquarium3DProps) {
         hPitch = -0.28;
         hYaw = 0.25 * Math.sin(t * 0.45);
         tRoll = 0.04 * Math.sin(t * 1.1);
-      } else if (!diving) {
-        ty = surfY;
-        tx = 0.4 * Math.sin(t * 0.25);
-        tRoll = 0.07 * Math.sin(t * 1.2);
-        hYaw = 0.35 * Math.sin(t * 0.5);
-        kick = 0.25;
       } else {
-        const ct = t - cycleT0;
-        const u = (ct % period) / period;
-        const cycle = Math.floor(ct / period);
-        kick = 0.3;
-        if (u < 0.3) {
-          ty = surfY;
-          tx = 0.5 * Math.sin(t * 0.3);
-          hYaw = 0.5 * Math.sin(t * 0.9);
-          tRoll = 0.07 * Math.sin(t * 1.2);
-        } else if (u < 0.4) {
-          const s = (u - 0.3) / 0.1;
-          tPitch = 1.35 * smooth(s * 2);
-          ty = lerp(surfY, diveY, smooth((s - 0.2) / 0.8));
-          kick = 1;
-          if (s > 0.25 && lastCycle !== cycle * 2) {
-            lastCycle = cycle * 2;
-            splashAt(pos.x, pos.z + 0.3, 8, 0.6, t);
-          }
-        } else if (u < 0.8) {
-          const g = (u - 0.4) / 0.4;
-          const A = 2.1, B = 0.55;
-          tx = A * Math.sin(2 * Math.PI * g);
-          tz = 0.45 + B * Math.sin(4 * Math.PI * g);
-          ty = diveY + 0.12 * Math.sin(4 * Math.PI * g);
-          tYaw = Math.atan2(A * 2 * Math.PI * Math.cos(2 * Math.PI * g), B * 4 * Math.PI * Math.cos(4 * Math.PI * g));
-          tPitch = 1.35;
-          kick = 1;
-          if (t > nextTrail) {
-            nextTrail = t + 0.16;
-            R.head.getWorldPosition(tmp);
-            emit(bubbles, tmp, tmpV.set(0, 1, 0), 0.04 + Math.random() * 0.04, 4);
-          }
-        } else if (u < 0.9) {
-          const s = smooth((u - 0.8) / 0.1);
-          tPitch = lerp(1.35, -0.55, s);
-          ty = lerp(diveY, waterY + 0.5, s);
-          kick = 1;
-          if (s > 0.7 && lastCycle !== cycle * 2 + 1) {
-            lastCycle = cycle * 2 + 1;
-            splashAt(pos.x, pos.z, 12, 0.9, t);
-          }
-        } else {
-          ty = lerp(waterY + 0.5, surfY, smooth((u - 0.9) / 0.1));
-          kick = 0.5;
+        if (!still) glideC += dt * 0.34 * pace;
+        if (reaction?.kind === "splash") {
+          // "Lượn sâu": a sweeping, faster, deeper loop-glide — still level, still graceful
+          const e = t - reaction.t0;
+          const s = Math.sin(Math.PI * clamp(e / 2.6, 0, 1));
+          glideC += dt * 0.34 * 1.6 * s;
+          path.depth = 1 + 0.8 * s;
+          path.ax = 1.35 + 0.35 * s;
+          path.bz = 0.5 + 0.15 * s;
         }
+        const g = glidePose(glideC, path);
+        tx = g.x;
+        ty = g.y;
+        tz = g.z;
+        tYaw = g.yaw;
+        tPitch = g.pitch;
+        tRoll = g.roll;
+        kick = 0.45 + 0.55 * Math.abs(g.pitch / PITCH_MAX);
+        hYaw = 0.15 * Math.sin(t * 0.7);
+        // trailing bubbles off the tail while under
+        if (pos.y < waterY - 0.6 && t > nextTrail) {
+          nextTrail = t + 0.14;
+          R.tail.getWorldPosition(tmp);
+          emit(bubbles, tmp, tmpV.set(0, 0.8, 0), 0.03 + Math.random() * 0.035, 3);
+        }
+        // a soft splash ring each time she breaks the surface
+        const under = pos.y < surfY - 0.35;
+        if (wasUnder && !under && t - lastBreach > 2) {
+          lastBreach = t;
+          splashAt(pos.x, pos.z, 6, 0.45, t);
+        }
+        wasUnder = under;
       }
 
       // ---- direct reactions ----
       if (reaction) {
         const e = t - reaction.t0;
         const base = shore ? SHORE_Y : surfY;
-        tx = 0;
-        tYaw = 0;
-        tRoll = 0;
-        speed = 9;
-        const dur = { pet: 1.5, wave: 1.4, splash: 1.9, drink: 2.5 }[reaction.kind];
+        if (still) {
+          // stop where she is, turn to the camera, then play
+          tx = pos.x;
+          tz = pos.z;
+          tYaw = 0;
+          tRoll = 0;
+          tPitch = 0;
+          speed = 9;
+        }
+        const dur = { pet: 1.5, wave: 1.4, splash: 2.6, drink: 2.5 }[reaction.kind];
         if (reaction.kind === "pet") {
           ty = base + Math.sin(Math.PI * clamp(e / 0.8, 0, 1)) * 0.9 + Math.sin(Math.PI * clamp((e - 0.8) / 0.45, 0, 1)) * 0.25;
           const w = 2.2 + 0.45 * Math.sin(e * 22);
@@ -941,17 +1036,14 @@ export default function Aquarium3D(props: Aquarium3DProps) {
           eyeOpen = 0.8;
         } else if (reaction.kind === "splash") {
           kick = 1;
-          if (e < 0.3) ty = base + 0.75 * Math.sin((Math.PI / 2) * (e / 0.3));
-          else if (e < 1.1) ty = lerp(base + 0.75, Math.min(diveY, base - 0.2), smooth((e - 0.3) / 0.8));
-          else ty = lerp(Math.min(diveY, base - 0.2), base + 0.35, smooth((e - 1.1) / 0.6));
-          directPitch = Math.PI * 2 * smooth((e - 0.2) / 0.85);
-          speed = 14;
-          if (e > 0.55 && reaction.fx < 1) {
+          speed = 7;
+          if (shore) ty = SHORE_Y + 0.5 * Math.sin(Math.PI * clamp(e / 0.8, 0, 1));
+          if (e > 0.3 && reaction.fx < 1) {
             reaction.fx = 1;
             splashAt(pos.x, pos.z, 16, 1.1, t);
             bubbleBurst(pos, 10);
           }
-          if (e > 1.5 && reaction.fx < 2) {
+          if (e > 2.1 && reaction.fx < 2) {
             reaction.fx = 2;
             splashAt(pos.x, pos.z, 10, 0.8, t);
           }
@@ -970,46 +1062,25 @@ export default function Aquarium3D(props: Aquarium3DProps) {
         R.cup.rotation.x = reaction.kind === "drink" ? -0.9 * Math.sin(Math.PI * clamp(e / 2.3, 0, 1)) : 0;
         if (e > dur) {
           reaction = null;
-          cycleT0 = t;
           R.cup.visible = false;
-          pitch = wrapAngle(pitch);
         }
       }
 
-      // ---- apply with silky damping ----
+      // ---- apply with silky damping (pitch hard-clamped: never a headstand) ----
       const k = 1 - Math.exp(-dt * speed);
       pos.x = lerp(pos.x, tx, k);
       pos.y = lerp(pos.y, ty, k);
       pos.z = lerp(pos.z, tz, k);
       yaw += wrapAngle(tYaw - yaw) * (1 - Math.exp(-dt * 4));
-      pitch = directPitch ?? pitch + (tPitch - pitch) * (1 - Math.exp(-dt * 5));
-      roll = lerp(roll, tRoll, k);
+      pitch = clamp(pitch + (tPitch - pitch) * (1 - Math.exp(-dt * 5)), -PITCH_MAX, PITCH_MAX);
+      roll = clamp(lerp(roll, tRoll, k), -ROLL_MAX, ROLL_MAX);
       if (p.mood === "overcaffeinated") pos.x += 0.012 * Math.sin(t * 47);
       R.root.position.copy(pos);
       R.root.rotation.set(pitch, yaw, roll);
       const born = clamp((t - rigBorn) / 0.55, 0, 1);
       const pop = born < 1 ? 1 + 2.2 * Math.pow(born - 1, 3) + 1.2 * Math.pow(born - 1, 2) : 1;
       R.root.scale.setScalar(PET_SCALE * Math.max(0.3, pop));
-
-      R.body.scale.set(1, 1 + 0.025 * Math.sin(t * 2.2), 1);
-      const ka = 1 - Math.exp(-dt * 10);
-      R.head.rotation.x = lerp(R.head.rotation.x, hPitch, ka);
-      R.head.rotation.y = lerp(R.head.rotation.y, hYaw, ka);
-      R.head.rotation.z = lerp(R.head.rotation.z, hRoll, ka);
-      const blink = (t % 3.7) < 0.13 || (t % 11.3) < 0.1;
-      R.eyes.scale.y = lerp(R.eyes.scale.y, blink ? 0.08 : p.mood === "resting" ? 0.3 : p.mood === "thirsty" ? Math.min(eyeOpen, 0.65) : eyeOpen, 1 - Math.exp(-dt * 24));
-      R.ears.rotation.z = 0.18 * Math.pow(Math.max(0, Math.sin(t * 2.7)), 12);
-      R.tail.rotation.y = 0.35 * Math.sin(t * (kick > 0.6 ? 10 : 2.6));
-      const paddle = kick * 0.7 * Math.sin(t * (kick > 0.6 ? 12 : 3));
-      const kp = 1 - Math.exp(-dt * 14);
-      R.leftPaw.rotation.x = lerp(R.leftPaw.rotation.x, lp.x || paddle, kp);
-      R.rightPaw.rotation.x = lerp(R.rightPaw.rotation.x, rp.x || -paddle, kp);
-      R.leftPaw.rotation.z = lerp(R.leftPaw.rotation.z, lp.z, kp);
-      R.rightPaw.rotation.z = lerp(R.rightPaw.rotation.z, rp.z, kp);
-      R.gills.forEach((g, i) => (g.rotation.x = 0.25 * Math.sin(t * 2.2 + i * 0.7)));
-      if (R.pearls) R.pearls.rotation.y = t * 0.6;
-      if (R.topper) R.topper.rotation.z = 0.06 * Math.sin(t * 1.7);
-
+      animateRigParts(R, t, dt, { kick, eyeOpen, mood: p.mood, head: [hPitch, hYaw, hRoll], lp, rp });
       // ---- particles ----
       if (waterY > 0.5 && t > nextAmbient) {
         nextAmbient = t + 0.45 + Math.random() * 0.5;
