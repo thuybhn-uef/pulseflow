@@ -11,6 +11,8 @@ const habitat = z.enum(['sunlit_cove', 'onsen_bamboo', 'coral_reef', 'koi_pond',
 const shopCatalogFields = { label: z.string(), costShells: nonnegative, unlocked: z.boolean(), equipped: z.boolean() };
 const companionSummary = { name: z.literal('Otti'), mood, equippedAccessory: accessoryIdSchema, shells: nonnegative, level: z.number().int().min(1),
   species, unlockedSpecies: z.array(species).min(1).max(5), speciesCatalog: z.array(z.strictObject({ id: species, ...shopCatalogFields })).length(5),
+  pairedSpecies: z.array(species).max(5), pairCatalog: z.array(z.strictObject({ species, mateName: z.string(), label: z.string(),
+    costShells: nonnegative, speciesUnlocked: z.boolean(), paired: z.boolean() })).length(5),
   activeHabitat: habitat, unlockedHabitats: z.array(habitat).min(1).max(5), habitatCatalog: z.array(z.strictObject({ id: habitat, ...shopCatalogFields })).length(5) };
 export const companionSchema = z.strictObject({
   ...companionSummary, xp: nonnegative.max(39), nextLevelXp: z.literal(40),

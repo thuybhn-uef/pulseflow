@@ -92,7 +92,15 @@ export interface DecayPoint {
 export type AccessoryId = 'none' | 'sunglasses' | 'headphones' | 'bucket_hat' | 'leaf_crown' | 'boba_float';
 export type CompanionSpecies = 'sea_otter' | 'capybara' | 'axolotl' | 'seal' | 'penguin';
 export type HabitatId = 'sunlit_cove' | 'onsen_bamboo' | 'coral_reef' | 'koi_pond' | 'aurora_lagoon';
-export type ShopCategory = 'species' | 'habitat' | 'accessory';
+export type ShopCategory = 'species' | 'habitat' | 'accessory' | 'pair';
+export interface PairCatalogItem {
+  species: CompanionSpecies;
+  mateName: string;
+  label: string;
+  costShells: number;
+  speciesUnlocked: boolean;
+  paired: boolean;
+}
 export interface ShopCatalogItem<T extends string = string> {
   id: T;
   label: string;
@@ -116,6 +124,7 @@ export interface AccessoryItem {
 export interface CompanionState {
   activeSpecies: CompanionSpecies;
   unlockedSpecies: CompanionSpecies[];
+  pairedSpecies: CompanionSpecies[];
   activeHabitat: HabitatId;
   unlockedHabitats: HabitatId[];
   shells: number;
@@ -129,6 +138,8 @@ export interface CompanionViewModel {
   species: CompanionSpecies;
   unlockedSpecies: CompanionSpecies[];
   speciesCatalog: ShopCatalogItem<CompanionSpecies>[];
+  pairedSpecies: CompanionSpecies[];
+  pairCatalog: PairCatalogItem[];
   activeHabitat: HabitatId;
   unlockedHabitats: HabitatId[];
   habitatCatalog: ShopCatalogItem<HabitatId>[];

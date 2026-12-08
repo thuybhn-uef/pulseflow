@@ -36,7 +36,7 @@ describe('safe V2 to V3 SQLite migration', () => {
     try {
       migrate(db);
       migrate(db);
-      expect(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }]);
+      expect(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }, { version: 8 }]);
       expect(new SqliteIntakeRepository(db).listBetween('alice', '2026-12-06', '2026-12-08'))
         .toMatchObject([{ id: 'legacy', volumeMl: 400, caffeineMg: 55, sugarG: 0 }]);
       expect(new SqliteSettingsRepository(db).get('alice')).toEqual({ dailyWaterGoalMl: 2400, caffeineLimitMg: 200,

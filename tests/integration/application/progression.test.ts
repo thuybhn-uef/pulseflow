@@ -135,7 +135,7 @@ describe('V7 progression SQLite persistence and transactions', () => {
       expect(again.execute('member')).toMatchObject({ alreadyCheckedIn: true, xpEarned: 0, shellsEarned: 0 });
       expect(new SqliteProgressionRepository(disk).get('member').xp).toBe(15);
       expect(new SqliteCompanionRepository(disk).get('member').shells).toBe(25);
-      expect(disk.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(disk.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     } finally {
       disk?.close();
       rmSync(dir, { recursive: true, force: true });

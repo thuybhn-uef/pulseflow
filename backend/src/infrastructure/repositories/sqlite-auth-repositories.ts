@@ -79,7 +79,7 @@ export class SqliteGuestMergeRepository implements IGuestMergeRepository {
         const source = companions.get(guestId);
         const target = companions.get(userId);
         merged = merged || source.shells !== 20 || source.totalEarnedShells > 0 || source.unlockedAccessories.some(id => id !== 'none')
-          || source.unlockedSpecies.some(id => id !== 'sea_otter') || source.unlockedHabitats.some(id => id !== 'sunlit_cove')
+          || source.unlockedSpecies.some(id => id !== 'sea_otter') || source.unlockedHabitats.some(id => id !== 'sunlit_cove') || source.pairedSpecies.length > 0
           || Object.values(source.dailyRewards).some(reward => Object.values(reward).some(value => value > 0));
         const hasTarget = Boolean(this.db.prepare('SELECT 1 FROM companions WHERE user_id = ?').get(userId));
         const dailyRewards = { ...target.dailyRewards };
@@ -94,6 +94,7 @@ export class SqliteGuestMergeRepository implements IGuestMergeRepository {
           totalEarnedShells: target.totalEarnedShells + source.totalEarnedShells,
           unlockedAccessories: [...new Set([...target.unlockedAccessories, ...source.unlockedAccessories])],
           unlockedSpecies: [...new Set([...target.unlockedSpecies, ...source.unlockedSpecies])],
+          pairedSpecies: [...new Set([...target.pairedSpecies, ...source.pairedSpecies])],
           unlockedHabitats: [...new Set([...target.unlockedHabitats, ...source.unlockedHabitats])],
           activeSpecies: target.activeSpecies === 'sea_otter' ? source.activeSpecies : target.activeSpecies,
           activeHabitat: target.activeHabitat === 'sunlit_cove' ? source.activeHabitat : target.activeHabitat,

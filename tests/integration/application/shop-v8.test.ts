@@ -80,7 +80,7 @@ describe('V8 shop transactions and persistence', () => {
       expect(companions.get('legacy')).toEqual(expected);
       companions.save('legacy', expected);
       expect(companions.get('legacy')).toEqual({ ...expected, dailyRewards: { '2026-12-07': { drink: 5, eyeBreak: 10, focus: 0, task: 0 } } });
-      expect(legacy.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(legacy.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     } finally { legacy.close(); }
   });
 

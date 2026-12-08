@@ -6,7 +6,7 @@ export const drinkTypeSchema = z.enum(['water', 'electrolyte', 'coconut_water', 
 export const accessoryIdSchema = z.enum(['none', 'sunglasses', 'headphones', 'bucket_hat', 'leaf_crown', 'boba_float']);
 export const manageAccessorySchema = z.strictObject({ action: z.enum(['unlock', 'equip']), accessoryId: accessoryIdSchema });
 export const manageCompanionShopSchema = z.strictObject({
-  category: z.enum(['species', 'habitat', 'accessory']), action: z.enum(['unlock', 'equip']), itemId: z.string().min(1).max(40),
+  category: z.enum(['species', 'habitat', 'accessory', 'pair']), action: z.enum(['unlock', 'equip']), itemId: z.string().min(1).max(40),
 });
 export const logIntakeSchema = z.strictObject({
   drinkType: drinkTypeSchema,
