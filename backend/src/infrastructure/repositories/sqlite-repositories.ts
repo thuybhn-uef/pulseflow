@@ -169,6 +169,11 @@ export class SqliteDailyTaskRepository implements IDailyTaskRepository {
       .run(userId, id).changes > 0;
   }
 
+  countCompletedBetween(userId: string, from: string, until: string): number {
+    return Number(this.db.prepare(`SELECT COUNT(*) AS count FROM daily_tasks
+      WHERE user_id = ? AND done = 1 AND completed_at >= ? AND completed_at < ?`).get(userId, from, until)?.count);
+  }
+
   delete(userId: string, id: string): boolean {
     return this.db.prepare('DELETE FROM daily_tasks WHERE user_id = ? AND id = ?').run(userId, id).changes > 0;
   }

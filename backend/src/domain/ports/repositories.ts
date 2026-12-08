@@ -11,6 +11,7 @@ export interface IDailyTaskRepository {
   get(userId: string, id: string): DailyTaskRecord | null;
   save(userId: string, task: DailyTaskRecord): void;
   listBetween(userId: string, from: string, until: string): DailyTaskRecord[];
+  countCompletedBetween(userId: string, from: string, until: string): number;
   // Returns true only once in a task's lifetime, including after an undo.
   claimCompletionReward(userId: string, id: string): boolean;
   delete(userId: string, id: string): boolean;

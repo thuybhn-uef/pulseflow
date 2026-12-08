@@ -10,6 +10,7 @@ import { GetDashboardData } from '../../../backend/src/application/use-cases/get
 import { GetLiveActivityData } from '../../../backend/src/application/use-cases/get-live-activity-data.js';
 import { DEFAULT_SETTINGS, EntityNotFoundError } from '../../../backend/src/domain/entities/models.js';
 import { dayRange } from '../../../backend/src/domain/services/time.js';
+import { SqliteProgressionRepository } from '../../../backend/src/infrastructure/repositories/sqlite-progression-repository.js';
 
 let db: DatabaseSync;
 let current: Date;
@@ -35,7 +36,7 @@ beforeEach(() => {
   settings = new SqliteSettingsRepository(db);
   companion = new SqliteCompanionRepository(db);
   unitOfWork = new SqliteUnitOfWork(db);
-  dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion, new SqliteFocusSessionRepository(db), new SqliteDailyTaskRepository(db));
+  dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion, new SqliteFocusSessionRepository(db), new SqliteDailyTaskRepository(db), new SqliteProgressionRepository(db), unitOfWork);
   log = new LogIntake(intakes, clock, ids, companion, unitOfWork);
   complete = new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork);
   reset = new ResetDay(intakes, breaks, new SqliteUnitOfWork(db), clock, new SqliteFocusSessionRepository(db), new SqliteDailyTaskRepository(db));
@@ -199,7 +200,7 @@ describe('application use cases with real in-memory SQLite', () => {
 
   it('runs migrations idempotently and enforces database constraints', () => {
     migrate(db);
-    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(5);
+    expect(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(6);
     expect(() => settings.save('alice', { ...DEFAULT_SETTINGS, dailyWaterGoalMl: 0 })).toThrow();
   });
 
@@ -257,7 +258,7 @@ describe('V2 SQLite and application invariants', () => {
       expect(migratedSettings.get('alice').onboardingCompleted).toBe(true);
       expect(new SqliteIntakeRepository(legacy).listBetween('alice', '2026-12-06', '2026-12-08')).toHaveLength(1);
       expect(new SqliteCompanionRepository(legacy).get('alice')).toMatchObject({ shells: 20, totalEarnedShells: 0 });
-      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(5);
+      expect(legacy.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()?.count).toBe(6);
     } finally {
       legacy.close();
     }

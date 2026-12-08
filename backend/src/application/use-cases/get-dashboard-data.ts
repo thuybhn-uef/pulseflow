@@ -7,6 +7,9 @@ import { HydrationCalculator } from '../../domain/services/hydration-calculator.
 import { CaffeineDecayModel } from '../../domain/services/caffeine-decay-model.js';
 import { EnergyScoreCalculator } from '../../domain/services/energy-score-calculator.js';
 import { dateKey, dayRange, dayStart, shiftDays } from '../../domain/services/time.js';
+import type { IProgressionRepository } from '../../domain/ports/progression.js';
+import type { IUnitOfWork } from '../../domain/ports/repositories.js';
+import { ProgressionCalculator } from '../../domain/services/progression.js';
 
 export class GetDashboardData {
   private readonly sessions = new Map<string, { date: string; startedAt: number }>();
@@ -19,6 +22,8 @@ export class GetDashboardData {
     private readonly companion: ICompanionRepository,
     private readonly focus: IFocusSessionRepository,
     private readonly tasks: IDailyTaskRepository,
+    private readonly progression: IProgressionRepository,
+    private readonly unitOfWork: IUnitOfWork,
   ) {}
 
   execute(userId: string, now = this.clock.now()): DashboardData {
@@ -59,12 +64,28 @@ export class GetDashboardData {
         isToday: index === 6,
       };
     });
+    const dailyTasks = this.tasks.listBetween(userId, from, until);
+    const progress = { effectiveHydrationMl: hydration.effectiveHydrationMl, waterGoalMl: settings.dailyWaterGoalMl,
+      focusSessions: focusSessions.length, eyeBreaks: breaks.length,
+      completedTasks: this.tasks.countCompletedBetween(userId, from, new Date(now.getTime() + 1).toISOString()) };
+    const progression = this.unitOfWork.transaction(() => {
+      const state = this.progression.get(userId);
+      const evaluated = ProgressionCalculator.evaluate(state, dateKey(now));
+      const next = ProgressionCalculator.awardQuestXp({ ...state, currentStreak: evaluated.currentStreak,
+        lastBrokenStreak: evaluated.lastBrokenStreak }, dateKey(now), progress);
+      // Empty dashboards need no persistent row; real changes are saved atomically.
+      if (next.xp !== state.xp || next.currentStreak !== state.currentStreak || next.lastBrokenStreak !== state.lastBrokenStreak) {
+        this.progression.save(userId, { ...next, updatedAt: now.toISOString() });
+      }
+      return ProgressionCalculator.view(next, dateKey(now), progress);
+    });
     return {
+      progression,
       sugar: SugarCalculator.summarize(today),
       focus: { completedSessionsToday: focusSessions.length,
         totalFocusMinutesToday: focusSessions.reduce((sum, session) => sum + session.durationMin, 0), recentSessions: focusSessions },
       // Retain merge overflow in persistence; present the account's first three tasks chronologically.
-      tasks: this.tasks.listBetween(userId, from, until).slice(0, 3).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      tasks: dailyTasks.slice(0, 3).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
       energy: EnergyScoreCalculator.calculate(hydration.effectiveHydrationMl, settings.dailyWaterGoalMl, breaks.length, caffeine.status,
         { now, wakeTime: settings.wakeTime, sleepTime: settings.sleepTime, rawVolumeMl: hydration.rawVolumeMl, totalLoggedMg: caffeine.totalLoggedMg }),
       hydration,

@@ -2,8 +2,10 @@ import type { CompanionViewModel, DailyTaskRecord, FocusSessionRecord, SugarSumm
 import type { HydrationCalculator } from '../../domain/services/hydration-calculator.js';
 import type { CaffeineDecayModel } from '../../domain/services/caffeine-decay-model.js';
 import type { EnergyScoreCalculator } from '../../domain/services/energy-score-calculator.js';
+import type { ProgressionViewModel } from '../../domain/entities/progression.js';
 
 export interface DashboardData {
+  progression: ProgressionViewModel;
   sugar: SugarSummary;
   focus: { completedSessionsToday: number; totalFocusMinutesToday: number; recentSessions: FocusSessionRecord[] };
   tasks: DailyTaskRecord[];

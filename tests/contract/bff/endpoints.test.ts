@@ -56,7 +56,7 @@ function focusShape(data: any) {
   expect(data.durationMin).toBeLessThanOrEqual(120);
 }
 function dashboardShape(data: any) {
-  keys(data, ['energy', 'hydration', 'caffeine', 'eyeBreak', 'weeklyStreak', 'recentIntakes', 'drinkCatalog', 'settings', 'companion', 'sugar', 'focus', 'tasks']);
+  keys(data, ['energy', 'hydration', 'caffeine', 'eyeBreak', 'weeklyStreak', 'recentIntakes', 'drinkCatalog', 'settings', 'companion', 'sugar', 'focus', 'tasks', 'progression']);
   keys(data.energy, ['score', 'state', 'hydrationPoints', 'eyeBreakPoints', 'caffeinePoints', 'nextActionTip', 'isInsufficientData']);
   keys(data.hydration, ['rawVolumeMl', 'effectiveHydrationMl', 'goalMl', 'percent', 'remainingMl', 'nextReminderInMin', 'expectedByNowMl']);
   keys(data.caffeine, ['totalLoggedMg', 'activeCaffeineMg', 'limitMg', 'projectedAtBedtimeMg', 'sleepTime', 'safeCutoffTime', 'status', 'decayCurve', 'activeRangeMg', 'projectedRangeAtBedtimeMg', 'cutoffPassed']);
