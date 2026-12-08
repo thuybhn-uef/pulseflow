@@ -7,13 +7,13 @@ import { parseCookies, setCookie } from './cookies.js';
 
 declare module 'fastify' { interface FastifyRequest { authSession: AuthSession } }
 
-export function registerAuthSession(app: FastifyInstance, signer: ISessionSigner, secure: boolean, sameSite: 'Lax' | 'None' = 'Lax'): void {
+export function registerAuthSession(app: FastifyInstance, signer: ISessionSigner, secure: boolean, sameSite: 'Lax' | 'None' = 'Lax', memberExists?: (id: string) => boolean): void {
   app.decorateRequest('authSession');
   app.addHook('onRequest', async (request, reply) => {
     if (!request.url.split('?')[0]?.startsWith('/bff/v1/')) return;
     const cookie = parseCookies(request.headers.cookie).pf_session;
     const session = cookie ? signer.verifySession(cookie) : null;
-    if (session) { request.authSession = session; return; }
+    if (session && (session.isGuest || !memberExists || memberExists(session.userId))) { request.authSession = session; return; }
     const header = request.headers['x-user-id'];
     if (header !== undefined && process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_USER_HEADER !== 'false') {
       const userId = userIdSchema.parse(header);

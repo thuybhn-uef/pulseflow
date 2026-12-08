@@ -4,6 +4,7 @@ import type { IProgressionRepository } from '../../domain/ports/progression.js';
 import type { Clock, ICompanionRepository, IUnitOfWork } from '../../domain/ports/repositories.js';
 import { ProgressionCalculator } from '../../domain/services/progression.js';
 import { dateKey } from '../../domain/services/time.js';
+import { trimDateHistory } from '../../domain/services/date-history.js';
 import type { GetDashboardData } from './get-dashboard-data.js';
 
 export class DailyCheckIn {
@@ -29,7 +30,7 @@ export class DailyCheckIn {
       this.progression.save(userId, { ...state, currentStreak, longestStreak: Math.max(state.longestStreak, currentStreak),
         lastCheckinDate: today, lastFreezeUsedDate: usedFreeze ? today : state.lastFreezeUsedDate,
         streakFreezes: freezesAfterUse + (freezeEarned ? 1 : 0), lastBrokenStreak: evaluated.lastBrokenStreak,
-        xp: state.xp + reward.xp, updatedAt: now.toISOString(), claimedQuests: { ...state.claimedQuests,
+        xp: state.xp + reward.xp, updatedAt: now.toISOString(), claimedQuests: { ...trimDateHistory(state.claimedQuests, today, 45),
           [today]: { ...state.claimedQuests[today], checkin: { xpAwarded: true, shellsClaimed: true } } } });
       const companion = this.companion.get(userId);
       this.companion.save(userId, { ...companion, shells: companion.shells + reward.shells,
@@ -52,7 +53,9 @@ export class BuyStreakFreeze {
       const companion = this.companion.get(userId);
       if (companion.shells < 30) throw new DomainValidationError('Not enough shells');
       this.companion.save(userId, { ...companion, shells: companion.shells - 30 });
-      this.progression.save(userId, { ...state, streakFreezes: state.streakFreezes + 1, updatedAt: this.clock.now().toISOString() });
+      const now = this.clock.now();
+      this.progression.save(userId, { ...state, streakFreezes: state.streakFreezes + 1, updatedAt: now.toISOString(),
+        claimedQuests: trimDateHistory(state.claimedQuests, dateKey(now), 45) });
       return { streakFreezes: state.streakFreezes + 1 };
     });
   }
@@ -70,7 +73,7 @@ export class ClaimDailyQuest {
       const state = this.progression.get(userId);
       if (state.claimedQuests[today]?.[questId]?.shellsClaimed) return { questId, alreadyClaimed: true, shellsEarned: 0 };
       if (!quest.completed) throw new DomainValidationError('Daily quest is not completed');
-      this.progression.save(userId, { ...state, updatedAt: now.toISOString(), claimedQuests: { ...state.claimedQuests,
+      this.progression.save(userId, { ...state, updatedAt: now.toISOString(), claimedQuests: { ...trimDateHistory(state.claimedQuests, today, 45),
         [today]: { ...state.claimedQuests[today], [questId]: { xpAwarded: true, shellsClaimed: true } } } });
       const companion = this.companion.get(userId);
       this.companion.save(userId, { ...companion, shells: companion.shells + quest.shells,

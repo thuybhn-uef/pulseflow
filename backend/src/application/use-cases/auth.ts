@@ -2,9 +2,18 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { AuthSession, AuthUser, EmailOtpPurpose, EmailOtpRecord, OAuthProfile } from '../../domain/entities/auth.js';
 import { ConflictError, EmailNotVerifiedError, RateLimitError, UnauthorizedError } from '../../domain/entities/auth.js';
 import { DomainValidationError } from '../../domain/entities/models.js';
-import type { IEmailOtpRepository, IEmailSender, IGuestMergeRepository, IOAuthAccountRepository, IPasswordHasher, IUserRepository } from '../../domain/ports/auth.js';
+import type { IAccountDeletionRepository, IEmailOtpRepository, IEmailSender, IGuestMergeRepository, IOAuthAccountRepository, IPasswordHasher, IUserRepository } from '../../domain/ports/auth.js';
 import type { Clock, IdGenerator, IUnitOfWork } from '../../domain/ports/repositories.js';
 import { otpEmail } from '../../domain/services/email-template.js';
+
+export class DeleteAccount {
+  constructor(private readonly accounts: IAccountDeletionRepository) {}
+  execute(session: AuthSession) {
+    if (session.isGuest) throw new UnauthorizedError('Sign in required to delete account');
+    this.accounts.deleteAccount(session.userId);
+    return { deleted: true as const };
+  }
+}
 
 export class GetCurrentAuthUser {
   constructor(private readonly users: IUserRepository) {}

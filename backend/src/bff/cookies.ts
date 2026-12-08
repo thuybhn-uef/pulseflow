@@ -22,5 +22,6 @@ export function setCookie(reply: FastifyReply, name: string, value: string, maxA
   const previous = reply.getHeader('set-cookie');
   const cookies = previous === undefined ? [] : Array.isArray(previous) ? previous.map(String) : [String(previous)];
   // A register/login/logout response replaces any guest cookie minted by the request hook.
+  reply.removeHeader('set-cookie');
   reply.header('set-cookie', [...cookies.filter(cookie => !cookie.startsWith(`${name}=`)), serializeCookie(name, value, maxAge, secure, sameSite)]);
 }
