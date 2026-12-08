@@ -279,10 +279,12 @@ export interface AuthCardProps {
   shells?: number;
   /** Raw `?oauth_error=` value, if the BFF bounced back here. */
   oauthError?: string | null;
+  /** Why sign-in was asked for (a guest tapped a member-only perk). */
+  note?: string | null;
   onSuccess: (res: AuthMutationResponse) => void;
 }
 
-export function AuthCard({ initialMode = "register", providers, shells = 0, oauthError, onSuccess }: AuthCardProps) {
+export function AuthCard({ initialMode = "register", providers, shells = 0, oauthError, note, onSuccess }: AuthCardProps) {
   const a = useAuthText();
   const pwId = useId();
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -495,6 +497,13 @@ export function AuthCard({ initialMode = "register", providers, shells = 0, oaut
               )}
             </p>
           </div>
+
+          {note && isEntry && (
+            <p className="mt-4 flex items-start gap-2 rounded-xl bg-honey-soft px-3 py-2.5 text-xs font-medium leading-snug text-honey-ink ring-1 ring-honey/30">
+              <Shell size={14} className="mt-px shrink-0" />
+              <span className="min-w-0 flex-1">{note}</span>
+            </p>
+          )}
 
           <form onSubmit={submit} noValidate className="mt-6 grid gap-3.5">
             {flash && (
@@ -761,14 +770,23 @@ export function AccountMenu({
   shells,
   onAuthed,
   onLogout,
+  modalOpen,
+  onModalOpenChange,
+  note,
 }: {
   auth: AuthMeResponse | null;
   shells?: number;
   onAuthed: (res: AuthMutationResponse) => void;
   onLogout: () => Promise<void> | void;
+  /** Lift the sign-in modal so guest-gated buttons elsewhere open this same modal. */
+  modalOpen?: boolean;
+  onModalOpenChange?: (open: boolean) => void;
+  note?: string | null;
 }) {
   const a = useAuthText();
-  const [modal, setModal] = useState(false);
+  const [localModal, setLocalModal] = useState(false);
+  const modal = modalOpen ?? localModal;
+  const setModal = onModalOpenChange ?? setLocalModal;
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -808,6 +826,7 @@ export function AccountMenu({
           initialMode="register"
           providers={auth?.providers}
           shells={shells}
+          note={note}
           onSuccess={(res) => {
             setModal(false);
             onAuthed(res);

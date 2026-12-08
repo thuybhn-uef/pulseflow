@@ -161,6 +161,40 @@ export interface DashboardViewModel {
   sugar?: { totalSugarG: number; limitG: number; status: SugarStatus };
   focus?: { completedSessionsToday: number; totalFocusMinutesToday: number; recentSessions: FocusSessionRecord[] };
   tasks?: DailyTaskRecord[];
+  /** V7 (docs/API_CONTRACT.md §6.2). */
+  progression?: ProgressionViewModel;
+}
+
+/* ---------- V7 Progression (docs/API_CONTRACT.md §6) ---------- */
+
+export type QuestId = "checkin" | "hydration" | "focus" | "wellness";
+
+export interface DailyQuestItem {
+  id: QuestId;
+  xp: number;
+  shells: number;
+  current: number;
+  target: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+export type StreakStatus = "new" | "active" | "at_risk" | "saved_by_freeze" | "broken";
+
+export interface ProgressionViewModel {
+  checkedInToday: boolean;
+  checkinDayInCycle: number; // 1..7
+  currentStreak: number;
+  longestStreak: number;
+  streakFreezes: number; // 0..3
+  streakFreezeCost: number;
+  streakStatus: StreakStatus;
+  lastBrokenStreak: number;
+  xp: number;
+  level: number;
+  xpInCurrentLevel: number;
+  nextLevelXp: number;
+  dailyQuests: DailyQuestItem[];
 }
 
 export interface LiveActivityViewModel {
@@ -230,6 +264,27 @@ export interface LandingViewModel {
 export interface Snapshots {
   dashboard: DashboardViewModel;
   liveActivity: LiveActivityViewModel;
+}
+
+export interface CheckInResponse extends Snapshots {
+  checkedIn: true;
+  alreadyCheckedIn: boolean;
+  dayInCycle: number;
+  xpEarned: number;
+  shellsEarned: number;
+  freezeEarned: boolean;
+  usedFreeze: boolean;
+  previousStreakBroken: number;
+}
+
+export interface BuyFreezeResponse extends Snapshots {
+  streakFreezes: number;
+}
+
+/** Not yet in the contract (§6 says quests auto-credit); fields optional until the BFF locks them. */
+export interface ClaimQuestResponse extends Snapshots {
+  xpEarned?: number;
+  shellsEarned?: number;
 }
 
 /* ---------- V4 Auth (docs/API_CONTRACT.md §4.2–4.3) ---------- */

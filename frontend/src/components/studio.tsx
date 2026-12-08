@@ -15,6 +15,7 @@ import {
   FlaskConical,
   Info,
   Loader2,
+  Lock,
   Pause,
   Play,
   Plus,
@@ -34,11 +35,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
-import type { AccessoryId, AuthMeResponse, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, Snapshots, UserSettings } from "@/lib/types";
+import type { AccessoryId, AuthMeResponse, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, QuestId, Snapshots, UserSettings } from "@/lib/types";
 import { AccountMenu, useAuthText } from "./auth";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
 import { FALLBACK_COMPANION, OttiAquarium, ShellWardrobe, type OttiDisplayMood } from "./otti";
 import { PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
+import { ProgressionStrip, StreakShieldCard } from "./progression";
 import { ACCENT, LangSwitch, Ring, caffeineTone, fmtMl } from "./ui";
 
 const STATE_COLOR: Record<DashboardViewModel["energy"]["state"], string> = {
@@ -72,7 +74,20 @@ export default function Studio() {
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [nudge, setNudge] = useState(false);
   const [breakMode, setBreakMode] = useState<BreakMode>("eye");
-  const { t, tr, drink } = useLanguage();
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authNote, setAuthNote] = useState<string | null>(null);
+  const { t, tr, drink, lang } = useLanguage();
+  const isVi = lang === "vi";
+  const isGuest = auth?.isGuest ?? false;
+  /** Opens the one shared AuthModal (Register tab, so the guest's shells & XP merge in). */
+  const onRequireAuth = useCallback((reason?: string) => {
+    setAuthNote(reason ?? null);
+    setAuthOpen(true);
+  }, []);
+  const onAuthOpenChange = useCallback((open: boolean) => {
+    setAuthOpen(open);
+    if (!open) setAuthNote(null);
+  }, []);
   const errText = useCallback(
     (e: unknown) =>
       e instanceof BffError && e.code === "NETWORK_ERROR" ? t.studio.networkError(BFF_URL) : e instanceof BffError ? tr(e.message) : null,
@@ -150,13 +165,15 @@ export default function Studio() {
         if (ok) toast(ok(r));
         return r;
       } catch (e) {
-        toast(errText(e) ?? t.studio.somethingWrong, "err");
+        // Member-only endpoint hit as a guest (e.g. a stale session): ask to sign in instead of a raw error.
+        if (e instanceof BffError && e.status === 401) onRequireAuth();
+        else toast(errText(e) ?? t.studio.somethingWrong, "err");
         return null;
       } finally {
         setBusy(false);
       }
     },
-    [busy, toast, errText, t],
+    [busy, toast, errText, t, onRequireAuth],
   );
 
   const shellsNote = (n?: number) => (n ? t.otti.shellsEarned(n) : "");
@@ -206,9 +223,50 @@ export default function Studio() {
     setTimeout(() => document.getElementById("breaks")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
   const onAccessory = (action: "unlock" | "equip", id: AccessoryId) => {
+    if (isGuest)
+      return onRequireAuth(
+        isVi ? "Đăng nhập miễn phí để mua & đeo phụ kiện cho Otti — vỏ sò của bạn được giữ nguyên!" : "Sign in free to unlock & wear Otti's accessories — your shells are kept!",
+      );
     const name = t.otti.accessories[id];
     return run(() => bff.accessory(action, id), () => (action === "unlock" ? t.otti.toastUnlocked(name) : t.otti.toastEquipped(name)));
   };
+
+  // V7 progression: check-in & shields are member-only (§6.1); quests are open to guests.
+  const checkIn = () => {
+    if (isGuest)
+      return onRequireAuth(
+        isVi
+          ? "Đăng nhập miễn phí để điểm danh giữ chuỗi — toàn bộ vỏ sò & XP hôm nay sẽ được giữ nguyên!"
+          : "Sign in free to check in and keep your streak — all of today's shells & XP stay with you!",
+      );
+    run(
+      () => bff.checkIn(),
+      (r) =>
+        r.alreadyCheckedIn
+          ? isVi
+            ? "Hôm nay bạn đã điểm danh rồi nè!"
+            : "Already checked in today!"
+          : [
+              isVi ? `Điểm danh ngày ${r.dayInCycle}: +${r.xpEarned} XP` : `Day ${r.dayInCycle} check-in: +${r.xpEarned} XP`,
+              shellsNote(r.shellsEarned),
+              r.usedFreeze ? (isVi ? " · Khiên đã cứu chuỗi!" : " · A shield saved your streak!") : "",
+              r.freezeEarned ? (isVi ? " · +1 Khiên 🛡️" : " · +1 Shield 🛡️") : "",
+            ].join(""),
+    );
+  };
+  const buyFreeze = () => {
+    if (isGuest)
+      return onRequireAuth(
+        isVi ? "Đăng nhập miễn phí để mua Khiên bảo vệ chuỗi — vỏ sò của bạn được giữ nguyên!" : "Sign in free to buy Streak Shields — your shells are kept!",
+      );
+    run(() => bff.buyStreakFreeze(), (r) => (isVi ? `Đã mua Khiên! Bạn có ${r.streakFreezes}/3 🛡️` : `Shield bought! You have ${r.streakFreezes}/3 🛡️`));
+  };
+  const claimQuest = (id: QuestId) =>
+    run(() => bff.claimQuest(id), (r) => (isVi ? "Đã nhận thưởng nhiệm vụ!" : "Quest reward claimed!") + shellsNote(r.shellsEarned));
+  const openShare = () =>
+    isGuest
+      ? onRequireAuth(isVi ? "Đăng nhập để tải thẻ tổng kết Otti có tên của bạn" : "Sign in to download an Otti summary card with your name")
+      : setShareOpen(true);
 
   // Local 1s tick for the eye-break countdown between BFF refreshes.
   const [nextSec, setNextSec] = useState(0);
@@ -236,7 +294,6 @@ export default function Studio() {
         ? "thirsty"
         : companion.mood;
 
-  const isVi = t.langLabel === "Ngôn ngữ";
   const sections: Array<{ id: AppSection; label: string; icon: React.ReactNode; badge?: boolean }> = [
     { id: "otti", label: "Otti", icon: <Waves size={17} /> },
     { id: "focus", label: isVi ? "Tập trung" : "Focus", icon: <Timer size={17} />, badge: timer.active },
@@ -271,14 +328,23 @@ export default function Studio() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              onClick={() => setShareOpen(true)}
-              className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-terra px-2.5 text-xs font-bold text-white transition hover:bg-terra-deep sm:flex xl:px-3"
+              onClick={openShare}
+              className="relative hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-terra px-2.5 text-xs font-bold text-white transition hover:bg-terra-deep sm:flex xl:px-3"
               aria-label={t.desk.share}
               title={t.desk.share}
             >
+              {isGuest && <GuestLock />}
               <Share2 size={15} className="shrink-0" /> <span className="hidden xl:inline">{t.desk.share}</span>
             </button>
-            <AccountMenu auth={auth} shells={companion.shells} onAuthed={onAuthed} onLogout={onLogout} />
+            <AccountMenu
+              auth={auth}
+              shells={companion.shells}
+              onAuthed={onAuthed}
+              onLogout={onLogout}
+              modalOpen={authOpen}
+              onModalOpenChange={onAuthOpenChange}
+              note={authNote}
+            />
             <LangSwitch />
             <button
               type="button"
@@ -334,6 +400,9 @@ export default function Studio() {
                 onPickerChange={setPickerOpen}
                 onOpenWardrobe={() => switchSection("wardrobe")}
               />
+              {dash.progression && (
+                <ProgressionStrip p={dash.progression} isGuest={isGuest} busy={busy} onCheckIn={checkIn} onClaim={claimQuest} />
+              )}
               <AnimatePresence>
                 {nudge && <BreakNudge busy={busy} onWater={() => quickWater().then((r) => r && setNudge(false))} onStretch={goStretch} onDismiss={() => setNudge(false)} />}
               </AnimatePresence>
@@ -427,8 +496,11 @@ export default function Studio() {
           {/* TAB 4: WARDROBE, SHARE CARD, ALERTS & OPTIONAL MOBILE PHONE PREVIEW */}
           {section === "wardrobe" && (
             <div className="space-y-4">
+              {dash.progression && (
+                <StreakShieldCard p={dash.progression} shells={companion.shells} isGuest={isGuest} busy={busy} onBuy={buyFreeze} />
+              )}
               <div id="wardrobe">
-                <ShellWardrobe companion={companion} busy={busy} onAction={onAccessory} />
+                <ShellWardrobe companion={companion} busy={busy} guest={isGuest} onAction={onAccessory} />
               </div>
               <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] p-4">
                 <div className="min-w-0">
@@ -439,9 +511,10 @@ export default function Studio() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShareOpen(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-terra px-3.5 py-2 text-xs font-bold text-white transition hover:bg-terra-deep"
+                  onClick={openShare}
+                  className="relative inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-terra px-3.5 py-2 text-xs font-bold text-white transition hover:bg-terra-deep"
                 >
+                  {isGuest && <GuestLock />}
                   <Share2 size={14} /> {t.desk.share}
                 </button>
               </div>
@@ -703,6 +776,15 @@ function DesktopAlertsBar({
 }
 
 /* ---------------- Loading / error ---------------- */
+
+/** Tiny lock badge on member-only buttons for guests. */
+function GuestLock() {
+  return (
+    <span className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-ink text-white ring-2 ring-paper" aria-hidden>
+      <Lock size={9} strokeWidth={3} />
+    </span>
+  );
+}
 
 function LoadingOrError({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   const { t } = useLanguage();
@@ -1601,7 +1683,7 @@ function MiniApp({ dash, mood }: { dash: DashboardViewModel; mood: OttiDisplayMo
   const { tr } = useLanguage();
   return (
     <div className="flex flex-col items-center text-ink">
-      <OttiAquarium mood={mood} accessory={c.equippedAccessory} waterPct={dash.hydration.percent} height={200} />
+      <OttiAquarium mood={mood} accessory={c.equippedAccessory} waterPct={dash.hydration.percent} height={200} actions={false} />
       <p className="mt-3 font-display text-lg font-semibold" style={{ color }}>{tr(dash.energy.state)}</p>
       <div className="mt-3 grid w-full grid-cols-3 gap-2 text-center text-[11px]">
         <div className="glass rounded-xl p-2"><Droplet size={13} className="mx-auto text-teal-ink" /><p className="mt-1 tabular-nums">{dash.hydration.percent}%</p></div>
