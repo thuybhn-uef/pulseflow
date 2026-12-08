@@ -36,3 +36,4 @@ export const completeFocusSessionSchema = z.strictObject({
   taskTitle: z.string().max(120).optional(),
   markTaskDone: z.boolean().optional(),
 });
+export const questIdSchema = z.strictObject({ id: z.enum(['checkin', 'hydration', 'focus', 'wellness']) });

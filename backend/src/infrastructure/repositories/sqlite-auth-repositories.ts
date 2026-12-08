@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { AuthUser, OAuthProfile, OAuthProvider, UserCredentials } from '../../domain/entities/auth.js';
 import type { IGuestMergeRepository, IOAuthAccountRepository, IUserRepository } from '../../domain/ports/auth.js';
 import { SqliteCompanionRepository } from './sqlite-repositories.js';
+import { SqliteProgressionRepository } from './sqlite-progression-repository.js';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -92,6 +93,24 @@ export class SqliteGuestMergeRepository implements IGuestMergeRepository {
           totalEarnedShells: target.totalEarnedShells + source.totalEarnedShells,
           unlockedAccessories: [...new Set([...target.unlockedAccessories, ...source.unlockedAccessories])],
           equippedAccessory: target.equippedAccessory === 'none' ? source.equippedAccessory : target.equippedAccessory, dailyRewards });
+      }
+      const progressions = new SqliteProgressionRepository(this.db);
+      if (this.db.prepare('SELECT 1 FROM user_progression WHERE user_id = ?').get(guestId)) {
+        const source = progressions.get(guestId);
+        const target = progressions.get(userId);
+        const claims = { ...target.claimedQuests };
+        for (const [day, quests] of Object.entries(source.claimedQuests)) {
+          const combined = { ...claims[day] };
+          for (const id of ['checkin', 'hydration', 'focus', 'wellness'] as const) {
+            if (quests[id]) combined[id] = { xpAwarded: Boolean(combined[id]?.xpAwarded || quests[id]?.xpAwarded),
+              shellsClaimed: Boolean(combined[id]?.shellsClaimed || quests[id]?.shellsClaimed) };
+          }
+          claims[day] = combined;
+        }
+        progressions.save(userId, { ...target, xp: target.xp + source.xp, claimedQuests: claims,
+          updatedAt: source.updatedAt > target.updatedAt ? source.updatedAt : target.updatedAt });
+        this.db.prepare('DELETE FROM user_progression WHERE user_id = ?').run(guestId);
+        merged = merged || source.xp > 0;
       }
       // Also retain standalone cap rows, including reset-resistant rewards.
       for (const cap of this.db.prepare('SELECT * FROM daily_shell_caps WHERE user_id = ?').all(guestId)) {

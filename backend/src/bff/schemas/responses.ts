@@ -31,7 +31,17 @@ export const focusSessionRecordSchema = z.strictObject({ id: z.string(), duratio
   taskId: z.string().nullable(), taskTitle: z.string().max(120).nullable(), completedAt: isoTime });
 export const dailyTaskRecordSchema = z.strictObject({ id: z.string(), title: z.string().trim().min(1).max(120),
   done: z.boolean(), focusMinutes: z.number().nonnegative(), createdAt: isoTime, completedAt: isoTime.nullable() });
+const questId = z.enum(['checkin', 'hydration', 'focus', 'wellness']);
+export const progressionSchema = z.strictObject({
+  checkedInToday: z.boolean(), checkinDayInCycle: z.number().int().min(1).max(7),
+  currentStreak: nonnegative, longestStreak: nonnegative, streakFreezes: nonnegative.max(3), streakFreezeCost: z.literal(30),
+  streakStatus: z.enum(['new', 'active', 'at_risk', 'saved_by_freeze', 'broken']), lastBrokenStreak: nonnegative,
+  xp: nonnegative, level: z.number().int().min(1), xpInCurrentLevel: nonnegative, nextLevelXp: nonnegative,
+  dailyQuests: z.array(z.strictObject({ id: questId, xp: nonnegative, shells: nonnegative,
+    current: z.number().nonnegative(), target: z.number().positive(), completed: z.boolean(), claimed: z.boolean() })).length(4),
+});
 export const dashboardSchema = z.strictObject({
+  progression: progressionSchema,
   sugar: sugarSummarySchema,
   focus: z.strictObject({ completedSessionsToday: nonnegative, totalFocusMinutesToday: z.number().nonnegative(), recentSessions: z.array(focusSessionRecordSchema) }),
   tasks: z.array(dailyTaskRecordSchema).max(3),
@@ -77,6 +87,11 @@ export const healthSchema = z.strictObject({
   layers: z.strictObject({ bff: z.literal('ready'), application: z.literal('ready'), domain: z.literal('ready'), infrastructure: z.literal('sqlite-ready') }),
 });
 const snapshots = { dashboard: dashboardSchema, liveActivity: liveActivitySchema };
+export const checkinResponseSchema = z.strictObject({ checkedIn: z.literal(true), alreadyCheckedIn: z.boolean(),
+  dayInCycle: z.number().int().min(1).max(7), xpEarned: nonnegative, shellsEarned: nonnegative,
+  freezeEarned: z.boolean(), usedFreeze: z.boolean(), previousStreakBroken: nonnegative, ...snapshots });
+export const buyFreezeResponseSchema = z.strictObject({ streakFreezes: nonnegative.max(3), ...snapshots });
+export const claimQuestResponseSchema = z.strictObject({ questId, alreadyClaimed: z.boolean(), shellsEarned: nonnegative, ...snapshots });
 export const logIntakeResponseSchema = z.strictObject({ intake: intakeRecordSchema, shellsEarned: nonnegative.max(5), ...snapshots });
 export const deleteIntakeResponseSchema = z.strictObject({ deletedId: z.string(), ...snapshots });
 export const completeEyeBreakResponseSchema = z.strictObject({ eyeBreak: eyeBreakRecordSchema, shellsEarned: nonnegative.max(10), ...snapshots });

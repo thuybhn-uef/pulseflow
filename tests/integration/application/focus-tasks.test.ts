@@ -7,6 +7,7 @@ import { LogIntake, ResetDay, ManageCompanionAccessory, UpdateSettings } from '.
 import { GetDashboardData } from '../../../backend/src/application/use-cases/get-dashboard-data.js';
 import { DomainValidationError, EntityNotFoundError } from '../../../backend/src/domain/entities/models.js';
 import { dateKey, dayRange } from '../../../backend/src/domain/services/time.js';
+import { SqliteProgressionRepository } from '../../../backend/src/infrastructure/repositories/sqlite-progression-repository.js';
 
 let db: DatabaseSync;
 let now: Date;
@@ -38,7 +39,7 @@ beforeEach(() => {
   update = new UpdateDailyTask(tasks, clock, companion, uow);
   remove = new DeleteDailyTask(tasks);
   complete = new CompleteFocusSession(focus, tasks, clock, ids, companion, uow);
-  dashboard = new GetDashboardData(intakes, breaks, new SqliteSettingsRepository(db), clock, companion, focus, tasks);
+  dashboard = new GetDashboardData(intakes, breaks, new SqliteSettingsRepository(db), clock, companion, focus, tasks, new SqliteProgressionRepository(db), uow);
   reset = new ResetDay(intakes, breaks, uow, clock, focus, tasks);
   log = new LogIntake(intakes, clock, ids, companion, uow);
 });

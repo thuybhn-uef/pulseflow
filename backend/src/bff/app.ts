@@ -17,6 +17,8 @@ import { DomainValidationError, EntityNotFoundError } from '../domain/entities/m
 import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ResetDay, UpdateSettings } from '../application/use-cases/commands.js';
 import { CompleteFocusSession, CreateDailyTask, UpdateDailyTask, DeleteDailyTask } from '../application/use-cases/focus-tasks.js';
 import { GetDashboardData } from '../application/use-cases/get-dashboard-data.js';
+import { BuyStreakFreeze, ClaimDailyQuest, DailyCheckIn } from '../application/use-cases/progression.js';
+import { SqliteProgressionRepository } from '../infrastructure/repositories/sqlite-progression-repository.js';
 import { GetLiveActivityData } from '../application/use-cases/get-live-activity-data.js';
 import { openDatabase, SqliteUnitOfWork } from '../infrastructure/db/database.js';
 import { seedDemoHistory } from '../infrastructure/db/seed.js';
@@ -101,7 +103,8 @@ export function buildApp(options: AppOptions = {}) {
   const focus = new SqliteFocusSessionRepository(db);
   const tasks = new SqliteDailyTaskRepository(db);
   const unitOfWork = new SqliteUnitOfWork(db);
-  const dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion, focus, tasks);
+  const progression = new SqliteProgressionRepository(db);
+  const dashboard = new GetDashboardData(intakes, breaks, settings, clock, companion, focus, tasks, progression, unitOfWork);
   const users = new SqliteUserRepository(db);
   const guests = new SqliteGuestMergeRepository(db);
   const passwords = new ScryptPasswordHasher();
@@ -127,6 +130,9 @@ export function buildApp(options: AppOptions = {}) {
   });
   registerRoutes(app, {
     clock,
+    dailyCheckIn: new DailyCheckIn(progression, companion, clock, unitOfWork),
+    buyStreakFreeze: new BuyStreakFreeze(progression, companion, clock, unitOfWork),
+    claimDailyQuest: new ClaimDailyQuest(progression, companion, dashboard, clock, unitOfWork),
     healthCheck: () => { db.prepare('SELECT 1').get(); },
     dashboard,
     liveActivity: new GetLiveActivityData(dashboard, clock),

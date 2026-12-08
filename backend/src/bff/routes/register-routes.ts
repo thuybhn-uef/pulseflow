@@ -11,8 +11,14 @@ import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js'
 import { LandingPresenter } from '../presenters/landing-presenter.js';
 import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, manageAccessorySchema, updateSettingsSchema } from '../schemas/requests.js';
 import * as responses from '../schemas/responses.js';
+import { UnauthorizedError } from '../../domain/entities/auth.js';
+import type { BuyStreakFreeze, ClaimDailyQuest, DailyCheckIn } from '../../application/use-cases/progression.js';
+import { questIdSchema } from '../schemas/requests.js';
 
 export interface RouteDependencies {
+  dailyCheckIn: DailyCheckIn;
+  buyStreakFreeze: BuyStreakFreeze;
+  claimDailyQuest: ClaimDailyQuest;
   clock: Clock;
   healthCheck(): void;
   dashboard: GetDashboardData;
@@ -31,6 +37,9 @@ export interface RouteDependencies {
 
 export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): void {
   const userId = (request: FastifyRequest) => request.authSession.userId;
+  const requireMember = (request: FastifyRequest) => {
+    if (request.authSession.isGuest) throw new UnauthorizedError('Sign in required to unlock accessories, check-in streaks, and streak shields');
+  };
   const success = <T>(schema: z.ZodType<T>, data: T) => ({
     ok: true as const,
     // A malformed internal response is a server error, never a client validation error.
@@ -84,6 +93,7 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
     return success(responses.resetDayResponseSchema, { reset, ...snapshots(id) });
   });
   app.post('/bff/v1/companion/accessories', request => {
+    requireMember(request);
     const id = userId(request);
     deps.manageCompanionAccessory.execute(id, manageAccessorySchema.parse(request.body));
     const views = snapshots(id);
@@ -109,6 +119,21 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
     const id = userId(request);
     const deletedId = deps.deleteDailyTask.execute(id, taskIdSchema.parse(request.params).id);
     return success(responses.deleteDailyTaskResponseSchema, { deletedId, ...snapshots(id) });
+  });
+  app.post('/bff/v1/checkin', request => {
+    requireMember(request);
+    const id = userId(request);
+    return success(responses.checkinResponseSchema, { ...deps.dailyCheckIn.execute(id), ...snapshots(id) });
+  });
+  app.post('/bff/v1/streak/freeze/buy', request => {
+    requireMember(request);
+    const id = userId(request);
+    return success(responses.buyFreezeResponseSchema, { ...deps.buyStreakFreeze.execute(id), ...snapshots(id) });
+  });
+  app.post('/bff/v1/quests/:id/claim', request => {
+    const id = userId(request);
+    const questId = questIdSchema.parse(request.params).id;
+    return success(responses.claimQuestResponseSchema, { ...deps.claimDailyQuest.execute(id, questId), ...snapshots(id) });
   });
 }
 

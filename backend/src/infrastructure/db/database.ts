@@ -108,6 +108,18 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX email_otps_email_purpose_created ON email_otps(email, purpose, created_at);`,
+  `CREATE TABLE user_progression (
+    user_id TEXT PRIMARY KEY,
+    current_streak INTEGER NOT NULL DEFAULT 0,
+    longest_streak INTEGER NOT NULL DEFAULT 0,
+    last_checkin_date TEXT,
+    streak_freezes INTEGER NOT NULL DEFAULT 0 CHECK(streak_freezes BETWEEN 0 AND 3),
+    last_freeze_used_date TEXT,
+    last_broken_streak INTEGER NOT NULL DEFAULT 0,
+    xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0),
+    claimed_quests_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL
+  );`,
 ];
 
 export class SqliteUnitOfWork implements IUnitOfWork {
