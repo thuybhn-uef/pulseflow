@@ -50,7 +50,7 @@ function activity(id = guest) {
   new SqliteDailyTaskRepository(db).add(id, { id: `${id}-task`, title: 'Write code', done: true, focusMinutes: 25, createdAt: now, completedAt: now });
   new SqliteFocusSessionRepository(db).add(id, { id: `${id}-focus`, durationMin: 25, taskId: `${id}-task`, taskTitle: 'Write code', completedAt: now });
   new SqliteSettingsRepository(db).save(id, { ...DEFAULT_SETTINGS, dailyWaterGoalMl: 2600 });
-  companions.save(id, { shells: 50, totalEarnedShells: 45, unlockedAccessories: ['none', 'sunglasses'], equippedAccessory: 'sunglasses',
+  companions.save(id, { ...OttiCompanion.initial(), shells: 50, totalEarnedShells: 45, unlockedAccessories: ['none', 'sunglasses'], equippedAccessory: 'sunglasses',
     dailyRewards: { '2026-12-07': { drink: 5, eyeBreak: 10, focus: 15, task: 15 } } });
 }
 function profile(overrides: Partial<OAuthProfile> = {}): OAuthProfile {
@@ -133,7 +133,7 @@ describe('atomic guest merge', async () => {
   it('adds only shells above starter balance, unions accessories, and adds/clamps all daily caps', async () => {
     const { user } = await registerAndVerify(input);
     activity();
-    companions.save(user.id, { shells: 100, totalEarnedShells: 100, unlockedAccessories: ['none', 'headphones'], equippedAccessory: 'none',
+    companions.save(user.id, { ...OttiCompanion.initial(), shells: 100, totalEarnedShells: 100, unlockedAccessories: ['none', 'headphones'], equippedAccessory: 'none',
       dailyRewards: { '2026-12-07': { drink: 40, eyeBreak: 80, focus: 90, task: 45 } } });
     new SqliteSettingsRepository(db).save(user.id, { ...DEFAULT_SETTINGS, dailyWaterGoalMl: 3000 });
     guests.merge(guest, user.id);

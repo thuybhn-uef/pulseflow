@@ -1,6 +1,6 @@
 import { getDrink } from '../../domain/entities/drink-catalog.js';
 import { DomainValidationError, EntityNotFoundError } from '../../domain/entities/models.js';
-import type { AccessoryId, DrinkType, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
+import type { AccessoryId, CompanionShopAction, DrinkType, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
 import type { Clock, ICompanionRepository, IDailyTaskRepository, IFocusSessionRepository, IdGenerator, IEyeBreakRepository, IIntakeRepository, ISettingsRepository, IUnitOfWork } from '../../domain/ports/repositories.js';
 import { SugarCalculator } from '../../domain/services/sugar-calculator.js';
 import { OttiCompanion } from '../../domain/services/otti-companion.js';
@@ -77,6 +77,18 @@ export class ManageCompanionAccessory {
   execute(userId: string, input: { action: 'unlock' | 'equip'; accessoryId: AccessoryId }) {
     return this.unitOfWork.transaction(() => {
       const state = OttiCompanion.manage(this.companion.get(userId), input.action, input.accessoryId);
+      this.companion.save(userId, state);
+      return state;
+    });
+  }
+}
+
+export class ManageCompanionShop {
+  constructor(private readonly companion: ICompanionRepository, private readonly unitOfWork: IUnitOfWork) {}
+
+  execute(userId: string, input: CompanionShopAction) {
+    return this.unitOfWork.transaction(() => {
+      const state = OttiCompanion.applyShopAction(this.companion.get(userId), input);
       this.companion.save(userId, state);
       return state;
     });

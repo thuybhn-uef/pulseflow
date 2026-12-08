@@ -1,5 +1,25 @@
 import { DomainValidationError } from '../entities/models.js';
-import type { AccessoryId, CaffeineStatus, CompanionState, CompanionViewModel, IntakeRecord, OttiMood } from '../entities/models.js';
+import type { AccessoryId, CaffeineStatus, CompanionShopAction, CompanionSpecies, CompanionState, CompanionViewModel, HabitatId, IntakeRecord, OttiMood, ShopCatalogItem } from '../entities/models.js';
+
+export const SPECIES_CATALOG = Object.freeze([
+  { id: 'sea_otter', label: 'Otti Sea Otter', costShells: 0 },
+  { id: 'capybara', label: 'Capi Capybara', costShells: 45 },
+  { id: 'axolotl', label: 'Loti Axolotl', costShells: 60 },
+  { id: 'seal', label: 'Mochi Seal', costShells: 75 },
+  { id: 'penguin', label: 'Pino Penguin', costShells: 90 },
+] as const);
+
+export const HABITAT_CATALOG = Object.freeze([
+  { id: 'sunlit_cove', label: 'Sunlit Cove', costShells: 0 },
+  { id: 'onsen_bamboo', label: 'Bamboo Onsen', costShells: 50 },
+  { id: 'coral_reef', label: 'Coral Reef', costShells: 65 },
+  { id: 'koi_pond', label: 'Koi Pond', costShells: 80 },
+  { id: 'aurora_lagoon', label: 'Aurora Lagoon', costShells: 100 },
+] as const);
+
+function catalogView<T extends string>(catalog: readonly Pick<ShopCatalogItem<T>, 'id' | 'label' | 'costShells'>[], unlocked: readonly T[], active: T): ShopCatalogItem<T>[] {
+  return catalog.map(item => ({ ...item, unlocked: unlocked.includes(item.id), equipped: active === item.id }));
+}
 
 export const ACCESSORIES = Object.freeze([
   { id: 'none', label: 'Classic Otti', costShells: 0 },
@@ -12,7 +32,8 @@ export const ACCESSORIES = Object.freeze([
 
 export class OttiCompanion {
   static initial(): CompanionState {
-    return { shells: 20, totalEarnedShells: 0, unlockedAccessories: ['none'], equippedAccessory: 'none', dailyRewards: {} };
+    return { shells: 20, totalEarnedShells: 0, unlockedAccessories: ['none'], equippedAccessory: 'none', dailyRewards: {},
+      activeSpecies: 'sea_otter', unlockedSpecies: ['sea_otter'], activeHabitat: 'sunlit_cove', unlockedHabitats: ['sunlit_cove'] };
   }
 
   static reward(state: CompanionState, day: string, kind: 'drink' | 'eyeBreak' | 'focus' | 'task') {
@@ -39,6 +60,25 @@ export class OttiCompanion {
     };
   }
 
+  static applyShopAction(state: CompanionState, input: CompanionShopAction): CompanionState {
+    const { category, action, itemId } = input;
+    const catalog = category === 'species' ? SPECIES_CATALOG : category === 'habitat' ? HABITAT_CATALOG : category === 'accessory' ? ACCESSORIES : [];
+    const item = catalog.find(entry => entry.id === itemId);
+    if (!item) throw new DomainValidationError('Unknown shop item');
+    if (action !== 'unlock' && action !== 'equip') throw new DomainValidationError('Unknown shop action');
+    const owned: readonly string[] = category === 'species' ? state.unlockedSpecies : category === 'habitat' ? state.unlockedHabitats : state.unlockedAccessories;
+    const unlocked = owned.includes(itemId);
+    if (action === 'equip' && !unlocked) throw new DomainValidationError('Item is not unlocked');
+    if (!unlocked && state.shells < item.costShells) throw new DomainValidationError('Not enough shells');
+    const next = { ...state, shells: state.shells - (unlocked ? 0 : item.costShells) };
+    if (category === 'species') return { ...next, activeSpecies: itemId as CompanionSpecies,
+      unlockedSpecies: unlocked ? [...state.unlockedSpecies] : [...state.unlockedSpecies, itemId as CompanionSpecies] };
+    if (category === 'habitat') return { ...next, activeHabitat: itemId as HabitatId,
+      unlockedHabitats: unlocked ? [...state.unlockedHabitats] : [...state.unlockedHabitats, itemId as HabitatId] };
+    return { ...next, equippedAccessory: itemId as AccessoryId,
+      unlockedAccessories: unlocked ? [...state.unlockedAccessories] : [...state.unlockedAccessories, itemId as AccessoryId] };
+  }
+
   static view(state: CompanionState, status: CaffeineStatus, effectiveMl: number, expectedMl: number, intakes: readonly IntakeRecord[], now: Date): CompanionViewModel {
     const recentCaffeine = intakes.some(intake => {
       const elapsed = now.getTime() - new Date(intake.loggedAt).getTime();
@@ -47,7 +87,9 @@ export class OttiCompanion {
     const mood: OttiMood = status === 'caution' ? 'overcaffeinated' : recentCaffeine ? 'zoomies'
       : effectiveMl > 0 && effectiveMl >= expectedMl ? 'hydrated' : 'chill';
     return {
-      name: 'Otti', species: 'sea_otter', mood, level: 1 + Math.floor(state.totalEarnedShells / 40),
+      name: 'Otti', species: state.activeSpecies, mood, level: 1 + Math.floor(state.totalEarnedShells / 40),
+      unlockedSpecies: [...state.unlockedSpecies], speciesCatalog: catalogView(SPECIES_CATALOG, state.unlockedSpecies, state.activeSpecies),
+      activeHabitat: state.activeHabitat, unlockedHabitats: [...state.unlockedHabitats], habitatCatalog: catalogView(HABITAT_CATALOG, state.unlockedHabitats, state.activeHabitat),
       xp: state.totalEarnedShells % 40, nextLevelXp: 40, shells: state.shells,
       equippedAccessory: state.equippedAccessory, unlockedAccessories: [...state.unlockedAccessories],
       accessories: ACCESSORIES.map(item => ({ ...item, unlocked: state.unlockedAccessories.includes(item.id), equipped: state.equippedAccessory === item.id })),

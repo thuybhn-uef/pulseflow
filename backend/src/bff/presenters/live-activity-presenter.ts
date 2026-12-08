@@ -15,6 +15,8 @@ export class LiveActivityPresenter {
       companion: {
         name: data.companion.name, mood: data.companion.mood, equippedAccessory: data.companion.equippedAccessory,
         shells: data.companion.shells, level: data.companion.level,
+        species: data.companion.species, unlockedSpecies: data.companion.unlockedSpecies, speciesCatalog: data.companion.speciesCatalog,
+        activeHabitat: data.companion.activeHabitat, unlockedHabitats: data.companion.unlockedHabitats, habitatCatalog: data.companion.habitatCatalog,
       },
       dynamicIsland: {
         minimal: { hydrationPct: hydration.percent, accentColor, statusIcon },

@@ -120,6 +120,10 @@ const MIGRATIONS = [
     claimed_quests_json TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT NOT NULL
   );`,
+  `ALTER TABLE companions ADD COLUMN active_species TEXT NOT NULL DEFAULT 'sea_otter';
+  ALTER TABLE companions ADD COLUMN unlocked_species_json TEXT NOT NULL DEFAULT '[sea_otter]';
+  ALTER TABLE companions ADD COLUMN active_habitat TEXT NOT NULL DEFAULT 'sunlit_cove';
+  ALTER TABLE companions ADD COLUMN unlocked_habitats_json TEXT NOT NULL DEFAULT '[sunlit_cove]';`,
 ];
 
 export class SqliteUnitOfWork implements IUnitOfWork {

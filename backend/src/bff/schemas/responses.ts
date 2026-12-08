@@ -6,9 +6,14 @@ const percent = nonnegative.max(100);
 const caffeineStatus = z.enum(['optimal', 'moderate', 'caution']);
 const energyState = z.enum(['Peak Flow', 'Steady Rhythm', 'Recharge Soon', 'Low Battery', 'No Data Yet', 'Caffeine Caution']);
 const mood = z.enum(['chill', 'hydrated', 'zoomies', 'overcaffeinated']);
-const companionSummary = { name: z.literal('Otti'), mood, equippedAccessory: accessoryIdSchema, shells: nonnegative, level: z.number().int().min(1) };
+const species = z.enum(['sea_otter', 'capybara', 'axolotl', 'seal', 'penguin']);
+const habitat = z.enum(['sunlit_cove', 'onsen_bamboo', 'coral_reef', 'koi_pond', 'aurora_lagoon']);
+const shopCatalogFields = { label: z.string(), costShells: nonnegative, unlocked: z.boolean(), equipped: z.boolean() };
+const companionSummary = { name: z.literal('Otti'), mood, equippedAccessory: accessoryIdSchema, shells: nonnegative, level: z.number().int().min(1),
+  species, unlockedSpecies: z.array(species).min(1).max(5), speciesCatalog: z.array(z.strictObject({ id: species, ...shopCatalogFields })).length(5),
+  activeHabitat: habitat, unlockedHabitats: z.array(habitat).min(1).max(5), habitatCatalog: z.array(z.strictObject({ id: habitat, ...shopCatalogFields })).length(5) };
 export const companionSchema = z.strictObject({
-  ...companionSummary, species: z.literal('sea_otter'), xp: nonnegative.max(39), nextLevelXp: z.literal(40),
+  ...companionSummary, xp: nonnegative.max(39), nextLevelXp: z.literal(40),
   unlockedAccessories: z.array(accessoryIdSchema).min(1).max(6), speechBubble: z.string(),
   accessories: z.array(z.strictObject({ id: accessoryIdSchema, label: z.string(), costShells: nonnegative, unlocked: z.boolean(), equipped: z.boolean() })).length(6),
 });
@@ -96,6 +101,7 @@ export const logIntakeResponseSchema = z.strictObject({ intake: intakeRecordSche
 export const deleteIntakeResponseSchema = z.strictObject({ deletedId: z.string(), ...snapshots });
 export const completeEyeBreakResponseSchema = z.strictObject({ eyeBreak: eyeBreakRecordSchema, shellsEarned: nonnegative.max(10), ...snapshots });
 export const manageAccessoryResponseSchema = z.strictObject({ companion: companionSchema, ...snapshots });
+export const manageCompanionShopResponseSchema = z.strictObject({ companion: companionSchema, ...snapshots });
 export const updateSettingsResponseSchema = z.strictObject({ settings: settingsSchema, ...snapshots });
 export const resetDayResponseSchema = z.strictObject({ reset: z.literal(true), ...snapshots });
 export const completeFocusSessionResponseSchema = z.strictObject({ focusSession: focusSessionRecordSchema, shellsEarned: nonnegative.max(30), ...snapshots });

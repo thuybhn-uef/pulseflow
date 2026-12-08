@@ -5,6 +5,9 @@ export const intakeIdSchema = z.object({ id: z.string().min(1).max(200) });
 export const drinkTypeSchema = z.enum(['water', 'electrolyte', 'coconut_water', 'herbal_tea', 'iced_tea_vn', 'green_tea', 'matcha', 'milk_tea', 'ca_phe_sua_da', 'bac_xiu', 'espresso', 'cold_brew']);
 export const accessoryIdSchema = z.enum(['none', 'sunglasses', 'headphones', 'bucket_hat', 'leaf_crown', 'boba_float']);
 export const manageAccessorySchema = z.strictObject({ action: z.enum(['unlock', 'equip']), accessoryId: accessoryIdSchema });
+export const manageCompanionShopSchema = z.strictObject({
+  category: z.enum(['species', 'habitat', 'accessory']), action: z.enum(['unlock', 'equip']), itemId: z.string().min(1).max(40),
+});
 export const logIntakeSchema = z.strictObject({
   drinkType: drinkTypeSchema,
   volumeMl: z.number().int().min(20).max(2000),
