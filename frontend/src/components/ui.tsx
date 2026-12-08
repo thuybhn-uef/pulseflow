@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { useLanguage, type Lang } from "@/lib/i18n";
 import type { CaffeineStatus } from "@/lib/types";
 
@@ -88,4 +89,16 @@ export function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: 
 
 export function fmtMl(n: number) {
   return n.toLocaleString("en-US");
+}
+
+/** Discreet /privacy · /terms links (settings drawer + landing footer). */
+export function LegalLinks({ className = "justify-center text-[11px]" }: { className?: string }) {
+  const { t } = useLanguage();
+  return (
+    <nav className={`flex flex-wrap gap-x-3 gap-y-1 text-muted ${className}`}>
+      <Link href="/privacy" className="underline-offset-2 hover:text-ink hover:underline">{t.footer.privacy}</Link>
+      <span aria-hidden>·</span>
+      <Link href="/terms" className="underline-offset-2 hover:text-ink hover:underline">{t.footer.terms}</Link>
+    </nav>
+  );
 }

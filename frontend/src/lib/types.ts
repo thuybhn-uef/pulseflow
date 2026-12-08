@@ -164,6 +164,8 @@ export interface DashboardViewModel {
     remainingMl: number;
     expectedByNowMl: number;
     nextReminderInMin: number;
+    /** V13: absent on pre-V13 BFFs. */
+    safety?: HydrationSafety;
   };
   caffeine: {
     totalLoggedMg: number;
@@ -379,4 +381,20 @@ export interface OtpSentResponse {
 /** Response of POST /auth/reset-password (200). */
 export interface ResetPasswordResponse {
   reset: true;
+}
+
+/* ---------------- V13 safe hydration ---------------- */
+
+export type HydrationSafetyLevel = "ok" | "pacing_fast" | "overhydration_caution" | "overhydration_high";
+
+export interface HydrationSafety {
+  minRecommendedMl: number;
+  idealMinMl: number;
+  idealMaxMl: number;
+  hourlySafeMaxMl: number;
+  dailyCautionMl: number;
+  dailyHighRiskMl: number;
+  lastHourVolumeMl: number;
+  status: HydrationSafetyLevel;
+  rewardPaused: boolean;
 }

@@ -125,7 +125,13 @@ export const en = {
     ],
   },
   faq: { eyebrow: "FAQ", title: "Questions worth asking" },
-  footer: { note: "PulseFlow is a wellness habit tool, not medical advice.", open: "Open the app →" },
+  footer: { note: "PulseFlow is a wellness habit tool, not medical advice.", open: "Open the app →", privacy: "Privacy Policy", terms: "Terms of Use" },
+
+  safety: {
+    guide: "Min 1,500 ml · Ideal 2,000–2,500 ml/day",
+    pacing: (ml: string) => `Drinking quickly (${ml} ml in the past hour) — kidneys process best under 1,000 ml/hr. Slow your pace (shell rewards paused).`,
+    over: (ml: string) => `Overhydration caution (${ml} ml today). Excess water can dilute electrolytes — pause drinking and rest (shell rewards paused).`,
+  },
 
   phone: {
     islandOff: "Dynamic Island (Live Activity off)",
@@ -420,6 +426,12 @@ export const en = {
     bedtimeNote: "Wake and bed times drive your pacing, caffeine estimate and suggested cutoff.",
     saving: "Saving…",
     save: "Save changes",
+    goalNote: "Recommended 1,500–3,500 ml/day for most adults.",
+    goalLow: "Below 1,500 ml/day is on the low side for most adults.",
+    goalHigh: "Above 3,500 ml/day is a lot — only aim this high on medical advice or heavy sweating days.",
+    exportData: "Download my data (JSON)",
+    exporting: "Preparing…",
+    exportDone: "Your data was downloaded as pulseflow-data.json",
   },
 };
 

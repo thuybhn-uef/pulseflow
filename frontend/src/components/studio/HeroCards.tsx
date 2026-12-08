@@ -3,15 +3,17 @@
 /** Otti hero: aquarium + Today's Rhythm card, quick pours, custom drink picker. */
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  AlertTriangle,
   Coffee,
   Droplet,
+  Hourglass,
   Plus,
   Shell,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { DashboardViewModel, DrinkCatalogItem } from "@/lib/types";
+import type { DashboardViewModel, DrinkCatalogItem, HydrationSafety } from "@/lib/types";
 import { FALLBACK_COMPANION, OttiAquarium, type OttiDisplayMood } from "../otti";
 import { ACCENT, fmtMl } from "../ui";
 import { DreamButton, STATE_COLOR, type LogFn } from "./StudioHeader";
@@ -122,7 +124,9 @@ export function RhythmCard({ dash, onOpenWardrobe }: { dash: DashboardViewModel;
   const h = dash.hydration;
   const c = dash.companion ?? FALLBACK_COMPANION;
   const color = STATE_COLOR[e.state] ?? ACCENT.hydra;
-  const { t, tr } = useLanguage();
+  const { t, tr, locale } = useLanguage();
+  const safety = hydrationSafety(h);
+  const ml = (n: number) => n.toLocaleString(locale);
   return (
     <div className="glass rounded-[28px] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -160,10 +164,33 @@ export function RhythmCard({ dash, onOpenWardrobe }: { dash: DashboardViewModel;
             transition={{ type: "spring", stiffness: 70, damping: 16 }}
           />
         </div>
+        <p className="mt-1 text-[10.5px] text-muted">{t.safety.guide}</p>
         <p className="mt-1.5 text-[11px] text-ink-2">{tr(e.nextActionTip)}</p>
       </div>
+      {safety.status === "pacing_fast" && (
+        <p role="status" className="mt-2 flex items-start gap-2 rounded-2xl bg-honey-soft p-3 text-xs leading-relaxed text-honey-ink ring-1 ring-honey/30">
+          <Hourglass size={14} className="mt-0.5 shrink-0" /> {t.safety.pacing(ml(safety.lastHourVolumeMl))}
+        </p>
+      )}
+      {(safety.status === "overhydration_caution" || safety.status === "overhydration_high") && (
+        <p role="alert" className="mt-2 flex items-start gap-2 rounded-2xl bg-coral-soft p-3 text-xs leading-relaxed text-coral-ink ring-1 ring-coral/30">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {t.safety.over(ml(h.rawVolumeMl))}
+        </p>
+      )}
     </div>
   );
+}
+
+/** Contract §10.1; pre-V13 BFFs send no `safety`, so derive the daily tiers (no hourly data → no pacing). */
+function hydrationSafety(h: DashboardViewModel["hydration"]): Pick<HydrationSafety, "status" | "lastHourVolumeMl"> {
+  if (h.safety) return h.safety;
+  const status =
+    h.rawVolumeMl >= Math.max(4500, Math.round(h.goalMl * 2))
+      ? "overhydration_high"
+      : h.rawVolumeMl >= Math.max(3500, Math.round(h.goalMl * 1.5))
+        ? "overhydration_caution"
+        : "ok";
+  return { status, lastHourVolumeMl: 0 };
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");

@@ -153,6 +153,22 @@ export default function Studio() {
     return true;
   };
 
+  /** V13 data portability: save the member's export as pulseflow-data.json. */
+  const onExportData = async () => {
+    try {
+      const data = await bff.exportAccountData();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "pulseflow-data.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(t.settings.exportDone);
+    } catch (e) {
+      toast(errText(e) ?? t.studio.somethingWrong, "err");
+    }
+  };
+
   /** Runs a write command and applies the snapshots it returns. */
   const run = useCallback(
     async <T extends Snapshots>(fn: () => Promise<T>, ok?: (r: T) => string) => {
@@ -608,6 +624,7 @@ export default function Studio() {
         busy={busy}
         onSave={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
         onDeleteAccount={!isGuest && auth?.user ? onDeleteAccount : undefined}
+        onExportData={!isGuest && auth?.user ? onExportData : undefined}
       />
       <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} dash={dash} />
       <Toasts toasts={toasts} raised={dreamOpen} />

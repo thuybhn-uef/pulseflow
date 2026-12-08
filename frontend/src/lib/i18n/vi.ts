@@ -174,7 +174,13 @@ export const vi: Dict = {
     ],
   },
   faq: { eyebrow: "Hỏi đáp", title: "Những câu hỏi đáng hỏi" },
-  footer: { note: "PulseFlow là công cụ xây dựng thói quen lành mạnh, không phải lời khuyên y khoa.", open: "Mở ứng dụng →" },
+  footer: { note: "PulseFlow là công cụ xây dựng thói quen lành mạnh, không phải lời khuyên y khoa.", open: "Mở ứng dụng →", privacy: "Chính sách quyền riêng tư", terms: "Điều khoản sử dụng" },
+
+  safety: {
+    guide: "Tối thiểu 1.500 ml · Lý tưởng 2.000–2.500 ml/ngày",
+    pacing: (ml) => `Uống hơi nhanh (${ml} ml / 1 giờ qua) — thận xử lý tốt nhất dưới 1.000 ml/giờ. Hãy giãn nhịp nhé! (Tạm dừng cộng vỏ sò)`,
+    over: (ml) => `Cảnh báo uống dư nước (${ml} ml hôm nay). Uống quá nhiều nước có thể làm loãng điện giải — hãy dừng rót nước và nghỉ ngơi nhé! (Đã tạm dừng thưởng vỏ sò)`,
+  },
 
   phone: {
     islandOff: "Dynamic Island (Live Activity đang tắt)",
@@ -469,5 +475,11 @@ export const vi: Dict = {
     bedtimeNote: "Giờ thức và giờ ngủ quyết định nhịp theo giờ, ước tính caffeine và giờ cắt gợi ý.",
     saving: "Đang lưu…",
     save: "Lưu thay đổi",
+    goalNote: "Khuyến nghị 1.500–3.500 ml/ngày cho đa số người trưởng thành.",
+    goalLow: "Dưới 1.500 ml/ngày là hơi ít với đa số người trưởng thành.",
+    goalHigh: "Trên 3.500 ml/ngày là khá nhiều — chỉ đặt cao vậy khi có chỉ định y tế hoặc ngày ra nhiều mồ hôi.",
+    exportData: "Tải dữ liệu cá nhân (JSON)",
+    exporting: "Đang chuẩn bị…",
+    exportDone: "Đã tải dữ liệu về máy (pulseflow-data.json)",
   },
 };
