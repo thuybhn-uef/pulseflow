@@ -25,6 +25,7 @@ import {
   Share2,
   Shell,
   Smartphone,
+  Sparkles,
   Store,
   Timer,
   Undo2,
@@ -38,6 +39,7 @@ import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, AuthMeResponse, CompanionSpecies, HabitatId, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, QuestId, Snapshots, UserSettings } from "@/lib/types";
 import { AccountMenu, useAuthText } from "./auth";
+import DreamWorld from "./dream-world";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
 import { FALLBACK_COMPANION, HABITAT_INFO, OttiAquarium, speciesName, type OttiDisplayMood } from "./otti";
 import { CoveShop, type ShopAction } from "./shop";
@@ -66,7 +68,11 @@ export default function Studio() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [section, setSection] = useState<AppSection>("otti");
-  const [mobilePhoneOpen, setMobilePhoneOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [dreamOpen, setDreamOpen] = useState(false);
+  const openDream = useCallback(() => setDreamOpen(true), []);
+  const closeDream = useCallback(() => setDreamOpen(false), []);
+  const isLg = useIsLg();
   const [screen, setScreen] = useState<PhoneScreen>("app");
   const [mode, setMode] = useState<IslandMode>("compact");
   const [resting, setResting] = useState(false);
@@ -318,6 +324,7 @@ export default function Studio() {
     { id: "wardrobe", label: isVi ? "Cửa hàng" : "Shop", icon: <Store size={17} /> },
   ];
 
+  const dreamLabel = isVi ? "Thế giới ảo 3D" : "3D Dream World";
   const switchSection = (next: AppSection) => {
     setSection(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -332,7 +339,7 @@ export default function Studio() {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-10">
           <Link href="/" className="flex min-w-0 shrink items-center gap-1.5 whitespace-nowrap text-sm text-ink-2 hover:text-ink sm:gap-2">
             <ArrowLeft size={16} className="shrink-0" />
             <span className="flex items-center gap-2 font-display text-sm font-semibold text-ink sm:text-base">
@@ -343,6 +350,7 @@ export default function Studio() {
             </span>
           </Link>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <DreamButton onClick={openDream} label={dreamLabel} size="sm" />
             <button
               type="button"
               onClick={openShare}
@@ -375,38 +383,36 @@ export default function Studio() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-6 px-3 pb-24 pt-4 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8 lg:pb-12 lg:pt-8">
+      <main className="mx-auto max-w-[1440px] px-3 pb-24 pt-4 sm:px-6 sm:pt-6 lg:px-10 lg:pb-12 lg:pt-6">
         <section className="min-w-0 space-y-4 sm:space-y-5">
-          {/* Desktop 4-Tab Bar (Mobile uses fixed bottom tab bar below) */}
-          <nav
-            aria-label="App sections"
-            className="glass hidden grid-cols-4 gap-1.5 rounded-2xl p-1.5 lg:grid"
-          >
-            {sections.map((item) => {
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => switchSection(item.id)}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    active ? "bg-teal text-white shadow-sm" : "text-ink-2 hover:bg-sand hover:text-ink"
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.badge && (
-                    <span className={`h-2 w-2 rounded-full ${active ? "bg-white" : "bg-sage"} animate-pulse`} />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Desktop 4-Tab Bar + Dream World CTA (Mobile uses fixed bottom tab bar below) */}
+          <div className="hidden items-center gap-3 lg:flex">
+            <nav aria-label="App sections" className="glass grid flex-1 grid-cols-4 gap-1.5 rounded-2xl p-1.5">
+              {sections.map((item) => {
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => switchSection(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                      active ? "bg-teal text-white shadow-sm" : "text-ink-2 hover:bg-sand hover:text-ink"
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.badge && <span className={`h-2 w-2 rounded-full ${active ? "bg-white" : "bg-sage"} animate-pulse`} />}
+                  </button>
+                );
+              })}
+            </nav>
+            <DreamButton onClick={openDream} label={dreamLabel} size="lg" />
+          </div>
 
-          {/* TAB 1: OTTI & QUICK POUR */}
+          {/* TAB 1: OTTI & QUICK POUR | today's rhythm + check-in & quests, one widescreen view */}
           {section === "otti" && (
-            <div className="space-y-4">
+            <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
               <OttiHero
                 dash={dash}
                 mood={ottiMood}
@@ -415,68 +421,70 @@ export default function Studio() {
                 justDrankKey={justDrankKey}
                 pickerOpen={pickerOpen}
                 onPickerChange={setPickerOpen}
-                onOpenWardrobe={() => switchSection("wardrobe")}
+                onOpenDream={openDream}
+                tankHeight={isLg ? 410 : 300}
               />
-              {dash.progression && (
-                <ProgressionStrip p={dash.progression} isGuest={isGuest} busy={busy} onCheckIn={checkIn} onClaim={claimQuest} />
-              )}
-              <AnimatePresence>
-                {nudge && <BreakNudge busy={busy} onWater={() => quickWater().then((r) => r && setNudge(false))} onStretch={goStretch} onDismiss={() => setNudge(false)} />}
-              </AnimatePresence>
-              {/* Compact 3-pill live status bar to jump straight to details without scrolling */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => switchSection("log")}
-                  className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
-                >
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-teal-ink">
-                    <Droplet size={13} /> {t.studio.hydration}
-                  </span>
-                  <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">{dash.hydration.percent}%</span>
-                  <span className="text-[11px] tabular-nums text-ink-2">{fmtMl(dash.hydration.effectiveHydrationMl)} ml</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchSection("log")}
-                  className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
-                >
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-terra-ink">
-                    <Coffee size={13} /> Caffeine
-                  </span>
-                  <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">~{dash.caffeine.activeCaffeineMg}mg</span>
-                  <span className="text-[11px] text-ink-2">{isVi ? "Cắt" : "Cut"} {dash.caffeine.safeCutoffTime}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchSection("focus")}
-                  className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
-                >
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-sage-ink">
-                    <Eye size={13} /> {isVi ? "Nghỉ mắt" : "Eyes"}
-                  </span>
-                  <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">{fmtClock(nextSec)}</span>
-                  <span className="text-[11px] tabular-nums text-ink-2">{dash.eyeBreak.completedToday}/{dash.eyeBreak.targetToday}</span>
-                </button>
+              <div className="min-w-0 space-y-4">
+                <RhythmCard dash={dash} onOpenWardrobe={() => switchSection("wardrobe")} />
+                {dash.progression && (
+                  <ProgressionStrip p={dash.progression} isGuest={isGuest} busy={busy} onCheckIn={checkIn} onClaim={claimQuest} />
+                )}
+                <AnimatePresence>
+                  {nudge && <BreakNudge busy={busy} onWater={() => quickWater().then((r) => r && setNudge(false))} onStretch={goStretch} onDismiss={() => setNudge(false)} />}
+                </AnimatePresence>
+                {/* Compact 3-pill live status bar to jump straight to details without scrolling */}
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => switchSection("log")}
+                    className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
+                  >
+                    <span className="flex items-center gap-1 text-[11px] font-semibold text-teal-ink">
+                      <Droplet size={13} /> {t.studio.hydration}
+                    </span>
+                    <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">{dash.hydration.percent}%</span>
+                    <span className="text-[11px] tabular-nums text-ink-2">{fmtMl(dash.hydration.effectiveHydrationMl)} ml</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchSection("log")}
+                    className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
+                  >
+                    <span className="flex items-center gap-1 text-[11px] font-semibold text-terra-ink">
+                      <Coffee size={13} /> Caffeine
+                    </span>
+                    <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">~{dash.caffeine.activeCaffeineMg}mg</span>
+                    <span className="text-[11px] text-ink-2">{isVi ? "Cắt" : "Cut"} {dash.caffeine.safeCutoffTime}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchSection("focus")}
+                    className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
+                  >
+                    <span className="flex items-center gap-1 text-[11px] font-semibold text-sage-ink">
+                      <Eye size={13} /> {isVi ? "Nghỉ mắt" : "Eyes"}
+                    </span>
+                    <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">{fmtClock(nextSec)}</span>
+                    <span className="text-[11px] tabular-nums text-ink-2">{dash.eyeBreak.completedToday}/{dash.eyeBreak.targetToday}</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
-          {/* TAB 2: FOCUS DESK, TASKS, SOUNDSCAPES & EYE BREAK */}
+          {/* TAB 2: FOCUS DESK, TASKS, SOUNDSCAPES & EYE BREAK — 2×2 across the full width */}
           {section === "focus" && (
-            <div className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <FocusDeskCard timer={timer} task={focusTask} dash={dash} />
-                <TopTasksCard
-                  tasks={dash.tasks ?? []}
-                  selectedId={focusTask?.id ?? null}
-                  onSelect={setFocusTaskId}
-                  onAdd={addTask}
-                  onToggle={toggleTask}
-                  onDelete={deleteTask}
-                  busy={busy}
-                />
-              </div>
+            <div className="grid items-start gap-4 md:grid-cols-2 lg:gap-6">
+              <FocusDeskCard timer={timer} task={focusTask} dash={dash} />
+              <TopTasksCard
+                tasks={dash.tasks ?? []}
+                selectedId={focusTask?.id ?? null}
+                onSelect={setFocusTaskId}
+                onAdd={addTask}
+                onToggle={toggleTask}
+                onDelete={deleteTask}
+                busy={busy}
+              />
               <SoundscapeMixer />
               <div id="breaks" className="scroll-mt-24">
                 <EyeBreakCard
@@ -492,9 +500,9 @@ export default function Studio() {
             </div>
           )}
 
-          {/* TAB 3: TIMELINE, HYDRATION/CAFFEINE & 7-DAY STREAK */}
+          {/* TAB 3: TIMELINE (wide left) | HYDRATION, CAFFEINE & 7-DAY STREAK (right) */}
           {section === "log" && (
-            <div className="space-y-4">
+            <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
               <Timeline
                 dash={dash}
                 busy={busy}
@@ -502,121 +510,126 @@ export default function Studio() {
                 onSaveSettings={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
                 onLogNow={openPicker}
               />
-              <div className="grid gap-4 md:grid-cols-2">
-                <HydrationCard dash={dash} />
-                <CaffeineCard dash={dash} />
+              <div className="min-w-0 space-y-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
+                  <HydrationCard dash={dash} />
+                  <CaffeineCard dash={dash} />
+                </div>
+                <WeeklyStreak dash={dash} />
               </div>
-              <WeeklyStreak dash={dash} />
             </div>
           )}
 
-          {/* TAB 4: COVE SHOP (pets, habitats, accessories) + STREAK SHIELD, SHARE CARD, ALERTS & OPTIONAL MOBILE PHONE PREVIEW */}
+          {/* TAB 4: COVE SHOP (left) | STREAK SHIELD, SHARE CARD, ALERTS, OPTIONAL PHONE PREVIEW & DEMO (right) */}
           {section === "wardrobe" && (
-            <div className="space-y-4">
-              <div id="wardrobe">
+            <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+              <div id="wardrobe" className="min-w-0">
                 <CoveShop companion={companion} busy={busy} guest={isGuest} onShop={onShop} onAccessory={onAccessory} />
               </div>
-              {dash.progression && (
-                <StreakShieldCard p={dash.progression} shells={companion.shells} isGuest={isGuest} busy={busy} onBuy={buyFreeze} />
-              )}
-              <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] p-4">
-                <div className="min-w-0">
-                  <p className="font-display text-sm font-semibold text-ink">{t.desk.share}</p>
-                  <p className="text-xs text-ink-2">
-                    {isVi ? "Xuất thẻ ảnh tổng kết Otti hôm nay để lưu hoặc chia sẻ." : "Export today's Otti summary card as a PNG image."}
-                  </p>
+              <div className="min-w-0 space-y-4">
+                {dash.progression && (
+                  <StreakShieldCard p={dash.progression} shells={companion.shells} isGuest={isGuest} busy={busy} onBuy={buyFreeze} />
+                )}
+                <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] p-4">
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-semibold text-ink">{t.desk.share}</p>
+                    <p className="text-xs text-ink-2">
+                      {isVi ? "Xuất thẻ ảnh tổng kết Otti hôm nay để lưu hoặc chia sẻ." : "Export today's Otti summary card as a PNG image."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openShare}
+                    className="relative inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-terra px-3.5 py-2 text-xs font-bold text-white transition hover:bg-terra-deep"
+                  >
+                    {isGuest && <GuestLock />}
+                    <Share2 size={14} /> {t.desk.share}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={openShare}
-                  className="relative inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-terra px-3.5 py-2 text-xs font-bold text-white transition hover:bg-terra-deep"
-                >
-                  {isGuest && <GuestLock />}
-                  <Share2 size={14} /> {t.desk.share}
-                </button>
-              </div>
-              <DesktopAlertsBar alerts={alerts} paused={paused} onPause={() => setPaused((p) => !p)} nextSec={nextSec} />
-              {/* Optional iPhone Live Activity preview on mobile */}
-              <div className="lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobilePhoneOpen((v) => !v)}
-                  className="glass flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-ink"
-                >
-                  <span className="flex items-center gap-2">
-                    <Smartphone size={16} className="text-teal-ink" />
-                    {isVi ? "Xem mô phỏng iPhone Live Activity" : "Preview iPhone Live Activity"}
-                  </span>
-                  <span className="text-xs text-teal-ink">{mobilePhoneOpen ? (isVi ? "Ẩn" : "Hide") : (isVi ? "Mở" : "Show")}</span>
-                </button>
-                <AnimatePresence>
-                  {mobilePhoneOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden pt-4"
-                    >
-                      <PhoneStudio
-                        live={live}
-                        screen={screen}
-                        onScreenChange={setScreen}
-                        mode={mode}
-                        onModeChange={setMode}
-                        onQuickLog={quickWater}
-                        busy={busy}
-                        ottiMood={ottiMood}
-                        focusClock={focusClock}
-                        appScreen={<MiniApp dash={dash} mood={ottiMood} />}
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                <DesktopAlertsBar alerts={alerts} paused={paused} onPause={() => setPaused((p) => !p)} nextSec={nextSec} />
+                {/* Optional iPhone Live Activity preview — only rendered when opened */}
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={phoneOpen}
+                    onClick={() => setPhoneOpen((v) => !v)}
+                    className="glass flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-ink"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Smartphone size={16} className="text-teal-ink" />
+                      {isVi ? "Mô phỏng iPhone Live Activity" : "iPhone Live Activity preview"}
+                    </span>
+                    <span className="text-xs text-teal-ink">{phoneOpen ? (isVi ? "Ẩn" : "Hide") : isVi ? "Mở" : "Show"}</span>
+                  </button>
+                  <AnimatePresence>
+                    {phoneOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="overflow-hidden pt-4"
+                      >
+                        <PhoneStudio
+                          live={live}
+                          screen={screen}
+                          onScreenChange={setScreen}
+                          mode={mode}
+                          onModeChange={setMode}
+                          onQuickLog={quickWater}
+                          busy={busy}
+                          ottiMood={ottiMood}
+                          focusClock={focusClock}
+                          appScreen={<MiniApp dash={dash} mood={ottiMood} />}
+                        />
+                        <div className="mx-auto mt-4 max-w-[360px]">
+                          <Toggle label={t.demo.toggle} sub={t.demo.sub} checked={demo} onChange={setDemo} icon={<FlaskConical size={14} className="text-ink-2" />} />
+                        </div>
+                        <AnimatePresence>
+                          {demo && (
+                            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                              <SimulateControls
+                                busy={busy}
+                                enabled={live.enabled}
+                                onWater={quickWater}
+                                onEspresso={() => logDrink("espresso", 60)}
+                                onEyeBreak={() => completeEye(t.studio.toastEyeDone)}
+                                onReset={() => {
+                                  if (window.confirm(t.studio.confirmReset)) {
+                                    run(() => bff.resetDay(), () => t.studio.toastReset);
+                                  }
+                                }}
+                              />
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
           )}
         </section>
-
-        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
-          <div className="mb-4 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-teal-ink">{t.showcase.eyebrow}</p>
-            <p className="mt-1 text-sm text-ink-2">{t.studio.studioSub} <code className="text-ink-2">/bff/v1/live-activity</code></p>
-          </div>
-          <PhoneStudio
-            live={live}
-            screen={screen}
-            onScreenChange={setScreen}
-            mode={mode}
-            onModeChange={setMode}
-            onQuickLog={quickWater}
-            busy={busy}
-            ottiMood={ottiMood}
-            focusClock={focusClock}
-            appScreen={<MiniApp dash={dash} mood={ottiMood} />}
-          />
-          <div className="mx-auto mt-6 max-w-[360px]">
-            <Toggle label={t.demo.toggle} sub={t.demo.sub} checked={demo} onChange={setDemo} icon={<FlaskConical size={14} className="text-ink-2" />} />
-          </div>
-          <AnimatePresence>
-            {demo && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                <SimulateControls
-                  busy={busy}
-                  enabled={live.enabled}
-                  onWater={quickWater}
-                  onEspresso={() => logDrink("espresso", 60)}
-                  onEyeBreak={() => completeEye(t.studio.toastEyeDone)}
-                  onReset={() => {
-                    if (window.confirm(t.studio.confirmReset)) {
-                      run(() => bff.resetDay(), () => t.studio.toastReset);
-                    }
-                  }}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </aside>
       </main>
+
+      <AnimatePresence>
+        {dreamOpen && (
+          <DreamWorld
+            onClose={closeDream}
+            species={companion.species ?? "sea_otter"}
+            habitat={companion.activeHabitat ?? "sunlit_cove"}
+            accessory={companion.equippedAccessory}
+            unlockedSpecies={companion.unlockedSpecies ?? []}
+            mood={ottiMood}
+            waterPct={dash.hydration.percent}
+            justDrankKey={justDrankKey}
+            busy={busy}
+            onPour={quickWater}
+            timer={timer}
+            taskTitle={focusTask?.title ?? null}
+          />
+        )}
+      </AnimatePresence>
 
       <SettingsDrawer
         open={settingsOpen}
@@ -626,7 +639,7 @@ export default function Studio() {
         onSave={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
       />
       <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} dash={dash} />
-      <Toasts toasts={toasts} />
+      <Toasts toasts={toasts} raised={dreamOpen} />
 
       {/* Mobile Native Bottom Navigation Bar */}
       <nav
@@ -836,6 +849,35 @@ function LoadingOrError({ error, onRetry }: { error: string | null; onRetry: () 
 
 type LogFn = (type: DrinkType, ml: number, mg?: number, sugarG?: number, loggedAt?: string) => Promise<unknown>;
 
+function useIsLg() {
+  const [lg, setLg] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setLg(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return lg;
+}
+
+/** "✨ Thế giới ảo 3D" CTA: icon-only in the phone header, labelled everywhere else. */
+function DreamButton({ onClick, label, size }: { onClick: () => void; label: string; size: "sm" | "lg" | "block" }) {
+  const base =
+    "group relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-bold text-white shadow-[0_8px_22px_-10px_rgba(91,76,214,0.75)] transition hover:brightness-110 active:scale-95 bg-[linear-gradient(120deg,#0E8A9D_0%,#5B6CF0_55%,#B06BE0_100%)]";
+  const cls = {
+    sm: "h-9 w-9 rounded-xl text-xs md:w-auto md:px-3",
+    lg: "h-[52px] rounded-2xl px-5 text-sm",
+    block: "w-full rounded-2xl px-4 py-2.5 text-sm",
+  }[size];
+  return (
+    <button type="button" onClick={onClick} className={`${base} ${cls}`} aria-label={label} title={label}>
+      <Sparkles size={size === "sm" ? 16 : 17} className="shrink-0 transition group-hover:rotate-12" />
+      <span className={size === "sm" ? "hidden md:inline" : ""}>{label}</span>
+    </button>
+  );
+}
+
 function OttiHero({
   dash,
   mood,
@@ -844,7 +886,8 @@ function OttiHero({
   justDrankKey,
   pickerOpen,
   onPickerChange,
-  onOpenWardrobe,
+  onOpenDream,
+  tankHeight,
 }: {
   dash: DashboardViewModel;
   mood: OttiDisplayMood;
@@ -853,17 +896,16 @@ function OttiHero({
   justDrankKey: number;
   pickerOpen: boolean;
   onPickerChange: (open: boolean) => void;
-  onOpenWardrobe: () => void;
+  onOpenDream: () => void;
+  tankHeight: number;
 }) {
-  const e = dash.energy;
   const h = dash.hydration;
   const c = dash.companion ?? FALLBACK_COMPANION;
-  const color = STATE_COLOR[e.state] ?? ACCENT.hydra;
   const { t, tr, lang } = useLanguage();
   const isVi = lang === "vi";
   const pour = "flex flex-col items-center justify-center rounded-2xl px-1.5 py-2.5 transition disabled:opacity-50";
   return (
-    <div id="otti-hero" className="glass grid scroll-mt-24 gap-6 rounded-[32px] p-4 sm:p-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+    <div id="otti-hero" className="glass min-w-0 scroll-mt-24 space-y-4 rounded-[32px] p-4 sm:p-5">
       <OttiAquarium
         mood={mood}
         accessory={c.equippedAccessory}
@@ -871,107 +913,116 @@ function OttiHero({
         habitat={c.activeHabitat}
         waterPct={h.percent}
         speech={c.speechBubble ? tr(c.speechBubble) : undefined}
-        height={320}
+        height={tankHeight}
         justDrankKey={justDrankKey}
+        onExpand={onOpenDream}
       />
-      <div className="flex flex-col justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-ink-2">{t.studio.scoreLabel}</p>
-            <button
-              type="button"
-              onClick={onOpenWardrobe}
-              className="flex items-center gap-1 rounded-full bg-honey-soft px-2.5 py-1 text-xs font-semibold text-honey-ink ring-1 ring-honey/30 transition hover:bg-honey/20"
-            >
-              <Shell size={12} /> {c.shells} {t.otti.shells} · {t.otti.level(c.level)}
-            </button>
-          </div>
-          <div className="mt-2 flex items-end gap-3">
-            <motion.span key={e.score} initial={{ scale: 0.85, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-5xl font-bold tabular-nums text-ink">
-              {e.isInsufficientData ? "–" : e.score}
-            </motion.span>
-            <motion.span key={e.state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mb-1.5 font-display text-lg font-semibold" style={{ color }}>
-              {tr(e.state)}
-            </motion.span>
-          </div>
 
-          {/* Live water progress right next to Otti */}
-          <div className="mt-3 rounded-2xl bg-teal-soft p-3 ring-1 ring-teal/20">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-ink">
-                <Droplet size={14} /> {t.studio.hydration}
-              </span>
-              <span className="font-display text-sm font-bold tabular-nums text-ink">
-                ≈{fmtMl(h.effectiveHydrationMl)} <span className="font-normal text-ink-2">/ {fmtMl(h.goalMl)} ml ({h.percent}%)</span>
-              </span>
-            </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white">
-              <motion.div
-                className="h-full rounded-full bg-teal"
-                initial={false}
-                animate={{ width: `${Math.min(100, h.percent)}%` }}
-                transition={{ type: "spring", stiffness: 70, damping: 16 }}
-              />
-            </div>
-            <p className="mt-1.5 text-[11px] text-ink-2">{tr(e.nextActionTip)}</p>
-          </div>
-        </div>
-
-        {/* 1-tap pours + any other drink, above the fold */}
-        <div>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-teal-ink">
-            {isVi ? "Rót nước ngay cho Otti" : "Pour right now for Otti"}
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-1.5">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.95 }}
-              disabled={busy}
-              onClick={() => onLog("water", 250)}
-              className={`${pour} bg-teal text-white shadow-[0_6px_16px_-8px_rgba(14,138,157,0.6)] hover:bg-teal-deep`}
-            >
-              <span className="flex items-center gap-1 text-xs font-bold"><Droplet size={13} /> 250ml</span>
-              <span className="mt-0.5 text-[10px] font-semibold text-white/90">{isVi ? "Nước lọc" : "Water"}</span>
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.95 }}
-              disabled={busy}
-              onClick={() => onLog("electrolyte", 350)}
-              className={`${pour} bg-sage-soft text-sage-ink ring-1 ring-sage/30 hover:bg-sage/15`}
-            >
-              <span className="flex items-center gap-1 text-xs font-bold"><Plus size={12} /> 350ml</span>
-              <span className="mt-0.5 text-[10px]">{isVi ? "Điện giải" : "Electrolyte"}</span>
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.95 }}
-              disabled={busy}
-              onClick={() => onLog(isVi ? "ca_phe_sua_da" : "espresso", isVi ? 200 : 60)}
-              className={`${pour} bg-terra-soft text-terra-ink ring-1 ring-terra/30 hover:bg-terra/15`}
-            >
-              <span className="flex items-center gap-1 text-xs font-bold"><Coffee size={12} /> {isVi ? "200ml" : "60ml"}</span>
-              <span className="mt-0.5 text-[10px]">{isVi ? "Cà phê sữa" : "Espresso"}</span>
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.95 }}
-              aria-expanded={pickerOpen}
-              aria-controls="drink-picker"
-              onClick={() => onPickerChange(!pickerOpen)}
-              className={`${pour} border border-dashed ${pickerOpen ? "border-ink bg-ink text-white" : "border-ink-2/40 bg-card text-ink hover:border-ink-2 hover:bg-sand"}`}
-            >
-              <span className="flex items-center gap-0.5 text-center text-xs font-bold leading-tight">
-                {pickerOpen ? <X size={12} className="shrink-0" /> : <Plus size={12} className="shrink-0" />} {t.quick.other}
-              </span>
-              <span className={`mt-0.5 text-[10px] ${pickerOpen ? "text-white/85" : "text-ink-2"}`}>{isVi ? "ml · giờ" : "ml · time"}</span>
-            </motion.button>
-          </div>
+      {/* 1-tap pours + any other drink, above the fold */}
+      <div>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-teal-ink">
+          {isVi ? "Rót nước ngay cho Otti" : "Pour right now for Otti"}
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-1.5">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            disabled={busy}
+            onClick={() => onLog("water", 250)}
+            className={`${pour} bg-teal text-white shadow-[0_6px_16px_-8px_rgba(14,138,157,0.6)] hover:bg-teal-deep`}
+          >
+            <span className="flex items-center gap-1 text-xs font-bold"><Droplet size={13} /> 250ml</span>
+            <span className="mt-0.5 text-[10px] font-semibold text-white/90">{isVi ? "Nước lọc" : "Water"}</span>
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            disabled={busy}
+            onClick={() => onLog("electrolyte", 350)}
+            className={`${pour} bg-sage-soft text-sage-ink ring-1 ring-sage/30 hover:bg-sage/15`}
+          >
+            <span className="flex items-center gap-1 text-xs font-bold"><Plus size={12} /> 350ml</span>
+            <span className="mt-0.5 text-[10px]">{isVi ? "Điện giải" : "Electrolyte"}</span>
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            disabled={busy}
+            onClick={() => onLog(isVi ? "ca_phe_sua_da" : "espresso", isVi ? 200 : 60)}
+            className={`${pour} bg-terra-soft text-terra-ink ring-1 ring-terra/30 hover:bg-terra/15`}
+          >
+            <span className="flex items-center gap-1 text-xs font-bold"><Coffee size={12} /> {isVi ? "200ml" : "60ml"}</span>
+            <span className="mt-0.5 text-[10px]">{isVi ? "Cà phê sữa" : "Espresso"}</span>
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            aria-expanded={pickerOpen}
+            aria-controls="drink-picker"
+            onClick={() => onPickerChange(!pickerOpen)}
+            className={`${pour} border border-dashed ${pickerOpen ? "border-ink bg-ink text-white" : "border-ink-2/40 bg-card text-ink hover:border-ink-2 hover:bg-sand"}`}
+          >
+            <span className="flex items-center gap-0.5 text-center text-xs font-bold leading-tight">
+              {pickerOpen ? <X size={12} className="shrink-0" /> : <Plus size={12} className="shrink-0" />} {t.quick.other}
+            </span>
+            <span className={`mt-0.5 text-[10px] ${pickerOpen ? "text-white/85" : "text-ink-2"}`}>{isVi ? "ml · giờ" : "ml · time"}</span>
+          </motion.button>
         </div>
       </div>
       <AnimatePresence initial={false}>
         {pickerOpen && <DrinkPicker dash={dash} busy={busy} onLog={onLog} onClose={() => onPickerChange(false)} />}
       </AnimatePresence>
+      <DreamButton onClick={onOpenDream} label={isVi ? "Mở Thế giới ảo 3D" : "Open the 3D Dream World"} size="block" />
+    </div>
+  );
+}
+
+/** "Nhịp hôm nay": energy score + live water progress, beside the big tank on desktop. */
+function RhythmCard({ dash, onOpenWardrobe }: { dash: DashboardViewModel; onOpenWardrobe: () => void }) {
+  const e = dash.energy;
+  const h = dash.hydration;
+  const c = dash.companion ?? FALLBACK_COMPANION;
+  const color = STATE_COLOR[e.state] ?? ACCENT.hydra;
+  const { t, tr } = useLanguage();
+  return (
+    <div className="glass rounded-[28px] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-ink-2">{t.studio.scoreLabel}</p>
+        <button
+          type="button"
+          onClick={onOpenWardrobe}
+          className="flex items-center gap-1 rounded-full bg-honey-soft px-2.5 py-1 text-xs font-semibold text-honey-ink ring-1 ring-honey/30 transition hover:bg-honey/20"
+        >
+          <Shell size={12} /> {c.shells} {t.otti.shells} · {t.otti.level(c.level)}
+        </button>
+      </div>
+      <div className="mt-2 flex items-end gap-3">
+        <motion.span key={e.score} initial={{ scale: 0.85, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-5xl font-bold tabular-nums text-ink">
+          {e.isInsufficientData ? "–" : e.score}
+        </motion.span>
+        <motion.span key={e.state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mb-1.5 font-display text-lg font-semibold" style={{ color }}>
+          {tr(e.state)}
+        </motion.span>
+      </div>
+      <div className="mt-3 rounded-2xl bg-teal-soft p-3 ring-1 ring-teal/20">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-ink">
+            <Droplet size={14} /> {t.studio.hydration}
+          </span>
+          <span className="font-display text-sm font-bold tabular-nums text-ink">
+            ≈{fmtMl(h.effectiveHydrationMl)} <span className="font-normal text-ink-2">/ {fmtMl(h.goalMl)} ml ({h.percent}%)</span>
+          </span>
+        </div>
+        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white">
+          <motion.div
+            className="h-full rounded-full bg-teal"
+            initial={false}
+            animate={{ width: `${Math.min(100, h.percent)}%` }}
+            transition={{ type: "spring", stiffness: 70, damping: 16 }}
+          />
+        </div>
+        <p className="mt-1.5 text-[11px] text-ink-2">{tr(e.nextActionTip)}</p>
+      </div>
     </div>
   );
 }
@@ -1893,9 +1944,9 @@ function SettingsDrawer({
 
 /* ---------------- Toasts ---------------- */
 
-function Toasts({ toasts }: { toasts: Toast[] }) {
+function Toasts({ toasts, raised }: { toasts: Toast[]; raised?: boolean }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-5" aria-live="polite">
+    <div className={`pointer-events-none fixed inset-x-0 z-[80] flex flex-col items-center gap-2 px-4 ${raised ? "bottom-36 sm:bottom-28" : "bottom-20 lg:bottom-5"}`} aria-live="polite">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div
