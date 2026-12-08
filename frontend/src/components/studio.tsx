@@ -25,6 +25,7 @@ import {
   Share2,
   Shell,
   Smartphone,
+  Store,
   Timer,
   Undo2,
   Waves,
@@ -35,10 +36,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
-import type { AccessoryId, AuthMeResponse, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, QuestId, Snapshots, UserSettings } from "@/lib/types";
+import type { AccessoryId, AuthMeResponse, CompanionSpecies, HabitatId, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkCatalogItem, DrinkType, LiveActivityViewModel, QuestId, Snapshots, UserSettings } from "@/lib/types";
 import { AccountMenu, useAuthText } from "./auth";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
-import { FALLBACK_COMPANION, OttiAquarium, ShellWardrobe, type OttiDisplayMood } from "./otti";
+import { FALLBACK_COMPANION, HABITAT_INFO, OttiAquarium, speciesName, type OttiDisplayMood } from "./otti";
+import { CoveShop, type ShopAction } from "./shop";
 import { PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ProgressionStrip, StreakShieldCard } from "./progression";
 import { ACCENT, LangSwitch, Ring, caffeineTone, fmtMl } from "./ui";
@@ -231,6 +233,21 @@ export default function Studio() {
     return run(() => bff.accessory(action, id), () => (action === "unlock" ? t.otti.toastUnlocked(name) : t.otti.toastEquipped(name)));
   };
 
+  // V8 Cove Shop: species & habitats (member-only, §7.3).
+  const onShop = (category: "species" | "habitat", action: ShopAction, id: string) => {
+    if (isGuest)
+      return onRequireAuth(
+        isVi
+          ? "Đăng nhập miễn phí để rước thú cưng & hồ nước mới — vỏ sò của bạn được giữ nguyên!"
+          : "Sign in free to unlock new pets & habitats — your shells are kept!",
+      );
+    const name = category === "species" ? speciesName(id as CompanionSpecies) : HABITAT_INFO[id as HabitatId].name[isVi ? "vi" : "en"];
+    return run(
+      () => bff.shop(category, action, id),
+      () => (action === "unlock" ? (isVi ? `Đã mở khóa ${name}! 🎉` : `Unlocked ${name}! 🎉`) : isVi ? `Đã chuyển sang ${name} ✨` : `Switched to ${name} ✨`),
+    );
+  };
+
   // V7 progression: check-in & shields are member-only (§6.1); quests are open to guests.
   const checkIn = () => {
     if (isGuest)
@@ -295,10 +312,10 @@ export default function Studio() {
         : companion.mood;
 
   const sections: Array<{ id: AppSection; label: string; icon: React.ReactNode; badge?: boolean }> = [
-    { id: "otti", label: "Otti", icon: <Waves size={17} /> },
+    { id: "otti", label: speciesName(companion.species), icon: <Waves size={17} /> },
     { id: "focus", label: isVi ? "Tập trung" : "Focus", icon: <Timer size={17} />, badge: timer.active },
     { id: "log", label: isVi ? "Nhật ký" : "Log", icon: <BarChart3 size={17} /> },
-    { id: "wardrobe", label: isVi ? "Tủ đồ" : "Wardrobe", icon: <Shell size={17} /> },
+    { id: "wardrobe", label: isVi ? "Cửa hàng" : "Shop", icon: <Store size={17} /> },
   ];
 
   const switchSection = (next: AppSection) => {
@@ -493,15 +510,15 @@ export default function Studio() {
             </div>
           )}
 
-          {/* TAB 4: WARDROBE, SHARE CARD, ALERTS & OPTIONAL MOBILE PHONE PREVIEW */}
+          {/* TAB 4: COVE SHOP (pets, habitats, accessories) + STREAK SHIELD, SHARE CARD, ALERTS & OPTIONAL MOBILE PHONE PREVIEW */}
           {section === "wardrobe" && (
             <div className="space-y-4">
+              <div id="wardrobe">
+                <CoveShop companion={companion} busy={busy} guest={isGuest} onShop={onShop} onAccessory={onAccessory} />
+              </div>
               {dash.progression && (
                 <StreakShieldCard p={dash.progression} shells={companion.shells} isGuest={isGuest} busy={busy} onBuy={buyFreeze} />
               )}
-              <div id="wardrobe">
-                <ShellWardrobe companion={companion} busy={busy} guest={isGuest} onAction={onAccessory} />
-              </div>
               <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] p-4">
                 <div className="min-w-0">
                   <p className="font-display text-sm font-semibold text-ink">{t.desk.share}</p>
@@ -850,6 +867,8 @@ function OttiHero({
       <OttiAquarium
         mood={mood}
         accessory={c.equippedAccessory}
+        species={c.species}
+        habitat={c.activeHabitat}
         waterPct={h.percent}
         speech={c.speechBubble ? tr(c.speechBubble) : undefined}
         height={320}
@@ -1683,7 +1702,7 @@ function MiniApp({ dash, mood }: { dash: DashboardViewModel; mood: OttiDisplayMo
   const { tr } = useLanguage();
   return (
     <div className="flex flex-col items-center text-ink">
-      <OttiAquarium mood={mood} accessory={c.equippedAccessory} waterPct={dash.hydration.percent} height={200} actions={false} />
+      <OttiAquarium mood={mood} accessory={c.equippedAccessory} species={c.species} habitat={c.activeHabitat} waterPct={dash.hydration.percent} height={200} actions={false} />
       <p className="mt-3 font-display text-lg font-semibold" style={{ color }}>{tr(dash.energy.state)}</p>
       <div className="mt-3 grid w-full grid-cols-3 gap-2 text-center text-[11px]">
         <div className="glass rounded-xl p-2"><Droplet size={13} className="mx-auto text-teal-ink" /><p className="mt-1 tabular-nums">{dash.hydration.percent}%</p></div>

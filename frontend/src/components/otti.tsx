@@ -4,7 +4,7 @@ import { AnimatePresence, MotionConfig, motion, useSpring, type MotionValue, typ
 import { Check, Heart, Lock, Shell, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { AccessoryId, CompanionViewModel, OttiMood } from "@/lib/types";
+import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, OttiMood } from "@/lib/types";
 
 /** UI-only moods: `resting` during an eye/stretch break, `focusing` during deep work, `thirsty` when the glass is low. */
 export type OttiDisplayMood = OttiMood | "resting" | "focusing" | "thirsty";
@@ -28,6 +28,179 @@ const FUR_DARK = "#6B4329";
 const CREAM = "#F4E2C6";
 const INK = "#2B1A10";
 const fill = { transformBox: "fill-box", transformOrigin: "center" } as const;
+
+/* ---------------- V8 catalog: 5 companions + 5 habitats ---------------- */
+
+type Bi = { vi: string; en: string };
+export const SPECIES_ORDER: CompanionSpecies[] = ["sea_otter", "capybara", "axolotl", "seal", "penguin"];
+export const SPECIES_INFO: Record<CompanionSpecies, { name: string; kind: Bi; tagline: Bi; cost: number }> = {
+  sea_otter: { name: "Otti", kind: { vi: "Rái cá biển", en: "Sea otter" }, tagline: { vi: "Vui tính, mê lặn ngụp", en: "Playful diver, loves a splash" }, cost: 0 },
+  capybara: { name: "Capi", kind: { vi: "Chuột lang nước", en: "Capybara" }, tagline: { vi: "Chill như suối nóng, đội quả quýt", en: "Zen onsen vibes, tangerine hat" }, cost: 45 },
+  axolotl: { name: "Loti", kind: { vi: "Kỳ nhông nước hồng", en: "Axolotl" }, tagline: { vi: "Cười tươi, mang hồng phấp phới", en: "Big smile, wiggly pink gills" }, cost: 60 },
+  seal: { name: "Mochi", kind: { vi: "Hải cẩu tròn", en: "Baby seal" }, tagline: { vi: "Tròn ủm, má hồng, quẫy vây", en: "Round, rosy & paddly" }, cost: 75 },
+  penguin: { name: "Pino", kind: { vi: "Chim cánh cụt nhỏ", en: "Baby penguin" }, tagline: { vi: "Lạch bạch, vỗ cánh cổ vũ", en: "Waddly little cheerleader" }, cost: 90 },
+};
+export const HABITAT_ORDER: HabitatId[] = ["sunlit_cove", "onsen_bamboo", "coral_reef", "koi_pond", "aurora_lagoon"];
+export const HABITAT_INFO: Record<HabitatId, { name: Bi; tagline: Bi; cost: number }> = {
+  sunlit_cove: { name: { vi: "Vịnh nắng trong", en: "Sunlit Cove" }, tagline: { vi: "Rong biển, cá hề, cát vàng", en: "Kelp, clownfish, golden sand" }, cost: 0 },
+  onsen_bamboo: { name: { vi: "Suối nóng Onsen", en: "Bamboo Onsen" }, tagline: { vi: "Hơi ấm, tre xanh, quýt nổi", en: "Steam, bamboo, floating yuzu" }, cost: 50 },
+  coral_reef: { name: { vi: "Rạn san hô", en: "Coral Reef" }, tagline: { vi: "San hô rực rỡ, cá đuôi xanh", en: "Bright corals & blue tangs" }, cost: 65 },
+  koi_pond: { name: { vi: "Hồ sen cá Koi", en: "Koi Lotus Pond" }, tagline: { vi: "Lá sen, hoa sen, cá Koi", en: "Lily pads, lotus & koi" }, cost: 80 },
+  aurora_lagoon: { name: { vi: "Đầm cực quang", en: "Aurora Lagoon" }, tagline: { vi: "Sao đêm, cực quang, bọt phát sáng", en: "Stars, aurora & glowing bubbles" }, cost: 100 },
+};
+export const speciesName = (s?: CompanionSpecies) => SPECIES_INFO[s ?? "sea_otter"]?.name ?? "Otti";
+
+type Look = { fur: string; dark: string; belly: string; muzzle: string; whisker?: string; flipper?: boolean };
+const LOOKS: Record<CompanionSpecies, Look> = {
+  sea_otter: { fur: FUR, dark: FUR_DARK, belly: "#C99A72", muzzle: CREAM, whisker: "#FFF7ED" },
+  capybara: { fur: "#B9824F", dark: "#8E5E35", belly: "#CFA06E", muzzle: "#A06C40" },
+  axolotl: { fur: "#F7B8C8", dark: "#EC8FA8", belly: "#FCD9E2", muzzle: "#FCD9E2" },
+  seal: { fur: "#F1EDE4", dark: "#B9BEC6", belly: "#FFFFFF", muzzle: "#FFFFFF", whisker: "#9AA1AA", flipper: true },
+  penguin: { fur: "#2F3A52", dark: "#222B3F", belly: "#FBFBF8", muzzle: "#FBFBF8", flipper: true },
+};
+
+/** Tangerine / yuzu with a leaf, centred on (x, y). */
+function Citrus({ x, y, r = 7 }: { x: number; y: number; r?: number }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={r} fill="#F7931E" />
+      <circle cx={x - r * 0.35} cy={y - r * 0.35} r={r * 0.28} fill="#FFC56B" opacity="0.8" />
+      <path d={`M${x} ${y - r} q1 -3 3 -4`} stroke="#5C7A2E" strokeWidth="1.2" fill="none" />
+      <ellipse cx={x + r * 0.6} cy={y - r - 2} rx={r * 0.55} ry={r * 0.28} fill="#4E9A3F" transform={`rotate(-25 ${x + r * 0.6} ${y - r - 2})`} />
+    </g>
+  );
+}
+
+const TAIL_STYLE = { transformBox: "fill-box", transformOrigin: "0% 50%" } as const;
+
+function SpeciesTail({ species, L }: { species: CompanionSpecies; L: Look }) {
+  switch (species) {
+    case "sea_otter":
+      return <ellipse cx="88" cy="100" rx="16" ry="6" fill={L.dark} className="otti-tail" style={TAIL_STYLE} />;
+    case "axolotl":
+      return (
+        <g className="otti-tail" style={TAIL_STYLE}>
+          <ellipse cx="90" cy="99" rx="19" ry="6.5" fill={L.dark} />
+          <path d="M76 95 Q92 86 108 97 Q92 92 76 95Z" fill="#FCD9E2" opacity="0.9" />
+        </g>
+      );
+    case "seal":
+      return (
+        <g className="otti-tail" style={TAIL_STYLE}>
+          <ellipse cx="88" cy="102" rx="9" ry="5" fill={L.dark} transform="rotate(-20 88 102)" />
+          <ellipse cx="94" cy="106" rx="9" ry="4.5" fill={L.dark} transform="rotate(18 94 106)" />
+        </g>
+      );
+    case "penguin":
+      return (
+        <g>
+          <path d="M82 104 L98 108 L84 98Z" fill={L.dark} className="otti-tail" style={TAIL_STYLE} />
+          <ellipse cx="50" cy="110" rx="7" ry="3.2" fill="#F7931E" />
+          <ellipse cx="70" cy="110" rx="7" ry="3.2" fill="#F7931E" />
+        </g>
+      );
+    default:
+      return null; // capybaras are (almost) tailless
+  }
+}
+
+/** Ears or gill fronds drawn BEHIND the head circle. */
+function SpeciesBackHead({ species, L }: { species: CompanionSpecies; L: Look }) {
+  if (species === "sea_otter" || species === "capybara") {
+    const otter = species === "sea_otter";
+    return (
+      <>
+        {(otter ? [38, 82] : [40, 80]).map((x, i) => (
+          <g key={x} className={i ? "otti-ear-r" : "otti-ear-l"} style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
+            {otter ? (
+              <>
+                <circle cx={x} cy="24" r="6.5" fill={L.fur} />
+                <circle cx={x} cy="24.5" r="3.2" fill="#E8B4A0" />
+              </>
+            ) : (
+              <ellipse cx={x} cy="21" rx="5" ry="4.2" fill={L.dark} />
+            )}
+          </g>
+        ))}
+      </>
+    );
+  }
+  if (species === "axolotl")
+    // 3 feathery gill fronds per side, each wiggling from its root.
+    return (
+      <>
+        {[-1, 1].map((side) =>
+          [0, 1, 2].map((k) => {
+            const rx = 60 + side * 23;
+            const ry = 30 + k * 7;
+            const ang = side * (30 + k * 32); // fan outward: top frond up, bottom one sideways
+            return (
+              <g key={`${side}${k}`} transform={`rotate(${ang} ${rx} ${ry})`}>
+                <g className="otti-gill" style={{ transformBox: "fill-box", transformOrigin: "50% 100%", animationDelay: `${-k * 0.4 - (side > 0 ? 0.2 : 0)}s` }}>
+                  <path d={`M${rx} ${ry} q-4.5 -9 0 -18 q4.5 9 0 18Z`} fill="#F27C9B" />
+                  {[-5, -9, -13].map((dy) => (
+                    <path key={dy} d={`M${rx} ${ry + dy} l-3.4 -2.4 M${rx} ${ry + dy} l3.4 -2.4`} stroke="#E25D80" strokeWidth="1.1" strokeLinecap="round" />
+                  ))}
+                </g>
+              </g>
+            );
+          }),
+        )}
+      </>
+    );
+  return null;
+}
+
+/** Muzzle + nose (or beak) drawn on the head. */
+function SpeciesFace({ species, L }: { species: CompanionSpecies; L: Look }) {
+  switch (species) {
+    case "capybara":
+      return (
+        <>
+          <rect x="43" y="41" width="34" height="23" rx="11" fill={L.muzzle} />
+          <ellipse cx="55" cy="47.5" rx="1.8" ry="2.6" fill={INK} />
+          <ellipse cx="65" cy="47.5" rx="1.8" ry="2.6" fill={INK} />
+        </>
+      );
+    case "axolotl":
+      return (
+        <>
+          <ellipse cx="60" cy="50" rx="19" ry="12" fill={L.muzzle} opacity="0.7" />
+          <circle cx="57" cy="48" r="0.9" fill="#B4566E" />
+          <circle cx="63" cy="48" r="0.9" fill="#B4566E" />
+        </>
+      );
+    case "seal":
+      return (
+        <>
+          <ellipse cx="54" cy="51" rx="7" ry="5.5" fill={L.muzzle} />
+          <ellipse cx="66" cy="51" rx="7" ry="5.5" fill={L.muzzle} />
+          {[[52, 50], [55, 52.5], [65, 52.5], [68, 50]].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="0.6" fill="#9AA1AA" />
+          ))}
+          <path d="M57 47 Q60 45.5 63 47 Q60 50.5 57 47Z" fill={INK} />
+        </>
+      );
+    case "penguin":
+      return (
+        <>
+          <circle cx="51" cy="44" r="12" fill={L.muzzle} />
+          <circle cx="69" cy="44" r="12" fill={L.muzzle} />
+          <ellipse cx="60" cy="53" rx="11" ry="8" fill={L.muzzle} />
+          <path d="M55 49 Q60 46 65 49 Q60 55 55 49Z" fill="#F7931E" stroke="#D9740A" strokeWidth="0.6" />
+        </>
+      );
+    default:
+      return (
+        <>
+          <ellipse cx="60" cy="49" rx="20" ry="15" fill={L.muzzle} />
+          <ellipse cx="60" cy="31" rx="10" ry="5" fill="#9C6B4A" opacity="0.5" />
+          <ellipse cx="60" cy="49" rx="4.6" ry="3.2" fill={INK} />
+          <ellipse cx="58.8" cy="48" rx="1.3" ry="0.8" fill="#fff" opacity="0.6" />
+        </>
+      );
+  }
+}
 
 /* ---------------- Accessories (drawn in Otti's 120×120 space) ---------------- */
 
@@ -102,7 +275,7 @@ function Accessory({ id, layer }: { id: AccessoryId; layer: "head" | "body" }) {
 /** Pupil offset (SVG units) driven by the pointer inside the aquarium. */
 export type OttiLook = { x: MotionValue<number>; y: MotionValue<number> };
 
-function Eyes({ mood, look, joy }: { mood: OttiDisplayMood; look?: OttiLook; joy: boolean }) {
+function Eyes({ mood, look, joy, big = false }: { mood: OttiDisplayMood; look?: OttiLook; joy: boolean; big?: boolean }) {
   if (mood === "resting")
     return (
       <g>
@@ -156,8 +329,8 @@ function Eyes({ mood, look, joy }: { mood: OttiDisplayMood; look?: OttiLook; joy
           <g key={x}>
             {(wide || thirsty) && <circle cx={x} cy="42" r={thirsty ? 4.6 : 5} fill="#fff" />}
             <motion.g style={look ? { x: look.x, y: look.y } : undefined}>
-              <circle cx={x} cy={thirsty ? 40.4 : 42} r={wide ? 2.6 : 3.3} fill={INK} />
-              <circle cx={x + 1} cy={thirsty ? 39.4 : 41} r="1" fill="#fff" />
+              <circle cx={x} cy={thirsty ? 40.4 : 42} r={big ? 4.6 : wide ? 2.6 : 3.3} fill={INK} />
+              <circle cx={x + (big ? 1.6 : 1)} cy={thirsty ? 39.4 : big ? 40.4 : 41} r={big ? 1.6 : 1} fill="#fff" />
             </motion.g>
           </g>
         ))}
@@ -231,9 +404,12 @@ export function OttiSvg({
   joy = false,
   waving = false,
   drinking = false,
+  species = "sea_otter",
 }: {
   mood: OttiDisplayMood;
   accessory?: AccessoryId;
+  /** V8 companion species; every species shares the same head rig so all accessories fit. */
+  species?: CompanionSpecies;
   size?: number;
   /** Head-and-shoulders crop for tiny avatars. */
   crop?: boolean;
@@ -253,6 +429,9 @@ export function OttiSvg({
   // Focus mode always wears the dev headphones; body accessories (boba float) stay.
   const headAccessory = mood === "focusing" ? "headphones" : accessory;
   const breath = mood === "resting" ? 4 : 3;
+  const L = LOOKS[species] ?? LOOKS.sea_otter;
+  const zen = species === "capybara" && !beaming && mood !== "resting" && mood !== "focusing" && mood !== "thirsty";
+  const rosy = species === "seal" || species === "penguin" || species === "axolotl";
   const paws: Array<[number, number]> = drinking
     ? [[52, 68], [68, 68]]
     : joy
@@ -277,39 +456,39 @@ export function OttiSvg({
   return (
     <svg viewBox={crop ? "18 4 84 84" : "0 0 120 120"} width={size} height={size} className={className} aria-hidden overflow="visible">
       <motion.g style={{ ...fill, transformOrigin: "50% 60%" }} animate={m.animate} transition={m.transition}>
-        {/* tail */}
-        <ellipse cx="88" cy="100" rx="16" ry="6" fill={FUR_DARK} className="otti-tail" style={{ transformBox: "fill-box", transformOrigin: "0% 50%" }} />
+        <SpeciesTail species={species} L={L} />
         {/* body + breathing belly */}
-        <ellipse cx="60" cy="80" rx="30" ry="31" fill={FUR} />
+        <ellipse cx="60" cy="80" rx="30" ry="31" fill={L.fur} />
         <motion.ellipse
           cx="60"
           cy="84"
-          rx="20"
-          ry="22"
-          fill="#C99A72"
+          rx={species === "penguin" ? 23 : 20}
+          ry={species === "penguin" ? 26 : 22}
+          fill={L.belly}
           style={fill}
           animate={{ scale: [1, 1.05, 1] }}
           transition={{ duration: breath, repeat: Infinity, ease: "easeInOut" }}
         />
-        {/* ears with the occasional twitch */}
-        {[38, 82].map((x, i) => (
-          <g key={x} className={i ? "otti-ear-r" : "otti-ear-l"} style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
-            <circle cx={x} cy="24" r="6.5" fill={FUR} />
-            <circle cx={x} cy="24.5" r="3.2" fill="#E8B4A0" />
-          </g>
-        ))}
+        {/* ears (with the occasional twitch) or gill fronds */}
+        <SpeciesBackHead species={species} L={L} />
         {/* head */}
-        <circle cx="60" cy="42" r="26" fill={FUR} />
-        <ellipse cx="60" cy="49" rx="20" ry="15" fill={CREAM} />
-        <ellipse cx="60" cy="31" rx="10" ry="5" fill="#9C6B4A" opacity="0.5" />
-        <Eyes mood={mood} look={look} joy={joy || drinking} />
+        <circle cx="60" cy="42" r="26" fill={L.fur} />
+        <SpeciesFace species={species} L={L} />
+        <Eyes mood={mood} look={look} joy={joy || drinking} big={species === "axolotl"} />
+        {/* capybara's half-closed zen lids */}
+        {zen && (
+          <g fill={L.fur}>
+            <path d="M45.5 42.4 A5.5 5.5 0 0 1 56.5 42.4 Z" />
+            <path d="M63.5 42.4 A5.5 5.5 0 0 1 74.5 42.4 Z" />
+          </g>
+        )}
         {/* cheeks */}
-        <ellipse cx="44" cy="52" rx="4.5" ry="2.8" fill="#F08A7E" opacity={beaming ? 0.75 : 0.35} />
-        <ellipse cx="76" cy="52" rx="4.5" ry="2.8" fill="#F08A7E" opacity={beaming ? 0.75 : 0.35} />
-        {/* nose + mouth */}
-        <ellipse cx="60" cy="49" rx="4.6" ry="3.2" fill={INK} />
-        <ellipse cx="58.8" cy="48" rx="1.3" ry="0.8" fill="#fff" opacity="0.6" />
-        {mood === "overcaffeinated" && !beaming ? (
+        <ellipse cx="44" cy="52" rx="4.5" ry="2.8" fill="#F08A7E" opacity={beaming || rosy ? 0.75 : 0.35} />
+        <ellipse cx="76" cy="52" rx="4.5" ry="2.8" fill="#F08A7E" opacity={beaming || rosy ? 0.75 : 0.35} />
+        {/* mouth */}
+        {species === "axolotl" && !beaming && mood !== "thirsty" && mood !== "overcaffeinated" ? (
+          <path d="M47 54 Q60 63 73 54" stroke="#9B3A55" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        ) : mood === "overcaffeinated" && !beaming ? (
           <path d="M55 56 q2.5 -2 5 0 q2.5 2 5 0" stroke={INK} strokeWidth="1.5" fill="none" strokeLinecap="round" />
         ) : beaming || mood === "zoomies" ? (
           <path d="M54 54 Q60 62.5 66 54 Z" fill="#B4374A" stroke={INK} strokeWidth="1" />
@@ -319,7 +498,7 @@ export function OttiSvg({
           <path d="M56 54 Q58 56.5 60 54 Q62 56.5 64 54" stroke={INK} strokeWidth="1.5" fill="none" strokeLinecap="round" />
         )}
         {/* whiskers, gently wiggling */}
-        <g stroke="#FFF7ED" strokeWidth="0.9" opacity="0.9" strokeLinecap="round">
+        {L.whisker && <g stroke={L.whisker} strokeWidth="0.9" opacity="0.9" strokeLinecap="round">
           <motion.path
             d="M42 50 L32 48 M42 53 L32 54"
             style={{ transformBox: "fill-box", transformOrigin: "100% 50%" }}
@@ -332,7 +511,7 @@ export function OttiSvg({
             animate={{ rotate: [5, -5, 5] }}
             transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
           />
-        </g>
+        </g>}
         {holdingMug && <Mug />}
         {drinking && <SipCup />}
         {/* paws */}
@@ -340,8 +519,14 @@ export function OttiSvg({
           const pm = pawMotion(i);
           const paw = (
             <motion.g style={fill} animate={pm.animate} transition={pm.transition}>
-              <ellipse cx={cx} cy={cy} rx="6" ry="5" fill={FUR_DARK} />
-              <ellipse cx={cx} cy={cy + 1.4} rx="3" ry="1.8" fill="#C99A72" opacity="0.55" />
+              {L.flipper ? (
+                <ellipse cx={cx} cy={cy} rx="4.6" ry="7.5" fill={L.dark} transform={`rotate(${i ? -25 : 25} ${cx} ${cy})`} />
+              ) : (
+                <>
+                  <ellipse cx={cx} cy={cy} rx="6" ry="5" fill={L.dark} />
+                  <ellipse cx={cx} cy={cy + 1.4} rx="3" ry="1.8" fill={L.belly} opacity="0.55" />
+                </>
+              )}
             </motion.g>
           );
           if (!idlePaws) return <g key={`${i}-${cx}-${cy}`}>{paw}</g>;
@@ -353,6 +538,12 @@ export function OttiSvg({
             </g>
           );
         })}
+        {/* Capi's signature tangerine, lifted above any hat */}
+        {species === "capybara" && (
+          <g className="habitat-bob" style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
+            <Citrus x={60} y={headAccessory === "none" || headAccessory === "sunglasses" ? 12 : -3} />
+          </g>
+        )}
         <Accessory id={headAccessory} layer="head" />
         <Accessory id={accessory} layer="body" />
         {mood === "overcaffeinated" && <path d="M85 30 q3 5 0 8 q-3 -3 0 -8Z" fill="#7FCBD6" />}
@@ -362,20 +553,32 @@ export function OttiSvg({
 }
 
 /** Tiny round avatar for the Dynamic Island, Lock Screen and widget. */
-export function OttiAvatar({ mood, accessory, size = 24, ring }: { mood: OttiDisplayMood; accessory: AccessoryId; size?: number; ring?: string }) {
+export function OttiAvatar({
+  mood,
+  accessory,
+  size = 24,
+  ring,
+  species,
+}: {
+  mood: OttiDisplayMood;
+  accessory: AccessoryId;
+  size?: number;
+  ring?: string;
+  species?: CompanionSpecies;
+}) {
   return (
     <span
       className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-b from-[#D8EEF1] to-[#7FCBD6]"
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 1.5px ${ring}` : undefined }}
     >
       <MotionConfig reducedMotion="user">
-        <OttiSvg mood={mood} accessory={accessory} size={size * 1.15} crop />
+        <OttiSvg mood={mood} accessory={accessory} size={size * 1.15} crop species={species} />
       </MotionConfig>
     </span>
   );
 }
 
-/* ---------------- Aquarium: a sunlit coastal cove ---------------- */
+/* ---------------- V8 Aquarium: 5 living habitats ---------------- */
 
 const BUBBLES = Array.from({ length: 12 }, (_, i) => ({ left: (i * 37) % 95, size: 4 + ((i * 7) % 9), delay: (i * 0.73) % 6, dur: 5 + ((i * 3) % 5) }));
 const CAUSTICS = [
@@ -385,14 +588,107 @@ const CAUSTICS = [
   { top: "55%", left: "66%", w: 76, delay: 0.9 },
   { top: "68%", left: "36%", w: 54, delay: 2.4 },
 ];
-const KELP = [
-  { x: "5%", h: 70, c: "#3E9A6E", d: 3.4 },
-  { x: "11%", h: 48, c: "#5FB386", d: 4.2 },
-  { x: "83%", h: 62, c: "#3E9A6E", d: 3.8 },
-  { x: "90%", h: 86, c: "#2E7D5B", d: 4.6 },
-];
+const STARS = Array.from({ length: 16 }, (_, i) => ({ left: (i * 41 + 7) % 96, top: 3 + ((i * 23) % 36), size: 2 + (i % 3), delay: (i * 0.37) % 2.6 }));
 
-function Fish({ body, fin, stripe, top, dur, delay, size }: { body: string; fin: string; stripe?: string; top: string; dur: number; delay: number; size: number }) {
+type FishSpec = { body: string; fin: string; stripe?: string; top: string; dur: number; delay: number; size: number };
+type KelpSpec = { x: string; h: number; c: string; d: number };
+type HabitatTheme = {
+  sky: string;
+  water: string;
+  wave: [string, string];
+  /** Translucent foreground water drawn OVER the pet, so a dive genuinely submerges it. */
+  over: string;
+  surface: string;
+  sand: [string, string];
+  fish: FishSpec[];
+  kelp: KelpSpec[];
+  sun?: string;
+  caustics: boolean;
+};
+
+const HABITAT_THEME: Record<HabitatId, HabitatTheme> = {
+  sunlit_cove: {
+    sky: "linear-gradient(180deg, #EEF7F8 0%, #D8EEF1 100%)",
+    water: "linear-gradient(180deg, rgba(86,194,209,0.82) 0%, rgba(42,163,181,0.88) 55%, rgba(30,138,153,0.95) 100%)",
+    wave: ["rgba(86,194,209,0.55)", "rgba(140,216,226,0.95)"],
+    over: "linear-gradient(180deg, rgba(120,208,220,0.42) 0%, rgba(42,163,181,0.5) 100%)",
+    surface: "rgba(170,228,236,0.75)",
+    sand: ["#E8D5B7", "#DCC6A2"],
+    fish: [
+      { body: "#F08A4B", fin: "#E06F35", stripe: "#FFFDF9", top: "22%", dur: 11, delay: 0, size: 30 },
+      { body: "#F5C842", fin: "#E5A92F", top: "50%", dur: 14, delay: -7, size: 24 },
+    ],
+    kelp: [
+      { x: "5%", h: 70, c: "#3E9A6E", d: 3.4 },
+      { x: "11%", h: 48, c: "#5FB386", d: 4.2 },
+      { x: "83%", h: 62, c: "#3E9A6E", d: 3.8 },
+      { x: "90%", h: 86, c: "#2E7D5B", d: 4.6 },
+    ],
+    sun: "#FFF1C9",
+    caustics: true,
+  },
+  onsen_bamboo: {
+    sky: "repeating-linear-gradient(90deg, rgba(120,84,48,0.08) 0 2px, transparent 2px 22px), linear-gradient(180deg, #EBDDC4 0%, #D8C19B 100%)",
+    water: "linear-gradient(180deg, rgba(132,204,178,0.86) 0%, rgba(84,168,144,0.9) 60%, rgba(56,132,114,0.95) 100%)",
+    wave: ["rgba(140,206,182,0.55)", "rgba(184,230,210,0.95)"],
+    over: "linear-gradient(180deg, rgba(150,214,190,0.44) 0%, rgba(70,150,128,0.5) 100%)",
+    surface: "rgba(200,238,222,0.75)",
+    sand: ["#6F736D", "#545A55"],
+    fish: [],
+    kelp: [],
+    caustics: true,
+  },
+  coral_reef: {
+    sky: "linear-gradient(180deg, #E6F8FF 0%, #B7E8F8 100%)",
+    water: "linear-gradient(180deg, rgba(38,204,214,0.86) 0%, rgba(26,146,204,0.9) 55%, rgba(22,98,178,0.96) 100%)",
+    wave: ["rgba(60,210,222,0.55)", "rgba(150,236,240,0.95)"],
+    over: "linear-gradient(180deg, rgba(80,214,226,0.4) 0%, rgba(26,120,196,0.5) 100%)",
+    surface: "rgba(170,240,244,0.75)",
+    sand: ["#F4E4C3", "#EAD1A4"],
+    fish: [
+      { body: "#2E6FE0", fin: "#F5C842", top: "24%", dur: 10, delay: -2, size: 30 },
+      { body: "#F08A4B", fin: "#E06F35", stripe: "#FFFDF9", top: "52%", dur: 13, delay: -8, size: 24 },
+      { body: "#F5C842", fin: "#E5A92F", top: "38%", dur: 16, delay: -11, size: 20 },
+    ],
+    kelp: [],
+    sun: "#FFF3B8",
+    caustics: true,
+  },
+  koi_pond: {
+    sky: "linear-gradient(180deg, #EFF6E7 0%, #D2E8D1 100%)",
+    water: "linear-gradient(180deg, rgba(76,182,154,0.86) 0%, rgba(42,140,122,0.9) 55%, rgba(26,104,92,0.96) 100%)",
+    wave: ["rgba(90,190,160,0.55)", "rgba(160,222,200,0.95)"],
+    over: "linear-gradient(180deg, rgba(110,196,170,0.42) 0%, rgba(30,110,96,0.5) 100%)",
+    surface: "rgba(184,230,212,0.75)",
+    sand: ["#8D9070", "#6F7559"],
+    fish: [
+      { body: "#FFF6EE", fin: "#F4A26B", stripe: "#F07A3A", top: "30%", dur: 15, delay: 0, size: 38 },
+      { body: "#F07A3A", fin: "#FFE3CC", stripe: "#FFF6EE", top: "56%", dur: 18, delay: -9, size: 32 },
+    ],
+    kelp: [
+      { x: "6%", h: 56, c: "#6E9F4A", d: 4.4 },
+      { x: "88%", h: 66, c: "#4F8A3C", d: 4.8 },
+    ],
+    sun: "#FFF6D8",
+    caustics: true,
+  },
+  aurora_lagoon: {
+    sky: "linear-gradient(180deg, #161A40 0%, #272A63 60%, #3B3780 100%)",
+    water: "linear-gradient(180deg, rgba(64,116,196,0.86) 0%, rgba(38,72,152,0.92) 55%, rgba(22,40,100,0.97) 100%)",
+    wave: ["rgba(80,130,210,0.55)", "rgba(150,190,240,0.9)"],
+    over: "linear-gradient(180deg, rgba(90,140,220,0.36) 0%, rgba(24,44,110,0.5) 100%)",
+    surface: "rgba(170,200,250,0.6)",
+    sand: ["#3B4270", "#2B305C"],
+    fish: [{ body: "#A8E6F0", fin: "#C6B8FF", top: "34%", dur: 16, delay: -4, size: 24 }],
+    kelp: [
+      { x: "7%", h: 58, c: "#3CC9B4", d: 4.2 },
+      { x: "86%", h: 72, c: "#9B7CF0", d: 4.8 },
+    ],
+    caustics: false,
+  },
+};
+
+function Fish({ body, fin, stripe, top, dur, delay, size }: FishSpec) {
   return (
     // Full-width lane slides across the tank (otti-fish-a); the fish turns and bobs inside it (otti-fish-b).
     <div
@@ -422,10 +718,62 @@ function Fish({ body, fin, stripe, top, dur, delay, size }: { body: string; fin:
   );
 }
 
-function Seabed() {
+/** Sky-side scenery behind the water. */
+function Backdrop({ habitat }: { habitat: HabitatId }) {
+  const th = HABITAT_THEME[habitat];
+  if (habitat === "aurora_lagoon")
+    return (
+      <>
+        <div className="habitat-aurora pointer-events-none absolute -left-[10%] top-[6%] h-10 w-[120%] rounded-full bg-gradient-to-r from-transparent via-[#5EEAD4]/60 to-transparent blur-xl" />
+        <div
+          className="habitat-aurora pointer-events-none absolute -left-[10%] top-[16%] h-8 w-[120%] rounded-full bg-gradient-to-r from-transparent via-[#A78BFA]/55 to-transparent blur-xl"
+          style={{ animationDelay: "-4s", animationDuration: "11s" }}
+        />
+        <div className="pointer-events-none absolute right-6 top-14 h-8 w-8 rounded-full bg-[#FFF7D6] shadow-[0_0_24px_8px_rgba(255,247,214,0.35)]" />
+        {STARS.map((s, i) => (
+          <span
+            key={i}
+            className="habitat-twinkle pointer-events-none absolute rounded-full bg-white"
+            style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s` }}
+          />
+        ))}
+      </>
+    );
+  if (habitat === "onsen_bamboo")
+    return (
+      <>
+        {[
+          { left: "2%", w: 12, c: "#7FA35A" },
+          { left: "9%", w: 9, c: "#93B86C" },
+          { left: "88%", w: 12, c: "#7FA35A" },
+          { left: "95%", w: 8, c: "#93B86C" },
+        ].map((b) => (
+          <div
+            key={b.left}
+            className="pointer-events-none absolute inset-y-0"
+            style={{
+              left: b.left,
+              width: b.w,
+              background: `repeating-linear-gradient(180deg, ${b.c} 0 46px, #5E7F3E 46px 49px)`,
+              borderRadius: 4,
+            }}
+          />
+        ))}
+        <div className="pointer-events-none absolute -top-10 left-1/3 h-32 w-32 rounded-full bg-[#FFE2B0] opacity-60 blur-2xl" />
+      </>
+    );
   return (
     <>
-      {KELP.map((k, i) => (
+      {th.sun && <div className="pointer-events-none absolute -top-12 right-4 h-36 w-36 rounded-full opacity-80 blur-2xl" style={{ background: th.sun }} />}
+      <div className="pointer-events-none absolute -left-10 top-0 h-full w-24 rotate-12 bg-gradient-to-r from-white/0 via-white/40 to-white/0" />
+    </>
+  );
+}
+
+function Kelp({ list }: { list: KelpSpec[] }) {
+  return (
+    <>
+      {list.map((k, i) => (
         <svg
           key={k.x}
           className="otti-kelp pointer-events-none absolute bottom-3"
@@ -439,24 +787,221 @@ function Seabed() {
           <path d={`M12 ${k.h} C 18 ${k.h * 0.78}, 6 ${k.h * 0.55}, 15 ${k.h * 0.3}`} stroke={k.c} strokeOpacity="0.7" strokeWidth="3" fill="none" strokeLinecap="round" />
         </svg>
       ))}
-      <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-9 w-full" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 14 Q 25 6 50 12 T 100 11 T 150 13 T 200 9 V36 H0Z" fill="#E8D5B7" />
-        <path d="M0 24 Q 40 18 80 23 T 160 22 T 200 20 V36 H0Z" fill="#DCC6A2" />
-      </svg>
-      <svg className="pointer-events-none absolute bottom-1 left-[22%] h-5 w-14" viewBox="0 0 56 20" aria-hidden>
-        <ellipse cx="10" cy="14" rx="8" ry="5" fill="#B9A78B" />
-        <ellipse cx="22" cy="15" rx="5" ry="3.6" fill="#CDBFA6" />
-        <path d="M38 16 Q44 4 50 16 Z" fill="#F6CDBE" stroke="#E0A08C" strokeWidth="0.8" />
-        {[40, 42.5, 45, 47.5].map((x) => (
-          <line key={x} x1="44" y1="16" x2={x} y2="9" stroke="#E0A08C" strokeWidth="0.6" />
-        ))}
-      </svg>
-      <svg className="pointer-events-none absolute bottom-1.5 left-[64%] h-5 w-14" viewBox="0 0 56 20" aria-hidden>
-        <ellipse cx="14" cy="15" rx="9" ry="4.6" fill="#C9B79C" />
-        <path d="M34 17 l3 -9 l3 9 l-7 -5.5 h8 z" fill="#F2A65A" />
-        <ellipse cx="48" cy="16" rx="4" ry="3" fill="#B9A78B" />
-      </svg>
     </>
+  );
+}
+
+function SeaFan({ left, color, h }: { left: string; color: string; h: number }) {
+  return (
+    <svg className="otti-kelp pointer-events-none absolute bottom-3" style={{ left, animationDuration: "5s" }} width={h} height={h} viewBox="0 0 40 40" aria-hidden>
+      <g stroke={color} strokeWidth="2.4" fill="none" strokeLinecap="round">
+        <path d="M20 40 V22 M20 26 L10 14 M20 24 L30 12 M10 14 L6 6 M10 14 L14 5 M30 12 L26 4 M30 12 L35 6 M20 22 L20 8" />
+      </g>
+      {[[6, 6], [14, 5], [26, 4], [35, 6], [20, 8]].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="2.2" fill={color} />
+      ))}
+    </svg>
+  );
+}
+
+function Anemone({ left, color }: { left: string; color: string }) {
+  return (
+    <svg className="pointer-events-none absolute bottom-2" style={{ left }} width="30" height="22" viewBox="0 0 30 22" aria-hidden>
+      {[-4, -2, 0, 2, 4].map((k) => (
+        <motion.path
+          key={k}
+          d={`M15 21 Q${15 + k * 2} 12 ${15 + k * 3.2} 4`}
+          stroke={color}
+          strokeWidth="2.6"
+          fill="none"
+          strokeLinecap="round"
+          style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
+          animate={{ rotate: [-8, 8] }}
+          transition={{ duration: 1.8 + Math.abs(k) * 0.2, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
+        />
+      ))}
+      <ellipse cx="15" cy="20" rx="8" ry="3" fill="#B3364A" />
+    </svg>
+  );
+}
+
+function Seabed({ habitat }: { habitat: HabitatId }) {
+  const th = HABITAT_THEME[habitat];
+  return (
+    <>
+      <Kelp list={th.kelp} />
+      {habitat === "coral_reef" && (
+        <>
+          <SeaFan left="3%" color="#F2779A" h={52} />
+          <SeaFan left="80%" color="#FF8E6B" h={60} />
+          <Anemone left="18%" color="#FF9DB5" />
+          <Anemone left="66%" color="#F9C74F" />
+        </>
+      )}
+      <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-9 w-full" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 14 Q 25 6 50 12 T 100 11 T 150 13 T 200 9 V36 H0Z" fill={th.sand[0]} />
+        <path d="M0 24 Q 40 18 80 23 T 160 22 T 200 20 V36 H0Z" fill={th.sand[1]} />
+      </svg>
+      {habitat === "onsen_bamboo" || habitat === "koi_pond" ? (
+        <svg className="pointer-events-none absolute bottom-0.5 left-[14%] h-6 w-[72%]" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden>
+          {[[12, 16, 14], [40, 18, 10], [80, 15, 16], [124, 18, 11], [162, 16, 15], [188, 19, 8]].map(([x, y, r]) => (
+            <ellipse key={x} cx={x} cy={y} rx={r} ry={r * 0.55} fill={habitat === "onsen_bamboo" ? "#3E4340" : "#A3A58A"} opacity="0.9" />
+          ))}
+        </svg>
+      ) : habitat === "sunlit_cove" ? (
+        <>
+          <svg className="pointer-events-none absolute bottom-1 left-[22%] h-5 w-14" viewBox="0 0 56 20" aria-hidden>
+            <ellipse cx="10" cy="14" rx="8" ry="5" fill="#B9A78B" />
+            <ellipse cx="22" cy="15" rx="5" ry="3.6" fill="#CDBFA6" />
+            <path d="M38 16 Q44 4 50 16 Z" fill="#F6CDBE" stroke="#E0A08C" strokeWidth="0.8" />
+            {[40, 42.5, 45, 47.5].map((x) => (
+              <line key={x} x1="44" y1="16" x2={x} y2="9" stroke="#E0A08C" strokeWidth="0.6" />
+            ))}
+          </svg>
+          <svg className="pointer-events-none absolute bottom-1.5 left-[64%] h-5 w-14" viewBox="0 0 56 20" aria-hidden>
+            <ellipse cx="14" cy="15" rx="9" ry="4.6" fill="#C9B79C" />
+            <path d="M34 17 l3 -9 l3 9 l-7 -5.5 h8 z" fill="#F2A65A" />
+            <ellipse cx="48" cy="16" rx="4" ry="3" fill="#B9A78B" />
+          </svg>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** Things floating ON the surface (drawn in the foreground water layer). */
+function SurfaceFloats({ habitat }: { habitat: HabitatId }) {
+  if (habitat === "onsen_bamboo")
+    return (
+      <>
+        {[{ left: "12%", d: 0 }, { left: "78%", d: -1.4 }].map((y) => (
+          <svg key={y.left} className="habitat-bob absolute -top-3" style={{ left: y.left, animationDelay: `${y.d}s` }} width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+            <Citrus x={11} y={13} r={7} />
+          </svg>
+        ))}
+        {[22, 48, 70].map((left, i) => (
+          <span
+            key={left}
+            className="habitat-steam absolute -top-6 h-8 w-6 rounded-full bg-white/70 blur-md"
+            style={{ left: `${left}%`, animationDelay: `${-i * 1.6}s` }}
+          />
+        ))}
+      </>
+    );
+  if (habitat === "koi_pond")
+    return (
+      <>
+        {[{ left: "6%", r: 10, d: 0 }, { left: "70%", r: 12, d: -1.2 }, { left: "84%", r: 8, d: -2 }].map((p) => (
+          <svg key={p.left} className="habitat-bob absolute -top-2" style={{ left: p.left, animationDelay: `${p.d}s` }} width={p.r * 2.4} height={p.r} viewBox="0 0 24 10" aria-hidden>
+            <path d="M12 5 L22 2 A11 4.6 0 1 1 22 8 Z" fill="#4E9A3F" />
+            <path d="M12 5 L21 5" stroke="#2E6B2A" strokeWidth="0.6" />
+          </svg>
+        ))}
+        <svg className="habitat-bob absolute -top-5 left-[18%]" style={{ animationDelay: "-0.6s" }} width="24" height="18" viewBox="0 0 24 18" aria-hidden>
+          <ellipse cx="12" cy="15" rx="11" ry="3" fill="#4E9A3F" />
+          {[-40, -15, 15, 40, 0].map((a) => (
+            <ellipse key={a} cx="12" cy="7" rx="3.2" ry="7" fill={a === 0 ? "#F9A8C4" : "#F4BDD2"} stroke="#E07FA3" strokeWidth="0.5" transform={`rotate(${a} 12 14)`} />
+          ))}
+          <circle cx="12" cy="11" r="1.8" fill="#F7D774" />
+        </svg>
+      </>
+    );
+  return null;
+}
+
+/**
+ * The whole tank minus the pet: sky, water body, wildlife, seabed, then `children`
+ * (the pet) and finally a translucent foreground water layer drawn OVER the pet.
+ */
+function TankScene({ habitat, level, children }: { habitat: HabitatId; level: number; children?: React.ReactNode }) {
+  const th = HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove;
+  const glow = habitat === "aurora_lagoon";
+  const spring = { type: "spring", stiffness: 35, damping: 14 } as const;
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-0" style={{ background: th.sky }} />
+      <Backdrop habitat={habitat} />
+      <motion.div className="absolute inset-x-0 bottom-0" initial={false} animate={{ height: `${level}%` }} transition={spring} style={{ background: th.water }}>
+        {[
+          { cls: "animate-wave-slow", c: th.wave[0], top: -12 },
+          { cls: "animate-wave", c: th.wave[1], top: -8 },
+        ].map((w) => (
+          <svg key={w.cls} className={`${w.cls} absolute left-0 h-4 w-[200%]`} style={{ top: w.top }} viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden>
+            <path d="M0 8 Q 12.5 0 25 8 T 50 8 T 75 8 T 100 8 T 125 8 T 150 8 T 175 8 T 200 8 V16 H0Z" fill={w.c} />
+          </svg>
+        ))}
+        {th.caustics && (
+          <>
+            <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(100deg,transparent_0_44px,rgb(255_255_255/0.07)_44px_64px)]" />
+            {CAUSTICS.map((c) => (
+              <span
+                key={c.left + c.top}
+                className="caustic pointer-events-none absolute h-[3px] rounded-full bg-white/50 blur-[0.5px]"
+                style={{ top: c.top, left: c.left, width: c.w, animationDelay: `${c.delay}s` }}
+              />
+            ))}
+          </>
+        )}
+        {th.fish.map((f) => (
+          <Fish key={f.top} {...f} />
+        ))}
+        {BUBBLES.map((b, i) =>
+          glow ? (
+            <span
+              key={i}
+              className="habitat-glow pointer-events-none absolute bottom-0 rounded-full"
+              style={{
+                left: `${b.left}%`,
+                width: b.size - 1,
+                height: b.size - 1,
+                animationDelay: `${-b.delay}s`,
+                background: i % 2 ? "#7CF5E3" : "#C4B5FD",
+                boxShadow: `0 0 8px 2px ${i % 2 ? "rgba(124,245,227,0.7)" : "rgba(196,181,253,0.7)"}`,
+              }}
+            />
+          ) : (
+            <span
+              key={i}
+              className="otti-bubble pointer-events-none absolute bottom-0 rounded-full border border-white/80 bg-white/30"
+              style={{ left: `${b.left}%`, width: b.size, height: b.size, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s` }}
+            />
+          ),
+        )}
+      </motion.div>
+      <Seabed habitat={habitat} />
+      {children}
+      {/* foreground water surface: the pet submerges UNDER this when it dives */}
+      <motion.div
+        className="pointer-events-none absolute inset-x-0 bottom-0"
+        initial={false}
+        animate={{ height: `${level}%` }}
+        transition={spring}
+        style={{ background: th.over }}
+      >
+        <svg className="animate-wave absolute left-0 -top-[5px] h-3 w-[200%]" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 6 Q 12.5 0 25 6 T 50 6 T 75 6 T 100 6 T 125 6 T 150 6 T 175 6 T 200 6 V12 H0Z" fill={th.surface} />
+        </svg>
+        <SurfaceFloats habitat={habitat} />
+      </motion.div>
+    </>
+  );
+}
+
+/** Static-size scene card for the shop: the habitat with an optional pet bobbing at its surface. */
+export function HabitatPreview({ habitat, height = 92, species }: { habitat: HabitatId; height?: number; species?: CompanionSpecies }) {
+  const size = Math.round(height * 0.62);
+  return (
+    <div className="relative w-full overflow-hidden rounded-2xl" style={{ height }} aria-hidden>
+      <TankScene habitat={habitat} level={52}>
+        {species && (
+          <div className="absolute left-1/2 -translate-x-1/2" style={{ bottom: `calc(52% - ${size * 0.5}px)` }}>
+            <div className="otti-float">
+              <OttiSvg mood="chill" species={species} size={size} />
+            </div>
+          </div>
+        )}
+      </TankScene>
+    </div>
   );
 }
 
@@ -547,13 +1092,14 @@ const REACTION: Record<OttiAction | "drink", TargetAndTransition> = {
   drink: { rotate: [0, -7, -7, -3, -7, 0], y: [0, -6, -6, -4, -6, 0] },
   pet: { y: [0, -30, 0, -12, 0], scale: [1, 1.1, 0.95, 1.04, 1] },
   wave: { rotate: [0, -12, 10, -12, 10, 0], y: [0, -6, -4, -6, -4, 0] },
-  splash: { rotate: [0, 0, 360, 360], y: [0, -26, 22, 0], scale: [1, 1.05, 0.95, 1] },
+  // Dramatic deep dive: tuck nose, plunge well under the surface, then breach.
+  splash: { rotate: [0, 30, 12, -18, 0], y: [0, 58, 64, -28, 0], scale: [1, 0.94, 0.94, 1.06, 1] },
 };
 const ACTION_ICON: Record<OttiAction, string> = { pet: "🤲", wave: "👋", splash: "🌊" };
 const ACTION_LABEL: Record<OttiAction, { vi: string; en: string }> = {
   pet: { vi: "Vuốt ve", en: "Pet" },
   wave: { vi: "Vẫy chào", en: "Wave" },
-  splash: { vi: "Lặn sóng", en: "Splash" },
+  splash: { vi: "Lặn sâu", en: "Dive" },
 };
 const ACTION_LINES: Record<"wave" | "splash", { vi: string[]; en: string[] }> = {
   wave: {
@@ -561,8 +1107,8 @@ const ACTION_LINES: Record<"wave" | "splash", { vi: string[]; en: string[] }> = 
     en: ["Hi there! 👋 Had some water yet?", "Hello friend! Otti missed you 💛", "Hey hey! Let's keep the flow today 🌊"],
   },
   splash: {
-    vi: ["Ùm! Lộn một vòng mát rượi 🌊", "Bùm bùm! Otti lặn giỏi chưa? 💦"],
-    en: ["Splash! One cool somersault 🌊", "Ta-da! Nice dive, right? 💦"],
+    vi: ["Ùm! Lặn sâu rồi trồi lên nè 🌊", "Bùm! Otti lặn giỏi chưa? 💦"],
+    en: ["Sploosh! Deep dive and back up 🌊", "Ta-da! Nice dive, right? 💦"],
   },
 };
 
@@ -581,6 +1127,8 @@ export function OttiAquarium({
   height = 300,
   justDrankKey,
   actions = true,
+  species = "sea_otter",
+  habitat = "sunlit_cove",
 }: {
   mood: OttiDisplayMood;
   accessory: AccessoryId;
@@ -589,14 +1137,19 @@ export function OttiAquarium({
   height?: number;
   /** Increment after each logged drink to play the drinking celebration. */
   justDrankKey?: number;
-  /** Show the Pet / Wave / Splash buttons under the tank. */
+  /** Show the Pet / Wave / Dive buttons under the tank. */
   actions?: boolean;
+  species?: CompanionSpecies;
+  habitat?: HabitatId;
 }) {
   const { t, lang } = useLanguage();
-  const level = Math.max(16, Math.min(68, waterPct * 0.68));
   const ottiSize = Math.round(height * 0.44);
-  // Float at the surface, but never so high that Otti's head (or hat) reaches the speech bubble.
-  const anchor = Math.min(level, ((height - 86 - ottiSize * 0.45) / height) * 100);
+  // The surface never rises so high that a bobbing head (or hat) reaches the speech bubble.
+  const level = clamp(waterPct * 0.68, 16, Math.min(68, ((height - 86 - ottiSize * 0.5) / height) * 100));
+  // Shallow water: sit on the sandy shore instead of hovering over a puddle.
+  const shore = waterPct < 20;
+  const diving = !shore && mood !== "resting";
+  const name = speciesName(species);
   const [poke, setPoke] = useState(0);
   const [act, setAct] = useState<OttiAction | null>(null);
   const [pokeLine, setPokeLine] = useState<string | null>(null);
@@ -625,8 +1178,10 @@ export function OttiAquarium({
   };
   const onPointerLeave = () => {
     lookX.set(0);
-    lookY.set(0);
+    lookY.set(shore ? -1.3 : 0);
   };
+  // On the shore the pet keeps peeking up, hoping for water.
+  useEffect(() => lookY.set(shore ? -1.3 : 0), [shore, lookY]);
 
   const isVi = lang === "vi";
   const play = (kind: OttiAction) => {
@@ -645,9 +1200,11 @@ export function OttiAquarium({
   };
   const pet = () => play("pet");
   const sipLine = lang === "vi" ? "Ực ực… mát quá! Cảm ơn bạn nha 💧" : "Gulp gulp… so refreshing! Thank you 💧";
-  const bubble = drinking
+  const rawBubble = drinking
     ? sipLine
     : pokeLine ?? (lang === "vi" || mood === "resting" || mood === "thirsty" ? t.otti.moodLine[mood] : speech || t.otti.moodLine[mood]);
+  // Lines are written for Otti; let the equipped companion speak as itself.
+  const bubble = name === "Otti" ? rawBubble : rawBubble.replace(/Otti/g, name).replace(/rái cá|otter/gi, SPECIES_INFO[species].kind[isVi ? "vi" : "en"].toLowerCase());
 
   return (
     <div className="w-full">
@@ -655,7 +1212,6 @@ export function OttiAquarium({
         className="relative w-full select-none overflow-hidden rounded-[30px]"
         style={{
           height,
-          background: "linear-gradient(180deg, #EEF7F8 0%, #D8EEF1 100%)",
           boxShadow: "inset 0 0 0 1px #CFE3E6, inset 0 2px 0 rgb(255 255 255 / 0.9), 0 2px 10px rgba(45,35,20,0.04), 0 16px 36px -18px rgba(14,138,157,0.35)",
         }}
         onPointerMove={onPointerMove}
@@ -663,48 +1219,7 @@ export function OttiAquarium({
         role="img"
         aria-label={t.otti.tankAria(t.otti.moods[mood], Math.round(waterPct))}
       >
-        {/* warm sun + glass glare */}
-        <div className="pointer-events-none absolute -top-12 right-4 h-36 w-36 rounded-full bg-[#FFF1C9] opacity-80 blur-2xl" />
-        <div className="pointer-events-none absolute -left-10 top-0 h-full w-24 rotate-12 bg-gradient-to-r from-white/0 via-white/40 to-white/0" />
-
-        {/* water */}
-        <motion.div
-          className="absolute inset-x-0 bottom-0"
-          initial={false}
-          animate={{ height: `${level}%` }}
-          transition={{ type: "spring", stiffness: 35, damping: 14 }}
-          style={{ background: "linear-gradient(180deg, rgba(86,194,209,0.82) 0%, rgba(42,163,181,0.88) 55%, rgba(30,138,153,0.95) 100%)" }}
-        >
-          {[
-            { cls: "animate-wave-slow", c: "rgba(86,194,209,0.55)", top: -12 },
-            { cls: "animate-wave", c: "rgba(140,216,226,0.95)", top: -8 },
-          ].map((w) => (
-            <svg key={w.cls} className={`${w.cls} absolute left-0 h-4 w-[200%]`} style={{ top: w.top }} viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden>
-              <path d="M0 8 Q 12.5 0 25 8 T 50 8 T 75 8 T 100 8 T 125 8 T 150 8 T 175 8 T 200 8 V16 H0Z" fill={w.c} />
-            </svg>
-          ))}
-          {/* sunlit caustics + soft light rays */}
-          <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(100deg,transparent_0_44px,rgb(255_255_255/0.07)_44px_64px)]" />
-          {CAUSTICS.map((c) => (
-            <span
-              key={c.left + c.top}
-              className="caustic pointer-events-none absolute h-[3px] rounded-full bg-white/50 blur-[0.5px]"
-              style={{ top: c.top, left: c.left, width: c.w, animationDelay: `${c.delay}s` }}
-            />
-          ))}
-          <Fish body="#F08A4B" fin="#E06F35" stripe="#FFFDF9" top="22%" dur={11} delay={0} size={30} />
-          <Fish body="#F5C842" fin="#E5A92F" top="50%" dur={14} delay={-7} size={24} />
-          {BUBBLES.map((b, i) => (
-            <span
-              key={i}
-              className="otti-bubble pointer-events-none absolute bottom-0 rounded-full border border-white/80 bg-white/30"
-              style={{ left: `${b.left}%`, width: b.size, height: b.size, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s` }}
-            />
-          ))}
-        </motion.div>
-
-        <Seabed />
-
+        <TankScene habitat={habitat} level={level}>
         {/* Otti at the water surface */}
         <motion.button
           ref={ottiRef}
@@ -714,19 +1229,28 @@ export function OttiAquarium({
           className="absolute left-1/2 cursor-pointer outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-[#0E8A9D]"
           style={{ x: "-50%" }}
           initial={false}
-          animate={{ bottom: `calc(${anchor}% - ${ottiSize * 0.55}px)` }}
+          animate={{ bottom: shore ? "3%" : `calc(${level}% - ${ottiSize * 0.52}px)` }}
           transition={{ type: "spring", stiffness: 35, damping: 14 }}
         >
-          {/* slow swim / drift across the cove */}
-          <div className="otti-swim" style={mood === "resting" ? { animationDuration: "12s" } : undefined}>
+          {/* 11s dive-and-surface cycle (or shore breathing / sleepy float) */}
+          <div className={shore ? "otti-shore" : diving ? "otti-dive-swim" : "otti-float"}>
+            {diving &&
+              [0, 1, 2, 3, 4].map((i) => (
+                <span
+                  key={i}
+                  className="otti-dive-bubble pointer-events-none absolute rounded-full border border-white/90 bg-white/40"
+                  style={{ left: `${44 + (i % 3) * 8}%`, top: `${38 + (i % 2) * 10}%`, width: 5 + (i % 3) * 2, height: 5 + (i % 3) * 2, animationDelay: `${i * 0.18}s` }}
+                />
+              ))}
             <motion.div
               key={`${poke}-${drinking}`}
               animate={drinking ? REACTION.drink : act ? REACTION[act] : undefined}
-              transition={{ duration: drinking ? 2.4 : act === "pet" ? 0.9 : 1.3, ease: "easeInOut" }}
+              transition={{ duration: drinking ? 2.4 : act === "pet" ? 0.9 : act === "splash" ? 1.6 : 1.3, ease: "easeInOut" }}
             >
               <OttiSvg
                 mood={mood}
                 accessory={accessory}
+                species={species}
                 size={ottiSize}
                 look={{ x: lookX, y: lookY }}
                 joy={joy}
@@ -736,6 +1260,7 @@ export function OttiAquarium({
             </motion.div>
           </div>
           <div className="pointer-events-none absolute inset-0">
+            {diving && <span className="otti-breach-ring absolute left-[38%] top-[46%] h-6 w-24 rounded-[50%] border-2 border-white/85" />}
             <MoodFx mood={mood} />
             <AnimatePresence>
               {joy &&
@@ -757,7 +1282,7 @@ export function OttiAquarium({
                     initial={{ opacity: 1, x: 0, y: 0 }}
                     animate={{ opacity: 0, x: d * 22, y: [0, -44 - Math.abs(d) * 8, 14] }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 1.1, delay: 0.45 + Math.abs(d) * 0.04, ease: "easeOut" }}
+                    transition={{ duration: 1.1, delay: 1.05 + Math.abs(d) * 0.04, ease: "easeOut" }}
                   />
                 ))}
               {act === "splash" &&
@@ -811,6 +1336,7 @@ export function OttiAquarium({
             </AnimatePresence>
           </div>
         </motion.button>
+        </TankScene>
 
         {/* speech bubble + mood pill */}
         <div className="pointer-events-none absolute inset-x-3.5 top-3.5 flex items-start justify-between gap-2">
@@ -827,7 +1353,7 @@ export function OttiAquarium({
             </motion.div>
           </AnimatePresence>
           <span className="shrink-0 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-[#0B6D7C] ring-1 ring-[#CFE3E6]">
-            {t.otti.moods[mood]}
+            {name} · {t.otti.moods[mood]}
           </span>
         </div>
       </div>
@@ -865,12 +1391,15 @@ export function ShellWardrobe({
   companion,
   busy,
   guest = false,
+  banner = true,
   onAction,
 }: {
   companion: CompanionViewModel;
   busy: boolean;
   /** Guests can browse; Unlock/Equip still calls onAction, which opens sign-in. */
   guest?: boolean;
+  /** Hide the guest banner when the Cove Shop already shows one. */
+  banner?: boolean;
   onAction: (action: "unlock" | "equip", id: AccessoryId) => void;
 }) {
   const { t, lang } = useLanguage();
@@ -886,7 +1415,7 @@ export function ShellWardrobe({
   const xpPct = (companion.xp / Math.max(1, companion.nextLevelXp)) * 100;
   return (
     <div className="glass rounded-[26px] p-5">
-      {guest && (
+      {guest && banner && (
         <p className="mb-3 flex items-start gap-2 rounded-2xl bg-terra-soft px-3 py-2.5 text-xs font-medium leading-snug text-terra-ink ring-1 ring-terra/25">
           <Lock size={14} className="mt-px shrink-0" />
           {lang === "vi"
@@ -926,7 +1455,7 @@ export function ShellWardrobe({
               }`}
             >
               <div className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-[#EEF7F8] to-[#BFE5EA]">
-                <OttiSvg mood="chill" accessory={a.id} size={62} crop />
+                <OttiSvg mood="chill" accessory={a.id} species={companion.species} size={62} crop />
               </div>
               <p className="mt-1.5 line-clamp-1 text-[12px] font-medium text-ink">{name}</p>
               {a.equipped ? (

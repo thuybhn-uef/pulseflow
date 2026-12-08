@@ -15,6 +15,19 @@ export type DrinkType =
 
 export type AccessoryId = "none" | "sunglasses" | "headphones" | "bucket_hat" | "leaf_crown" | "boba_float";
 
+// V8 Cove Shop (§7)
+export type CompanionSpecies = "sea_otter" | "capybara" | "axolotl" | "seal" | "penguin";
+export type HabitatId = "sunlit_cove" | "onsen_bamboo" | "coral_reef" | "koi_pond" | "aurora_lagoon";
+export type ShopCategory = "species" | "habitat" | "accessory";
+
+export interface ShopCatalogItem<T extends string = string> {
+  id: T;
+  label: string;
+  costShells: number;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
 export type OttiMood = "chill" | "hydrated" | "zoomies" | "overcaffeinated";
 
 export interface DrinkCatalogItem {
@@ -39,8 +52,14 @@ export interface AccessoryItem {
 }
 
 export interface CompanionViewModel {
-  name: "Otti";
-  species: "sea_otter";
+  name: string;
+  /** V8: defaults to `sea_otter` on older BFFs. */
+  species: CompanionSpecies;
+  unlockedSpecies?: CompanionSpecies[];
+  speciesCatalog?: ShopCatalogItem<CompanionSpecies>[];
+  activeHabitat?: HabitatId;
+  unlockedHabitats?: HabitatId[];
+  habitatCatalog?: ShopCatalogItem<HabitatId>[];
   mood: OttiMood;
   level: number;
   xp: number;
