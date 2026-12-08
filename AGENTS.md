@@ -34,3 +34,10 @@ Tệp này là quy tắc chung bắt buộc cho **mọi AI agent** làm việc t
 ## 4. Quy tắc Review chéo (Cross-Review)
 
 - Khi nhận task review nhánh của AI khác: chỉ kiểm tra lỗi logic, bảo mật, lệch `API_CONTRACT.md`, thiếu edge-case và đề xuất sửa cụ thể (kèm tên file + dòng code). Không tự ý viết lại toàn bộ phong cách code nếu không cần thiết.
+
+## 5. Quy tắc Chia Tệp Nhỏ Dễ Sửa (Modular Repo Hygiene)
+
+- Mỗi tệp chỉ giữ **1 trách nhiệm rõ ràng** (khuyến nghị `≤ 450` dòng/tệp; tham khảo bản đồ module trong `docs/ARCHITECTURE.md` mục 3).
+- Không dồn thêm code mới vào các barrel re-export (`aquarium3d.tsx`, `dream-world.tsx`, `otti.tsx`, `studio.tsx`, `auth.tsx`, `i18n.tsx`); hãy chỉnh trực tiếp đúng tệp con trong `scene3d/`, `dream/`, `companion/`, `studio/`, `auth/`, `lib/i18n/`.
+- Luôn xóa worktree tạm sau khi merge; không commit file rác (`package-lock.json` ở root, `.sqlite`, `.env`, scratch scripts).
+

@@ -60,3 +60,50 @@ flowchart TB
      - `/bff/v1/dashboard` cho màn hình chính `/app`
      - `/bff/v1/live-activity` cho Dynamic Island (Minimal/Compact/Expanded), Lock Screen và Square Widget
    - Các lệnh ghi (`POST /intakes`, `DELETE /intakes/:id`, `POST /eye-breaks/complete`, `PATCH /settings`, `POST /day/reset`) đều trả về **kèm sẵn snapshot `dashboard` và `liveActivity` mới nhất** trong 1 lần gọi (giảm round-trip, đảm bảo UI và Dynamic Island đồng bộ tức thì).
+
+---
+
+## 3. Bản đồ Thư mục & Tệp để Sửa Lỗi Nhanh (Repo Module Map)
+
+Mỗi tệp chỉ đảm nhiệm **1 trách nhiệm duy nhất** (mục tiêu `≤ 450` dòng/tệp) để khi cần sửa lỗi hoặc nâng cấp, chỉ cần mở đúng 1 tệp:
+
+### 3.1. Frontend (`frontend/src/`) — Claude Code phụ trách
+- **Hệ sinh thái 3D Bể nước (`components/scene3d/`):**
+  - `materials.ts` — Hằng số bể, toán học sóng nước, vật liệu `clay`/`gloss`, helper mesh, hệ thống hạt bong bóng/giọt nước/tim.
+  - `pets.ts` — Tạo hình 3D & trang phục riêng cho 5 loài (`sea_otter`, `capybara`, `axolotl`, `seal`, `penguin`) + biến thể bạn đôi (`isMate`).
+  - `accessories.ts` — 6 phụ kiện 3D trong Tủ đồ & logic tự ẩn mũ riêng chống chồng mesh.
+  - `habitats.ts` — 5 hồ nước 3D, cá bơi, bờ cát & cầu gỗ nhảy mini trong bể.
+  - `behaviors.ts` — Hệ thống khớp chuyển tư thế (`poseRig`) & máy trạng thái 6 hành vi sống động (`glide_arc`, `backstroke_float`, `shore_sit`, `dock_jump`, `dive_swoop`, `pair_play`).
+  - `Aquarium3D.tsx` — Component Canvas WebGL bể 3D & điều khiển camera kéo xoay.
+  - `../aquarium3d.tsx` — Barrel re-export giữ tương thích ngược mọi import.
+- **Thế giới ảo 3D Toàn màn hình (`components/dream/`):**
+  - `palettes.ts` — Bảng màu Sáng trong / Hoàng hôn / Đêm sao.
+  - `sky.ts` — Bầu trời 3D, 12 đám mây 360° vẽ mềm (CanvasTexture), mặt trời/trăng + halo, cực quang, đồi đảo mờ chân trời, sao & 25 đom đóm.
+  - `island.ts` — Đảo cát, cầu gỗ nhảy, lồng đèn ấm, tán dừa/chòi tre/tinh thể & waypoints `ShoreSpots`.
+  - `DreamScene.tsx` — Canvas WebGL 360° + camera follow.
+  - `DreamHud.tsx` — HUD nổi tối giản (đồng hồ tập trung, rót `+250ml`, âm thanh, chuyển ngày/đêm, 5 nút hành động, ẩn/hiện HUD).
+  - `../dream-world.tsx` — Vỏ ghép `DreamScene` + `DreamHud`.
+- **Thú cưng 2D, Danh mục & Cửa hàng (`components/companion/` & `components/shop.tsx`):**
+  - `companion/catalog.ts` — Tên, giá vỏ sò, mô tả song ngữ EN/VI của 5 loài, 5 hồ, 5 bạn đôi & 6 phụ kiện.
+  - `companion/PetSvg.tsx` — Đồ họa 2D SVG fallback & thẻ xem nhanh.
+  - `companion/HabitatPreview.tsx` — Khung xem trước hồ nước & Tủ phụ kiện `ShellWardrobe`.
+  - `companion/OttiAquarium.tsx` — Khung bể 3D + 5 nút tương tác 1 chạm + fallback 2D.
+  - `../otti.tsx` — Barrel re-export.
+  - `shop.tsx` — Tab Cửa hàng Vịnh (Thú cưng, Thành đôi, Hồ nước, Phụ kiện).
+- **Không gian làm việc chính (`components/studio/`):**
+  - `StudioHeader.tsx` — Thanh điều hướng trên cùng (Desktop/Mobile) & thanh Tab đáy cho Mobile.
+  - `HeroCards.tsx` — Thẻ Nhịp hôm nay, thanh rót nước nhanh & trình chọn `+ Món khác`.
+  - `LogCards.tsx` — Dòng thời gian tương tác (Wake/Sleep inline), đường cong Caffeine, Đường & Chuỗi 7 ngày.
+  - `Modals.tsx` — Cài đặt (`SettingsDrawer`), Nghỉ mắt 20-20-20 (`EyeBreakModal`) & Thẻ chia sẻ (`ShareCardModal`).
+  - `PulseFlowStudio.tsx` — Component ghép 4 Tab (`Otti`, `Tập trung`, `Nhật ký`, `Cửa hàng`).
+  - `../studio.tsx` — Barrel re-export.
+- **Xác thực (`components/auth/`):**
+  - `OtpVerify.tsx`, `PasswordReset.tsx`, `AuthForm.tsx`, `AuthModal.tsx` (re-export tại `../auth.tsx`).
+- **Đa ngôn ngữ (`lib/i18n/`):**
+  - `vi.ts`, `en.ts`, `index.tsx` (re-export tại `../i18n.tsx`).
+- **Các module độc lập đã gọn:** `desk.tsx`, `progression.tsx`, `phone.tsx`, `landing.tsx`, `ui.tsx`, `lib/bff.ts`, `lib/soundscapes.ts`, `lib/types.ts`.
+
+### 3.2. Backend (`backend/src/`) & Tests (`tests/`) — Codex phụ trách
+- Đã tổ chức gọn theo 4 tầng (`domain/`, `application/`, `infrastructure/`, `bff/`), toàn bộ 42 tệp đều từ `6–214` dòng.
+- Bộ kiểm thử chia rõ 3 tầng: `tests/unit/`, `tests/integration/`, `tests/contract/` (19 file · 445 test).
+
