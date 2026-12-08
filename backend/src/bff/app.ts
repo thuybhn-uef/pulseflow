@@ -14,7 +14,7 @@ import { registerAuthSession } from './auth-session.js';
 import { registerAuthRoutes } from './routes/auth-routes.js';
 import type { Clock, IdGenerator } from '../domain/ports/repositories.js';
 import { DomainValidationError, EntityNotFoundError } from '../domain/entities/models.js';
-import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ResetDay, UpdateSettings } from '../application/use-cases/commands.js';
+import { CompleteEyeBreak, DeleteIntake, LogIntake, ManageCompanionAccessory, ManageCompanionShop, ResetDay, UpdateSettings } from '../application/use-cases/commands.js';
 import { CompleteFocusSession, CreateDailyTask, UpdateDailyTask, DeleteDailyTask } from '../application/use-cases/focus-tasks.js';
 import { GetDashboardData } from '../application/use-cases/get-dashboard-data.js';
 import { BuyStreakFreeze, ClaimDailyQuest, DailyCheckIn } from '../application/use-cases/progression.js';
@@ -140,6 +140,7 @@ export function buildApp(options: AppOptions = {}) {
     deleteIntake: new DeleteIntake(intakes),
     completeEyeBreak: new CompleteEyeBreak(breaks, clock, ids, companion, unitOfWork),
     manageCompanionAccessory: new ManageCompanionAccessory(companion, unitOfWork),
+    manageCompanionShop: new ManageCompanionShop(companion, unitOfWork),
     updateSettings: new UpdateSettings(settings),
     resetDay: new ResetDay(intakes, breaks, unitOfWork, clock, focus, tasks),
     completeFocusSession: new CompleteFocusSession(focus, tasks, clock, ids, companion, unitOfWork),

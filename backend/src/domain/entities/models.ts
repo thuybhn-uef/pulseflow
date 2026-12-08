@@ -90,6 +90,21 @@ export interface DecayPoint {
 }
 
 export type AccessoryId = 'none' | 'sunglasses' | 'headphones' | 'bucket_hat' | 'leaf_crown' | 'boba_float';
+export type CompanionSpecies = 'sea_otter' | 'capybara' | 'axolotl' | 'seal' | 'penguin';
+export type HabitatId = 'sunlit_cove' | 'onsen_bamboo' | 'coral_reef' | 'koi_pond' | 'aurora_lagoon';
+export type ShopCategory = 'species' | 'habitat' | 'accessory';
+export interface ShopCatalogItem<T extends string = string> {
+  id: T;
+  label: string;
+  costShells: number;
+  unlocked: boolean;
+  equipped: boolean;
+}
+export interface CompanionShopAction {
+  category: ShopCategory;
+  action: 'unlock' | 'equip';
+  itemId: string;
+}
 export type OttiMood = 'chill' | 'hydrated' | 'zoomies' | 'overcaffeinated';
 export interface AccessoryItem {
   id: AccessoryId;
@@ -99,6 +114,10 @@ export interface AccessoryItem {
   equipped: boolean;
 }
 export interface CompanionState {
+  activeSpecies: CompanionSpecies;
+  unlockedSpecies: CompanionSpecies[];
+  activeHabitat: HabitatId;
+  unlockedHabitats: HabitatId[];
   shells: number;
   totalEarnedShells: number;
   unlockedAccessories: AccessoryId[];
@@ -107,7 +126,12 @@ export interface CompanionState {
 }
 export interface CompanionViewModel {
   name: 'Otti';
-  species: 'sea_otter';
+  species: CompanionSpecies;
+  unlockedSpecies: CompanionSpecies[];
+  speciesCatalog: ShopCatalogItem<CompanionSpecies>[];
+  activeHabitat: HabitatId;
+  unlockedHabitats: HabitatId[];
+  habitatCatalog: ShopCatalogItem<HabitatId>[];
   mood: OttiMood;
   level: number;
   xp: number;

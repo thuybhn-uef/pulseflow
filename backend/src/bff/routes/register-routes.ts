@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Clock } from '../../domain/ports/repositories.js';
-import type { LogIntake, DeleteIntake, CompleteEyeBreak, UpdateSettings, ResetDay, ManageCompanionAccessory } from '../../application/use-cases/commands.js';
+import type { LogIntake, DeleteIntake, CompleteEyeBreak, UpdateSettings, ResetDay, ManageCompanionAccessory, ManageCompanionShop } from '../../application/use-cases/commands.js';
 import type { GetDashboardData } from '../../application/use-cases/get-dashboard-data.js';
 import type { GetLiveActivityData } from '../../application/use-cases/get-live-activity-data.js';
 import type { CompleteFocusSession, CreateDailyTask, UpdateDailyTask, DeleteDailyTask } from '../../application/use-cases/focus-tasks.js';
@@ -9,7 +9,7 @@ import { completeFocusSessionSchema, createDailyTaskSchema, updateDailyTaskSchem
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
 import { LandingPresenter } from '../presenters/landing-presenter.js';
-import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, manageAccessorySchema, updateSettingsSchema } from '../schemas/requests.js';
+import { completeEyeBreakSchema, intakeIdSchema, logIntakeSchema, manageAccessorySchema, manageCompanionShopSchema, updateSettingsSchema } from '../schemas/requests.js';
 import * as responses from '../schemas/responses.js';
 import { UnauthorizedError } from '../../domain/entities/auth.js';
 import type { BuyStreakFreeze, ClaimDailyQuest, DailyCheckIn } from '../../application/use-cases/progression.js';
@@ -29,6 +29,7 @@ export interface RouteDependencies {
   updateSettings: UpdateSettings;
   resetDay: ResetDay;
   manageCompanionAccessory: ManageCompanionAccessory;
+  manageCompanionShop: ManageCompanionShop;
   completeFocusSession: CompleteFocusSession;
   createDailyTask: CreateDailyTask;
   updateDailyTask: UpdateDailyTask;
@@ -98,6 +99,13 @@ export function registerRoutes(app: FastifyInstance, deps: RouteDependencies): v
     deps.manageCompanionAccessory.execute(id, manageAccessorySchema.parse(request.body));
     const views = snapshots(id);
     return success(responses.manageAccessoryResponseSchema, { companion: views.dashboard.companion, ...views });
+  });
+  app.post('/bff/v1/companion/shop', request => {
+    requireMember(request);
+    const id = userId(request);
+    deps.manageCompanionShop.execute(id, manageCompanionShopSchema.parse(request.body));
+    const views = snapshots(id);
+    return success(responses.manageCompanionShopResponseSchema, { companion: views.dashboard.companion, ...views });
   });
   app.post('/bff/v1/focus/complete', (request, reply) => {
     const id = userId(request);

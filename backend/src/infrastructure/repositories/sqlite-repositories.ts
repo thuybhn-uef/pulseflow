@@ -2,9 +2,18 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { DEFAULT_SETTINGS } from '../../domain/entities/models.js';
 import type { CompanionState, DailyTaskRecord, FocusSessionRecord, DrinkType, EyeBreakSession, IntakeRecord, UserSettings } from '../../domain/entities/models.js';
 import type { ICompanionRepository, IDailyTaskRepository, IFocusSessionRepository, IEyeBreakRepository, IIntakeRepository, ISettingsRepository } from '../../domain/ports/repositories.js';
-import { OttiCompanion } from '../../domain/services/otti-companion.js';
+import { HABITAT_CATALOG, OttiCompanion, SPECIES_CATALOG } from '../../domain/services/otti-companion.js';
 
 type Row = Record<string, SQLOutputValue>;
+
+function shopSelection<T extends string>(active: unknown, encoded: unknown, catalog: readonly { id: T }[], fallback: T): { active: T; unlocked: T[] } {
+  let parsed: unknown;
+  try { parsed = JSON.parse(String(encoded)); } catch { parsed = []; }
+  const validIds = catalog.map(item => item.id);
+  const unlocked = [...new Set([fallback, ...(Array.isArray(parsed)
+    ? parsed.filter((id): id is T => validIds.includes(id)) : [])])];
+  return { active: unlocked.find(id => id === active) ?? fallback, unlocked };
+}
 
 export class SqliteIntakeRepository implements IIntakeRepository {
   constructor(private readonly db: DatabaseSync) {}
@@ -87,12 +96,16 @@ export class SqliteCompanionRepository implements ICompanionRepository {
   get(userId: string): CompanionState {
     const row = this.db.prepare('SELECT * FROM companions WHERE user_id = ?').get(userId);
     if (!row) return OttiCompanion.initial();
+    const species = shopSelection(row.active_species, row.unlocked_species_json, SPECIES_CATALOG, 'sea_otter');
+    const habitat = shopSelection(row.active_habitat, row.unlocked_habitats_json, HABITAT_CATALOG, 'sunlit_cove');
     const dailyRewards = JSON.parse(String(row.daily_rewards)) as CompanionState['dailyRewards'];
     for (const cap of this.db.prepare('SELECT * FROM daily_shell_caps WHERE user_id = ?').all(userId)) {
       const day = String(cap.day);
       dailyRewards[day] = { drink: 0, eyeBreak: 0, ...dailyRewards[day], focus: Number(cap.daily_focus_shells), task: Number(cap.daily_task_shells) };
     }
     return {
+      activeSpecies: species.active, unlockedSpecies: species.unlocked,
+      activeHabitat: habitat.active, unlockedHabitats: habitat.unlocked,
       shells: Number(row.shells), totalEarnedShells: Number(row.total_earned_shells),
       unlockedAccessories: JSON.parse(String(row.unlocked_accessories)) as CompanionState['unlockedAccessories'],
       equippedAccessory: String(row.equipped_accessory) as CompanionState['equippedAccessory'],
@@ -101,11 +114,15 @@ export class SqliteCompanionRepository implements ICompanionRepository {
   }
 
   save(userId: string, state: CompanionState): void {
-    this.db.prepare(`INSERT INTO companions(user_id,shells,total_earned_shells,unlocked_accessories,equipped_accessory,daily_rewards)
-      VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET shells = excluded.shells,
+    this.db.prepare(`INSERT INTO companions(user_id,shells,total_earned_shells,unlocked_accessories,equipped_accessory,daily_rewards,
+      active_species,unlocked_species_json,active_habitat,unlocked_habitats_json)
+      VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET shells = excluded.shells,
       total_earned_shells = excluded.total_earned_shells, unlocked_accessories = excluded.unlocked_accessories,
-      equipped_accessory = excluded.equipped_accessory, daily_rewards = excluded.daily_rewards`)
-      .run(userId, state.shells, state.totalEarnedShells, JSON.stringify(state.unlockedAccessories), state.equippedAccessory, JSON.stringify(state.dailyRewards));
+      equipped_accessory = excluded.equipped_accessory, daily_rewards = excluded.daily_rewards,
+      active_species = excluded.active_species, unlocked_species_json = excluded.unlocked_species_json,
+      active_habitat = excluded.active_habitat, unlocked_habitats_json = excluded.unlocked_habitats_json`)
+      .run(userId, state.shells, state.totalEarnedShells, JSON.stringify(state.unlockedAccessories), state.equippedAccessory, JSON.stringify(state.dailyRewards),
+        state.activeSpecies, JSON.stringify(state.unlockedSpecies), state.activeHabitat, JSON.stringify(state.unlockedHabitats));
     const saveCap = this.db.prepare(`INSERT INTO daily_shell_caps(user_id,day,daily_focus_shells,daily_task_shells)
       VALUES (?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET
       daily_focus_shells = excluded.daily_focus_shells, daily_task_shells = excluded.daily_task_shells`);
