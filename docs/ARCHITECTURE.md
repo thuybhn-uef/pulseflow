@@ -69,39 +69,41 @@ Mỗi tệp chỉ đảm nhiệm **1 trách nhiệm duy nhất** (mục tiêu `�
 
 ### 3.1. Frontend (`frontend/src/`) — Claude Code phụ trách
 - **Hệ sinh thái 3D Bể nước (`components/scene3d/`):**
-  - `materials.ts` — Hằng số bể, toán học sóng nước, vật liệu `clay`/`gloss`, helper mesh, hệ thống hạt bong bóng/giọt nước/tim.
-  - `pets.ts` — Tạo hình 3D & trang phục riêng cho 5 loài (`sea_otter`, `capybara`, `axolotl`, `seal`, `penguin`) + biến thể bạn đôi (`isMate`).
-  - `accessories.ts` — 6 phụ kiện 3D trong Tủ đồ & logic tự ẩn mũ riêng chống chồng mesh.
-  - `habitats.ts` — 5 hồ nước 3D, cá bơi, bờ cát & cầu gỗ nhảy mini trong bể.
-  - `behaviors.ts` — Hệ thống khớp chuyển tư thế (`poseRig`) & máy trạng thái 6 hành vi sống động (`glide_arc`, `backstroke_float`, `shore_sit`, `dock_jump`, `dive_swoop`, `pair_play`).
-  - `Aquarium3D.tsx` — Component Canvas WebGL bể 3D & điều khiển camera kéo xoay.
-  - `../aquarium3d.tsx` — Barrel re-export giữ tương thích ngược mọi import.
+  - `materials.ts` (`103` dòng) — Hằng số bể, toán học sóng nước, vật liệu `clay`/`gloss`, helper mesh, hệ thống hạt bong bóng/giọt nước/tim.
+  - `accessories.ts` (`91` dòng) — 6 phụ kiện 3D trong Tủ đồ & logic tự ẩn mũ riêng chống chồng mesh.
+  - `pets.ts` (`436` dòng) — Tạo hình 3D & trang phục riêng cho 5 loài (`sea_otter`, `capybara`, `axolotl`, `seal`, `penguin`) + biến thể bạn đôi (`isMate`).
+  - `habitats.ts` (`255` dòng) — 5 hồ nước 3D, cá bơi, bờ cát & cầu gỗ nhảy mini trong bể.
+  - `posture.ts` (`88` dòng) — Bảng tư thế & bộ khớp uốn sống lưng/đuôi/vây (`poseRig`).
+  - `behaviors.ts` (`569` dòng) — Máy trạng thái 6 hành vi sống động (`glide_arc`, `backstroke_float`, `shore_sit`, `dock_jump`, `dive_swoop`, `pair_play`).
+  - `Aquarium3D.tsx` (`400` dòng) — Component Canvas WebGL bể 3D & điều khiển camera kéo xoay.
+  - `../aquarium3d.tsx` — Barrel re-export mỏng giữ tương thích ngược mọi import.
 - **Thế giới ảo 3D Toàn màn hình (`components/dream/`):**
-  - `palettes.ts` — Bảng màu Sáng trong / Hoàng hôn / Đêm sao.
-  - `sky.ts` — Bầu trời 3D, 12 đám mây 360° vẽ mềm (CanvasTexture), mặt trời/trăng + halo, cực quang, đồi đảo mờ chân trời, sao & 25 đom đóm.
-  - `island.ts` — Đảo cát, cầu gỗ nhảy, lồng đèn ấm, tán dừa/chòi tre/tinh thể & waypoints `ShoreSpots`.
-  - `DreamScene.tsx` — Canvas WebGL 360° + camera follow.
-  - `DreamHud.tsx` — HUD nổi tối giản (đồng hồ tập trung, rót `+250ml`, âm thanh, chuyển ngày/đêm, 5 nút hành động, ẩn/hiện HUD).
-  - `../dream-world.tsx` — Vỏ ghép `DreamScene` + `DreamHud`.
+  - `palettes.ts` (`99` dòng) — Bảng màu Sáng trong / Hoàng hôn / Đêm sao.
+  - `sky.ts` (`184` dòng) — Bầu trời 3D, 12 đám mây 360° vẽ mềm (CanvasTexture), mặt trời/trăng + halo, cực quang, đồi đảo mờ chân trời, sao & 25 đom đóm.
+  - `island.ts` (`117` dòng) — Đảo cát, cầu gỗ nhảy, lồng đèn ấm, tán dừa/chòi tre/tinh thể & waypoints `ShoreSpots`.
+  - `DreamScene.tsx` (`518` dòng) — Canvas WebGL 360° + camera follow.
+  - `DreamHud.tsx` (`293` dòng) — HUD nổi tối giản (đồng hồ tập trung, rót `+250ml`, âm thanh, chuyển ngày/đêm, 5 nút hành động, ẩn/hiện HUD).
+  - `../dream-world.tsx` — Barrel re-export mỏng.
 - **Thú cưng 2D, Danh mục & Cửa hàng (`components/companion/` & `components/shop.tsx`):**
-  - `companion/catalog.ts` — Tên, giá vỏ sò, mô tả song ngữ EN/VI của 5 loài, 5 hồ, 5 bạn đôi & 6 phụ kiện.
-  - `companion/PetSvg.tsx` — Đồ họa 2D SVG fallback & thẻ xem nhanh.
-  - `companion/HabitatPreview.tsx` — Khung xem trước hồ nước & Tủ phụ kiện `ShellWardrobe`.
-  - `companion/OttiAquarium.tsx` — Khung bể 3D + 5 nút tương tác 1 chạm + fallback 2D.
-  - `../otti.tsx` — Barrel re-export.
-  - `shop.tsx` — Tab Cửa hàng Vịnh (Thú cưng, Thành đôi, Hồ nước, Phụ kiện).
+  - `companion/catalog.ts` (`67` dòng) — Tên, giá vỏ sò, mô tả song ngữ EN/VI của 5 loài, 5 hồ, 5 bạn đôi & 6 phụ kiện.
+  - `companion/PetParts.tsx` (`338` dòng) & `PetSvg.tsx` (`209` dòng) — Đồ họa 2D SVG fallback & thẻ xem nhanh 5 loài.
+  - `companion/Tank.tsx` (`415` dòng) — Bể 2D fallback có sóng nước & bọt khí.
+  - `companion/HabitatPreview.tsx` (`136` dòng) — Khung xem trước hồ nước & Tủ phụ kiện `ShellWardrobe`.
+  - `companion/OttiAquarium.tsx` (`444` dòng) — Khung bể 3D + 5 nút tương tác 1 chạm + fallback 2D.
+  - `../otti.tsx` — Barrel re-export mỏng.
+  - `shop.tsx` (`345` dòng) — Tab Cửa hàng Vịnh (Thú cưng, Thành đôi, Hồ nước, Phụ kiện).
 - **Không gian làm việc chính (`components/studio/`):**
-  - `StudioHeader.tsx` — Thanh điều hướng trên cùng (Desktop/Mobile) & thanh Tab đáy cho Mobile.
-  - `HeroCards.tsx` — Thẻ Nhịp hôm nay, thanh rót nước nhanh & trình chọn `+ Món khác`.
-  - `LogCards.tsx` — Dòng thời gian tương tác (Wake/Sleep inline), đường cong Caffeine, Đường & Chuỗi 7 ngày.
-  - `Modals.tsx` — Cài đặt (`SettingsDrawer`), Nghỉ mắt 20-20-20 (`EyeBreakModal`) & Thẻ chia sẻ (`ShareCardModal`).
-  - `PulseFlowStudio.tsx` — Component ghép 4 Tab (`Otti`, `Tập trung`, `Nhật ký`, `Cửa hàng`).
-  - `../studio.tsx` — Barrel re-export.
+  - `StudioHeader.tsx` (`412` dòng) — Thanh điều hướng trên cùng (Desktop/Mobile) & thanh Tab đáy cho Mobile.
+  - `HeroCards.tsx` (`306` dòng) — Thẻ Nhịp hôm nay, thanh rót nước nhanh & trình chọn `+ Món khác`.
+  - `LogCards.tsx` (`448` dòng) — Dòng thời gian tương tác (Wake/Sleep inline), đường cong Caffeine, Đường & Chuỗi 7 ngày.
+  - `Modals.tsx` (`320` dòng) — Cài đặt (`SettingsDrawer`) & Nghỉ mắt/Giãn cổ (`EyeBreakCard` / modal).
+  - `PulseFlowStudio.tsx` (`599` dòng) — Component điều phối trạng thái chính ghép 4 Tab (`Otti`, `Tập trung`, `Nhật ký`, `Cửa hàng`).
+  - `../studio.tsx` — Barrel re-export mỏng.
 - **Xác thực (`components/auth/`):**
-  - `OtpVerify.tsx`, `PasswordReset.tsx`, `AuthForm.tsx`, `AuthModal.tsx` (re-export tại `../auth.tsx`).
+  - `copy.ts` (`175` dòng), `OtpVerify.tsx` (`70` dòng), `AuthForm.tsx` (`461` dòng — Đăng nhập/Đăng ký/Quên & Đặt lại mật khẩu), `AuthModal.tsx` (`109` dòng), `AccountMenu.tsx` (`153` dòng), re-export tại `../auth.tsx`.
 - **Đa ngôn ngữ (`lib/i18n/`):**
-  - `vi.ts`, `en.ts`, `index.tsx` (re-export tại `../i18n.tsx`).
-- **Các module độc lập đã gọn:** `desk.tsx`, `progression.tsx`, `phone.tsx`, `landing.tsx`, `ui.tsx`, `lib/bff.ts`, `lib/soundscapes.ts`, `lib/types.ts`.
+  - `vi.ts` (`471` dòng), `en.ts` (`424` dòng), `index.tsx` (`71` dòng — import trực tiếp qua `@/lib/i18n`, đã xóa `lib/i18n.tsx` cũ).
+- **Các module độc lập đã gọn:** `desk.tsx` (kèm `ShareCardModal`), `progression.tsx`, `phone.tsx`, `landing.tsx`, `ui.tsx`, `lib/bff.ts`, `lib/soundscapes.ts`, `lib/types.ts`.
 
 ### 3.2. Backend (`backend/src/`) & Tests (`tests/`) — Codex phụ trách
 - Đã tổ chức gọn theo 4 tầng (`domain/`, `application/`, `infrastructure/`, `bff/`), toàn bộ 42 tệp đều từ `6–214` dòng.
