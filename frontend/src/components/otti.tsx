@@ -5,6 +5,7 @@ import { Check, Heart, Lock, Shell, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, OttiMood } from "@/lib/types";
+import Aquarium3D from "./aquarium3d";
 
 /** UI-only moods: `resting` during an eye/stretch break, `focusing` during deep work, `thirsty` when the glass is low. */
 export type OttiDisplayMood = OttiMood | "resting" | "focusing" | "thirsty";
@@ -1155,6 +1156,8 @@ export function OttiAquarium({
   const [pokeLine, setPokeLine] = useState<string | null>(null);
   const [joy, setJoy] = useState(false);
   const [drinking, setDrinking] = useState(false);
+  // Real WebGL tank by default; flips to the 2D SVG tank if WebGL can't start or the context is lost.
+  const [gl3d, setGl3d] = useState(true);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
@@ -1219,6 +1222,41 @@ export function OttiAquarium({
         role="img"
         aria-label={t.otti.tankAria(t.otti.moods[mood], Math.round(waterPct))}
       >
+        {gl3d ? (
+          <>
+            <Aquarium3D
+              species={species}
+              habitat={habitat}
+              accessory={accessory}
+              mood={mood}
+              waterPct={waterPct}
+              action={act ? { kind: act, key: poke } : null}
+              drinking={drinking}
+              onPet={pet}
+              onFail={() => setGl3d(false)}
+            />
+            <button type="button" onClick={pet} aria-label={t.otti.pokeAria} className="sr-only">
+              {t.otti.pokeAria}
+            </button>
+            <span className="pointer-events-none absolute bottom-2.5 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-bold text-[#0B6D7C] ring-1 ring-[#CFE3E6]">
+              3D · {isVi ? "Kéo xoay" : "Drag to rotate"}
+            </span>
+            <AnimatePresence>
+              {drinking && (
+                <motion.span
+                  key={`sip3d-${justDrankKey}`}
+                  className="pointer-events-none absolute left-1/2 top-[34%] -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-[#8A5D0B] shadow-sm ring-1 ring-[#E6DEC8]"
+                  initial={{ opacity: 0, y: 10, scale: 0.7 }}
+                  animate={{ opacity: [0, 1, 1, 0], y: [10, -18, -34, -52], scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 2.4, times: [0, 0.2, 0.7, 1] }}
+                >
+                  +5 🐚 <Heart size={11} className="inline text-[#D1495B]" fill="currentColor" />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </>
+        ) : (
         <TankScene habitat={habitat} level={level}>
         {/* Otti at the water surface */}
         <motion.button
@@ -1337,6 +1375,7 @@ export function OttiAquarium({
           </div>
         </motion.button>
         </TankScene>
+        )}
 
         {/* speech bubble + mood pill */}
         <div className="pointer-events-none absolute inset-x-3.5 top-3.5 flex items-start justify-between gap-2">
