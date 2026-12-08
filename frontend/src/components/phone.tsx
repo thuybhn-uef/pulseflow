@@ -333,7 +333,7 @@ export function SquareWidget({ live, onQuickLog, busy, ottiMood }: { live: LiveA
 
 export function IPhoneFrame({ children, wallpaper, statusBar = true }: { children: React.ReactNode; wallpaper: string; statusBar?: boolean }) {
   return (
-    <div className="relative mx-auto w-[332px] shrink-0 rounded-[58px] bg-gradient-to-b from-[#3a3f4a] via-[#1d2129] to-[#3a3f4a] p-[7px] shadow-[0_2px_6px_rgba(45,35,20,0.12),0_40px_80px_-30px_rgba(45,35,20,0.45),0_0_0_1px_rgb(0_0_0/0.25)]">
+    <div className="relative mx-auto w-full max-w-[332px] shrink-0 rounded-[58px] bg-gradient-to-b from-[#3a3f4a] via-[#1d2129] to-[#3a3f4a] p-[7px] shadow-[0_2px_6px_rgba(45,35,20,0.12),0_40px_80px_-30px_rgba(45,35,20,0.45),0_0_0_1px_rgb(0_0_0/0.25)]">
       {/* side buttons */}
       <span className="absolute -left-[3px] top-28 h-8 w-[3px] rounded-l bg-[#2a2f38]" />
       <span className="absolute -left-[3px] top-40 h-14 w-[3px] rounded-l bg-[#2a2f38]" />

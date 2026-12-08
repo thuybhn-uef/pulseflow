@@ -12,7 +12,12 @@ export const metadata: Metadata = {
     "PulseFlow folds hydration, caffeine half-life and 20-20-20 eye breaks into one Energy Rhythm Score that lives on your Dynamic Island.",
 };
 
-export const viewport: Viewport = { themeColor: "#FAF6F0" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#FAF6F0",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

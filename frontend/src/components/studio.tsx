@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
+  BarChart3,
   Bell,
   BellOff,
   Check,
@@ -23,6 +24,7 @@ import {
   Share2,
   Shell,
   Smartphone,
+  Timer,
   Undo2,
   Waves,
   X,
@@ -36,7 +38,7 @@ import type { AccessoryId, AuthMeResponse, AuthMutationResponse, DailyTaskRecord
 import { AccountMenu, useAuthText } from "./auth";
 import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, SugarPill, TopTasksCard, fmtClock, useFocusTimer } from "./desk";
 import { FALLBACK_COMPANION, OttiAquarium, ShellWardrobe, type OttiDisplayMood } from "./otti";
-import { PhoneStudio, Segmented, type IslandMode, type PhoneScreen } from "./phone";
+import { PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, Ring, caffeineTone, fmtMl } from "./ui";
 
 const STATE_COLOR: Record<DashboardViewModel["energy"]["state"], string> = {
@@ -49,6 +51,7 @@ const STATE_COLOR: Record<DashboardViewModel["energy"]["state"], string> = {
 };
 
 type Toast = { id: number; text: string; tone: "ok" | "err" };
+type AppSection = "otti" | "focus" | "log" | "wardrobe";
 
 export default function Studio() {
   const [dash, setDash] = useState<DashboardViewModel | null>(null);
@@ -58,7 +61,8 @@ export default function Studio() {
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [tab, setTab] = useState<"app" | "studio">("app");
+  const [section, setSection] = useState<AppSection>("otti");
+  const [mobilePhoneOpen, setMobilePhoneOpen] = useState(false);
   const [screen, setScreen] = useState<PhoneScreen>("app");
   const [mode, setMode] = useState<IslandMode>("compact");
   const [resting, setResting] = useState(false);
@@ -167,8 +171,9 @@ export default function Studio() {
     return r;
   };
   const openPicker = () => {
+    setSection("otti");
     setPickerOpen(true);
-    document.getElementById("otti-hero")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => document.getElementById("otti-hero")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
   const quickWater = () => logDrink("water", 250);
   const completeEye = (msg: string, sec = 20) => run(() => bff.completeEyeBreak(sec), (r) => msg + shellsNote(r.shellsEarned));
@@ -196,8 +201,9 @@ export default function Studio() {
   };
   const goStretch = () => {
     setNudge(false);
+    setSection("focus");
     setBreakMode("stretch");
-    document.getElementById("breaks")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => document.getElementById("breaks")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
   const onAccessory = (action: "unlock" | "equip", id: AccessoryId) => {
     const name = t.otti.accessories[id];
@@ -230,8 +236,21 @@ export default function Studio() {
         ? "thirsty"
         : companion.mood;
 
+  const isVi = t.langLabel === "Ngôn ngữ";
+  const sections: Array<{ id: AppSection; label: string; icon: React.ReactNode; badge?: boolean }> = [
+    { id: "otti", label: "Otti", icon: <Waves size={17} /> },
+    { id: "focus", label: isVi ? "Tập trung" : "Focus", icon: <Timer size={17} />, badge: timer.active },
+    { id: "log", label: isVi ? "Nhật ký" : "Log", icon: <BarChart3 size={17} /> },
+    { id: "wardrobe", label: isVi ? "Tủ đồ" : "Wardrobe", icon: <Shell size={17} /> },
+  ];
+
+  const switchSection = (next: AppSection) => {
+    setSection(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <div className="relative min-h-dvh">
+    <div className="relative min-h-dvh overflow-x-clip">
       <div className="pointer-events-none fixed inset-0 -z-10">
         <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-teal-soft blur-3xl" />
         <div className="absolute -right-40 top-1/3 h-[460px] w-[460px] rounded-full bg-sage-soft blur-3xl" />
@@ -239,32 +258,21 @@ export default function Studio() {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-ink-2 hover:text-ink">
-            <ArrowLeft size={16} />
-            <span className="flex items-center gap-2 font-display text-base font-semibold text-ink">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+          <Link href="/" className="flex min-w-0 shrink items-center gap-1.5 whitespace-nowrap text-sm text-ink-2 hover:text-ink sm:gap-2">
+            <ArrowLeft size={16} className="shrink-0" />
+            <span className="flex items-center gap-2 font-display text-sm font-semibold text-ink sm:text-base">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-teal">
                 <Waves size={15} className="text-white" strokeWidth={2.6} />
               </span>
-              <span className="hidden sm:inline">PulseFlow</span>
+              <span className="truncate">PulseFlow</span>
             </span>
           </Link>
-          <div className="shrink-0 lg:hidden">
-            <Segmented
-              options={[
-                { id: "app", label: t.studio.today },
-                { id: "studio", label: t.studio.phoneTab },
-              ]}
-              value={tab}
-              onChange={setTab}
-              layoutKey="mobile-tab"
-            />
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-terra px-2.5 text-xs font-bold text-white transition hover:bg-terra-deep xl:px-3"
+              className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-terra px-2.5 text-xs font-bold text-white transition hover:bg-terra-deep sm:flex xl:px-3"
               aria-label={t.desk.share}
               title={t.desk.share}
             >
@@ -275,7 +283,7 @@ export default function Studio() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="grid h-9 w-9 place-items-center rounded-xl bg-sand text-ink-2 transition hover:bg-sand-2 hover:text-ink"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sand text-ink-2 transition hover:bg-sand-2 hover:text-ink"
               aria-label={t.studio.openSettings}
             >
               <Settings size={18} />
@@ -284,65 +292,202 @@ export default function Studio() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:py-10">
-        <section className={`space-y-5 ${tab === "app" ? "" : "hidden lg:block"}`}>
-          <OttiHero
-            dash={dash}
-            mood={ottiMood}
-            busy={busy}
-            onLog={logDrink}
-            justDrankKey={justDrankKey}
-            pickerOpen={pickerOpen}
-            onPickerChange={setPickerOpen}
-          />
-          <AnimatePresence>
-            {nudge && <BreakNudge busy={busy} onWater={() => quickWater().then((r) => r && setNudge(false))} onStretch={goStretch} onDismiss={() => setNudge(false)} />}
-          </AnimatePresence>
-          <div className="grid gap-4 md:grid-cols-2">
-            <FocusDeskCard timer={timer} task={focusTask} dash={dash} />
-            <TopTasksCard
-              tasks={dash.tasks ?? []}
-              selectedId={focusTask?.id ?? null}
-              onSelect={setFocusTaskId}
-              onAdd={addTask}
-              onToggle={toggleTask}
-              onDelete={deleteTask}
-              busy={busy}
-            />
-          </div>
-          <SoundscapeMixer />
-          <div className="grid gap-4 md:grid-cols-3">
-            <HydrationCard dash={dash} />
-            <CaffeineCard dash={dash} />
-            <div id="breaks" className="scroll-mt-24">
-              <EyeBreakCard
+      <main className="mx-auto grid max-w-7xl gap-6 px-3 pb-24 pt-4 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8 lg:pb-12 lg:pt-8">
+        <section className="min-w-0 space-y-4 sm:space-y-5">
+          {/* Desktop 4-Tab Bar (Mobile uses fixed bottom tab bar below) */}
+          <nav
+            aria-label="App sections"
+            className="glass hidden grid-cols-4 gap-1.5 rounded-2xl p-1.5 lg:grid"
+          >
+            {sections.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => switchSection(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                    active ? "bg-teal text-white shadow-sm" : "text-ink-2 hover:bg-sand hover:text-ink"
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.badge && (
+                    <span className={`h-2 w-2 rounded-full ${active ? "bg-white" : "bg-sage"} animate-pulse`} />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* TAB 1: OTTI & QUICK POUR */}
+          {section === "otti" && (
+            <div className="space-y-4">
+              <OttiHero
                 dash={dash}
-                nextSec={nextSec}
-                mode={breakMode}
-                onModeChange={setBreakMode}
-                soundEnabled={dash.settings.soundEnabled}
-                onRunningChange={setResting}
-                onComplete={(sec) => completeEye(sec === 45 ? t.desk.toastStretch : t.studio.toastEyeLogged, sec)}
+                mood={ottiMood}
+                busy={busy}
+                onLog={logDrink}
+                justDrankKey={justDrankKey}
+                pickerOpen={pickerOpen}
+                onPickerChange={setPickerOpen}
+                onOpenWardrobe={() => switchSection("wardrobe")}
               />
+              <AnimatePresence>
+                {nudge && <BreakNudge busy={busy} onWater={() => quickWater().then((r) => r && setNudge(false))} onStretch={goStretch} onDismiss={() => setNudge(false)} />}
+              </AnimatePresence>
+              {/* Compact 3-pill live status bar to jump straight to details without scrolling */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => switchSection("log")}
+                  className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
+                >
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-teal-ink">
+                    <Droplet size={13} /> {t.studio.hydration}
+                  </span>
+                  <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">{dash.hydration.percent}%</span>
+                  <span className="text-[11px] tabular-nums text-ink-2">{fmtMl(dash.hydration.effectiveHydrationMl)} ml</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchSection("log")}
+                  className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
+                >
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-terra-ink">
+                    <Coffee size={13} /> Caffeine
+                  </span>
+                  <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">~{dash.caffeine.activeCaffeineMg}mg</span>
+                  <span className="text-[11px] text-ink-2">{isVi ? "Cắt" : "Cut"} {dash.caffeine.safeCutoffTime}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchSection("focus")}
+                  className="glass flex flex-col items-start rounded-2xl p-3 text-left transition hover:bg-sand"
+                >
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-sage-ink">
+                    <Eye size={13} /> {isVi ? "Nghỉ mắt" : "Eyes"}
+                  </span>
+                  <span className="mt-1 font-display text-lg font-bold tabular-nums text-ink">{fmtClock(nextSec)}</span>
+                  <span className="text-[11px] tabular-nums text-ink-2">{dash.eyeBreak.completedToday}/{dash.eyeBreak.targetToday}</span>
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="grid gap-4 md:grid-cols-[1.5fr_1fr]">
-            <Timeline
-              dash={dash}
-              busy={busy}
-              onUndo={(id) => run(() => bff.deleteIntake(id), () => t.studio.toastRemoved)}
-              onSaveSettings={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
-              onLogNow={openPicker}
-            />
-            <WeeklyStreak dash={dash} />
-          </div>
-          <div id="wardrobe">
-            <ShellWardrobe companion={companion} busy={busy} onAction={onAccessory} />
-          </div>
-          <DesktopAlertsBar alerts={alerts} paused={paused} onPause={() => setPaused((p) => !p)} nextSec={nextSec} />
+          )}
+
+          {/* TAB 2: FOCUS DESK, TASKS, SOUNDSCAPES & EYE BREAK */}
+          {section === "focus" && (
+            <div className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <FocusDeskCard timer={timer} task={focusTask} dash={dash} />
+                <TopTasksCard
+                  tasks={dash.tasks ?? []}
+                  selectedId={focusTask?.id ?? null}
+                  onSelect={setFocusTaskId}
+                  onAdd={addTask}
+                  onToggle={toggleTask}
+                  onDelete={deleteTask}
+                  busy={busy}
+                />
+              </div>
+              <SoundscapeMixer />
+              <div id="breaks" className="scroll-mt-24">
+                <EyeBreakCard
+                  dash={dash}
+                  nextSec={nextSec}
+                  mode={breakMode}
+                  onModeChange={setBreakMode}
+                  soundEnabled={dash.settings.soundEnabled}
+                  onRunningChange={setResting}
+                  onComplete={(sec) => completeEye(sec === 45 ? t.desk.toastStretch : t.studio.toastEyeLogged, sec)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: TIMELINE, HYDRATION/CAFFEINE & 7-DAY STREAK */}
+          {section === "log" && (
+            <div className="space-y-4">
+              <Timeline
+                dash={dash}
+                busy={busy}
+                onUndo={(id) => run(() => bff.deleteIntake(id), () => t.studio.toastRemoved)}
+                onSaveSettings={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
+                onLogNow={openPicker}
+              />
+              <div className="grid gap-4 md:grid-cols-2">
+                <HydrationCard dash={dash} />
+                <CaffeineCard dash={dash} />
+              </div>
+              <WeeklyStreak dash={dash} />
+            </div>
+          )}
+
+          {/* TAB 4: WARDROBE, SHARE CARD, ALERTS & OPTIONAL MOBILE PHONE PREVIEW */}
+          {section === "wardrobe" && (
+            <div className="space-y-4">
+              <div id="wardrobe">
+                <ShellWardrobe companion={companion} busy={busy} onAction={onAccessory} />
+              </div>
+              <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] p-4">
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-semibold text-ink">{t.desk.share}</p>
+                  <p className="text-xs text-ink-2">
+                    {isVi ? "Xuất thẻ ảnh tổng kết Otti hôm nay để lưu hoặc chia sẻ." : "Export today's Otti summary card as a PNG image."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-terra px-3.5 py-2 text-xs font-bold text-white transition hover:bg-terra-deep"
+                >
+                  <Share2 size={14} /> {t.desk.share}
+                </button>
+              </div>
+              <DesktopAlertsBar alerts={alerts} paused={paused} onPause={() => setPaused((p) => !p)} nextSec={nextSec} />
+              {/* Optional iPhone Live Activity preview on mobile */}
+              <div className="lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobilePhoneOpen((v) => !v)}
+                  className="glass flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-ink"
+                >
+                  <span className="flex items-center gap-2">
+                    <Smartphone size={16} className="text-teal-ink" />
+                    {isVi ? "Xem mô phỏng iPhone Live Activity" : "Preview iPhone Live Activity"}
+                  </span>
+                  <span className="text-xs text-teal-ink">{mobilePhoneOpen ? (isVi ? "Ẩn" : "Hide") : (isVi ? "Mở" : "Show")}</span>
+                </button>
+                <AnimatePresence>
+                  {mobilePhoneOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden pt-4"
+                    >
+                      <PhoneStudio
+                        live={live}
+                        screen={screen}
+                        onScreenChange={setScreen}
+                        mode={mode}
+                        onModeChange={setMode}
+                        onQuickLog={quickWater}
+                        busy={busy}
+                        ottiMood={ottiMood}
+                        focusClock={focusClock}
+                        appScreen={<MiniApp dash={dash} mood={ottiMood} />}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          )}
         </section>
 
-        <aside className={`lg:sticky lg:top-24 lg:self-start ${tab === "studio" ? "" : "hidden lg:block"}`}>
+        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="mb-4 text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-teal-ink">{t.showcase.eyebrow}</p>
             <p className="mt-1 text-sm text-ink-2">{t.studio.studioSub} <code className="text-ink-2">/bff/v1/live-activity</code></p>
@@ -392,6 +537,38 @@ export default function Studio() {
       />
       <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} dash={dash} />
       <Toasts toasts={toasts} />
+
+      {/* Mobile Native Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur-xl lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
+          {sections.map((item) => {
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => switchSection(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+                  active ? "bg-teal-soft text-teal-ink" : "text-ink-2 active:bg-sand"
+                }`}
+              >
+                <span className="relative">
+                  {item.icon}
+                  {item.badge && (
+                    <span className="absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-sage ring-2 ring-paper animate-pulse" />
+                  )}
+                </span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
@@ -568,6 +745,7 @@ function OttiHero({
   justDrankKey,
   pickerOpen,
   onPickerChange,
+  onOpenWardrobe,
 }: {
   dash: DashboardViewModel;
   mood: OttiDisplayMood;
@@ -576,6 +754,7 @@ function OttiHero({
   justDrankKey: number;
   pickerOpen: boolean;
   onPickerChange: (open: boolean) => void;
+  onOpenWardrobe: () => void;
 }) {
   const e = dash.energy;
   const h = dash.hydration;
@@ -598,12 +777,13 @@ function OttiHero({
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-ink-2">{t.studio.scoreLabel}</p>
-            <a
-              href="#wardrobe"
+            <button
+              type="button"
+              onClick={onOpenWardrobe}
               className="flex items-center gap-1 rounded-full bg-honey-soft px-2.5 py-1 text-xs font-semibold text-honey-ink ring-1 ring-honey/30 transition hover:bg-honey/20"
             >
               <Shell size={12} /> {c.shells} {t.otti.shells} · {t.otti.level(c.level)}
-            </a>
+            </button>
           </div>
           <div className="mt-2 flex items-end gap-3">
             <motion.span key={e.score} initial={{ scale: 0.85, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-5xl font-bold tabular-nums text-ink">
@@ -641,7 +821,7 @@ function OttiHero({
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-teal-ink">
             {isVi ? "Rót nước ngay cho Otti" : "Pour right now for Otti"}
           </p>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-1.5">
             <motion.button
               type="button"
               whileTap={{ scale: 0.95 }}
@@ -843,6 +1023,7 @@ function TimePill({
   className,
   busy,
   onSave,
+  align = "left",
 }: {
   icon: string;
   value: string;
@@ -850,6 +1031,7 @@ function TimePill({
   className: string;
   busy: boolean;
   onSave: (v: string) => Promise<unknown>;
+  align?: "left" | "right";
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -880,7 +1062,7 @@ function TimePill({
               e.preventDefault();
               if (v === value || (await onSave(v))) setOpen(false);
             }}
-            className="absolute left-1/2 top-full z-30 mt-2 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-card p-2 shadow-lg ring-1 ring-line"
+            className={`absolute top-full z-30 mt-2 flex items-center gap-2 rounded-2xl bg-card p-2 shadow-lg ring-1 ring-line ${align === "right" ? "right-0" : "left-0"}`}
           >
             <input
               type="time"
@@ -1229,7 +1411,7 @@ function Timeline({
               : `${dash.recentIntakes.length} logs today · ${fmtMl(dash.hydration.rawVolumeMl)} ml poured`}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2">
           <TimePill
             icon="☀"
             value={dash.settings.wakeTime ?? "07:30"}
@@ -1247,6 +1429,7 @@ function Timeline({
             label={t.quick.editSleep}
             className="bg-sage-soft text-sage-ink"
             busy={busy}
+            align="right"
             onSave={(sleepTime) => onSaveSettings({ sleepTime })}
           />
         </div>
@@ -1611,7 +1794,7 @@ function SettingsDrawer({
 
 function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-5" aria-live="polite">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div
