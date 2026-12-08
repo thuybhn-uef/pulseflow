@@ -1,31 +1,29 @@
 "use client";
 
 /**
- * PulseFlow V10 — fullscreen 3D Dream World / Sanctuary.
+ * PulseFlow V10–V11 — fullscreen 3D Dream World / Sanctuary.
+ * V11: the pet (and its mate) live the shared autonomous otter routine — gliding, belly-up floating,
+ * sitting on the island sand, waddling out on the wooden dock and diving in with a splash.
  * A cozy lofi focus companion: open lagoon to the horizon, 3 times of day, the active pet gliding a
  * figure-8 up front with unlocked buddies in the back, plus a tiny HUD (timer, sound, pour, pet).
  * Reuses the clay rigs, habitat props & glide choreography from aquarium3d.tsx.
  */
 import { AnimatePresence, motion } from "framer-motion";
-import { Droplet, Eye, EyeOff, Heart, Maximize2, Minimize2, Pause, Play, Sparkles, Volume2, VolumeX, Waves, X } from "lucide-react";
+import { Droplet, Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, Waves, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useLanguage } from "@/lib/i18n";
 import { PRESETS, Soundscape } from "@/lib/soundscapes";
 import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
 import {
-  PITCH_MAX,
-  ROLL_MAX,
   add,
-  animatePetGlide,
-  animateRigParts,
   clay,
   createHabitatProps,
+  createPetLife,
   createPetRig,
   disposeObject3D,
   emit,
   fish,
-  glidePose,
   gloss,
   grp,
   habitatTheme,
@@ -33,15 +31,21 @@ import {
   pool,
   swimmer,
   waveAt,
-  type GlidePath,
+  type Aquarium3DAction,
   type Habitat,
+  type PetCommand,
+  type PetFx,
+  type PetLife,
+  type PetWorld,
   type Rig,
+  type ShoreSpots,
 } from "./aquarium3d";
 import { fmtClock, type FocusTimer } from "./desk";
-import { speciesName } from "./otti";
+import { BEHAVIOR_ACTIONS, PAIR_INFO, speciesName } from "./otti";
 
 export type DreamTime = "morning" | "sunset" | "night";
-type DreamAction = "pet" | "splash";
+type DreamAction = Aquarium3DAction;
+const DREAM_CMD: Record<DreamAction, PetCommand> = { pet: "pet", glide: "glide_arc", backstroke: "backstroke_float", shore: "shore_sit", dock: "dock_jump" };
 
 /* ---------------- palettes ---------------- */
 
@@ -118,10 +122,8 @@ const PALETTES: Record<DreamTime, Palette> = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const dreamWater = (pct: number) => 1.25 + 0.75 * clamp(pct / 100, 0, 1);
-const FLOOR_Y = 0.95;
-const PET_SCALE_DREAM = 1.25;
+const PET_SCALE_DREAM = 1.05;
 
 /* ---------------- scene builders ---------------- */
 
@@ -140,6 +142,14 @@ function buildIsland(habitat: HabitatId, waterTop: number) {
   const th = habitatTheme(habitat);
   add(g, S, clay(th.sand, 0.9), [0, waterTop - 0.55, 0], [2.6, 0.9, 2.1]);
   add(g, S, clay(th.slab, 0.85), [0.9, waterTop - 0.6, 0.7], [1.4, 0.75, 1.1]);
+  /** Sand height (island-local) on top of the two mounds. */
+  const ground = (x: number, z: number) => {
+    const e = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number) => {
+      const q = 1 - ((x - cx) / sx) ** 2 - ((z - cz) / sz) ** 2;
+      return q > 0 ? cy + sy * Math.sqrt(q) : -Infinity;
+    };
+    return Math.max(e(0, waterTop - 0.55, 0, 2.6, 0.9, 2.1), e(0.9, waterTop - 0.6, 0.7, 1.4, 0.75, 1.1));
+  };
   // wooden dock reaching toward the lagoon centre
   const wood = clay("#9A6B43", 0.8), woodDark = clay("#734D2E", 0.85);
   const dock = grp(g, [1.6, waterTop + 0.18, 1.3]);
@@ -201,7 +211,21 @@ function buildIsland(habitat: HabitatId, waterTop: number) {
     for (const [x, z, s, m] of [[-0.9, -0.2, 0.55, crystal], [-0.4, -0.6, 0.38, crystal2], [-1.3, 0.4, 0.32, crystal2], [1.4, -0.5, 0.3, crystal]] as const)
       add(g, new THREE.OctahedronGeometry(1, 0), m, [x, waterTop + s * 0.9, z], [s * 0.6, s * 1.6, s * 0.6], [0.1, x, 0.15]);
   }
-  return { group: g, light, lanternGlass };
+  // waypoints in world space: the otter sits on this sand and walks these planks
+  g.updateMatrixWorld(true);
+  const W = (o: THREE.Object3D, x: number, y: number, z: number) => o.localToWorld(new THREE.Vector3(x, y, z));
+  const sit = W(g, 1.0, ground(1.0, 0.55), 0.55);
+  const shore: ShoreSpots = {
+    sit,
+    sit2: W(g, 1.35, ground(1.35, 1.05), 1.05),
+    face: Math.atan2(-sit.x, 2 - sit.z),
+    entry: W(g, 2.3, 0, 1.85),
+    dockBase: W(dock, 0, 0.04, 0.15),
+    dockTip: W(dock, 0, 0.04, 2.0),
+    landing: W(dock, 0, 0, 3.6),
+    lantern: g.localToWorld(lanternPos.clone()),
+  };
+  return { group: g, light, lanternGlass, shore };
 }
 
 function buildSky() {
@@ -306,6 +330,7 @@ type SceneProps = {
   time: DreamTime;
   action: { kind: DreamAction; key: number } | null;
   drinkKey: number;
+  paired: boolean;
   onPet: () => void;
   onFail: () => void;
 };
@@ -414,30 +439,53 @@ function DreamScene(props: SceneProps) {
     };
     setHabitat(live.current.habitat);
 
-    // pets
-    type Pet = { rig: Rig; path: GlidePath; pace: number; c: number; scale: number };
-    let hero: Rig | null = null;
-    let heroBorn = 0;
-    let buddies: Pet[] = [];
+    // pets: hero + (paired) mate share one brain; unlocked buddies glide lazily in the back
+    let rigs: Rig[] = [];
+    let born: number[] = [];
+    const life = createPetLife();
+    type Buddy = { rig: Rig; life: PetLife; world: PetWorld };
+    let buddies: Buddy[] = [];
     let buddyKey = "";
-    const setHero = (s: CompanionSpecies, a: AccessoryId, t: number) => {
-      const prev = hero;
-      hero = createPetRig(s, a);
-      if (prev) {
-        hero.root.position.copy(prev.root.position);
-        scene.remove(prev.root);
-        disposeObject3D(prev.root);
-      } else hero.root.position.set(0, 2, 1);
-      scene.add(hero.root);
-      heroBorn = t;
+    const syncRigs = (p: SceneProps, t: number) => {
+      const n = p.paired ? 2 : 1;
+      const next: Rig[] = [];
+      for (let i = 0; i < Math.max(n, rigs.length); i++) {
+        const R = rigs[i];
+        const acc: AccessoryId = i ? "none" : p.accessory;
+        if (i >= n) {
+          if (R) {
+            scene.remove(R.root);
+            disposeObject3D(R.root);
+          }
+          continue;
+        }
+        if (R && R.species === p.species && R.accessory === acc) {
+          next.push(R);
+          continue;
+        }
+        const nr = createPetRig(p.species, acc, i > 0);
+        if (R) {
+          nr.root.position.copy(R.root.position);
+          nr.root.rotation.copy(R.root.rotation);
+          Object.assign(nr.pose, R.pose);
+          scene.remove(R.root);
+          disposeObject3D(R.root);
+        }
+        scene.add(nr.root);
+        born[i] = t;
+        next.push(nr);
+      }
+      rigs = next;
+      born = born.slice(0, n);
     };
     const setBuddies = (list: CompanionSpecies[]) => {
       buddies.forEach((b) => (scene.remove(b.rig.root), disposeObject3D(b.rig.root)));
       buddies = list.slice(0, 3).map((s, i) => {
         const rig = createPetRig(s, "none");
-        rig.root.position.set(-3 + i * 3, 1.8, -3.5);
+        rig.root.position.set(1 + i * 2, 1.8, -3.4 - i * 0.9);
         scene.add(rig.root);
-        return { rig, path: { ax: 3.8 + i * 0.6, zc: -3.6 - i * 0.9, bz: 0.9, surfY: 2, underY: 1, depth: 0.45, minY: FLOOR_Y, phase: i * 2.1 }, pace: 0.2 + i * 0.03, c: 0, scale: 0.95 };
+        const world: PetWorld = { ...heroWorld, swim: { cx: 1 + i, cz: -3.4 - i * 0.9, ax: 3 + i * 0.5, bz: 0.8 }, shore: null, night: false, scale: 0.85, pace: 0.8 + i * 0.08 };
+        return { rig, life: createPetLife({ waterOnly: true }), world };
       });
       buddyKey = list.join(",");
     };
@@ -518,10 +566,8 @@ function DreamScene(props: SceneProps) {
     let waterY = dreamWater(live.current.waterPct);
     let lastActKey = live.current.action?.key ?? -1;
     let lastDrink = live.current.drinkKey;
-    let reaction: { kind: DreamAction | "drink"; t0: number; fx: number } | null = null;
-    let glideC = 0, nextTrail = 0, nextAmbient = 0;
-    const pos = new THREE.Vector3(0, 2, 1);
-    let yaw = 0, pitch = 0, roll = 0;
+    let nextAmbient = 0;
+    let tNow = 0;
     const tmp = new THREE.Vector3(), tmpV = new THREE.Vector3();
     const cur = {
       fog: new THREE.Color(pal0.fog),
@@ -534,12 +580,42 @@ function DreamScene(props: SceneProps) {
       n: { fogDensity: pal0.fogDensity, hemi: pal0.hemi[2], sun: pal0.sun[1], lantern: pal0.lantern, stars: pal0.stars, aurora: pal0.aurora, clouds: pal0.clouds, fireflies: pal0.fireflies },
     };
     const tgt = { c: new THREE.Color(), v: new THREE.Vector3() };
+    const heroWorld: PetWorld = {
+      t: 0,
+      waterY,
+      floorY: 0.5,
+      surf: (x, z) => waterY + 0.06 + 2.2 * waveAt(x * 0.3, z * 0.3, tNow * 0.8),
+      swim: { cx: 0, cz: 1.0, ax: 2.6, bz: 0.85 },
+      shore: null,
+      cam: camera.position,
+      night: false,
+      dry: false,
+      dryY: 0,
+      scale: PET_SCALE_DREAM,
+      pace: 1,
+    };
 
     const splashAt = (x: number, z: number, n: number, power: number) => {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
         emit(drops, tmp.set(x, waterY + 0.05, z), tmpV.set(Math.cos(a) * (0.8 + Math.random()) * power, (2.4 + Math.random() * 1.6) * power, Math.sin(a) * 0.7 * power), 0.05 + Math.random() * 0.04, 1.3);
       }
+      ripples.push({ x, z, t: tNow, a: 0.09 * power });
+      if (ripples.length > 3) ripples.shift();
+    };
+    const ripples: Array<{ x: number; z: number; t: number; a: number }> = [];
+    const fx: PetFx = {
+      splash: splashAt,
+      bubble: (p) => emit(bubbles, p, tmpV.set(0, 0.8, 0), 0.035 + Math.random() * 0.035, 3),
+      bubbles: (p, n) => {
+        for (let i = 0; i < n; i++) emit(bubbles, tmp.set(p.x + (Math.random() - 0.5) * 0.7, p.y - 0.2 + (Math.random() - 0.5) * 0.4, p.z + (Math.random() - 0.5) * 0.5), tmpV.set(0, 0.9 + Math.random() * 0.5, 0), 0.045 + Math.random() * 0.06, 4);
+      },
+      hearts: (p, n) => {
+        for (let i = 0; i < n; i++) {
+          const o = i - (n - 1) / 2;
+          emit(hearts, tmp.copy(p).add(tmpV.set(o * 0.2, 0.35, 0.3)), tmpV.set(o * 0.35, 1.4 + (i % 2) * 0.5, 0.3), 0.2 + (i % 3) * 0.05, 1.5);
+        }
+      },
     };
 
     let raf = 0;
@@ -551,16 +627,16 @@ function DreamScene(props: SceneProps) {
       const t = now - t0;
       const p = live.current;
       if (p.habitat !== habitatId) setHabitat(p.habitat);
-      if (!hero || p.species !== hero.species || p.accessory !== hero.accessory) setHero(p.species, p.accessory, t);
+      tNow = t;
+      if (rigs.length !== (p.paired ? 2 : 1) || rigs[0].species !== p.species || rigs[0].accessory !== p.accessory) syncRigs(p, t);
       if (p.buddies.join(",") !== buddyKey) setBuddies(p.buddies);
-      const R = hero!;
       if (p.action && p.action.key !== lastActKey) {
         lastActKey = p.action.key;
-        reaction = { kind: p.action.kind, t0: t, fx: 0 };
+        life.command(DREAM_CMD[p.action.kind]);
       }
       if (p.drinkKey !== lastDrink) {
         lastDrink = p.drinkKey;
-        reaction = { kind: "drink", t0: t, fx: 0 };
+        life.command("drink");
       }
 
       // ---- atmosphere eases toward the chosen time of day ----
@@ -626,113 +702,35 @@ function DreamScene(props: SceneProps) {
       waterY = lerp(waterY, dreamWater(p.waterPct), 1 - Math.exp(-dt * 1.2));
       for (let i = 0; i < waterPos.count; i++) {
         const x = waterPos.getX(i), z = waterPos.getZ(i);
-        waterPos.setY(i, 2.2 * waveAt(x * 0.3, z * 0.3, t * 0.8));
+        let y = 2.2 * waveAt(x * 0.3, z * 0.3, t * 0.8);
+        for (const r of ripples) {
+          const age = t - r.t, amp = r.a * Math.exp(-age * 1.2);
+          if (amp < 0.002) continue;
+          const dd = Math.hypot(x - r.x, z - r.z);
+          if (dd < age * 2.4) y += amp * Math.sin(dd * 3.2 - age * 7) * Math.exp(-dd * 0.35);
+        }
+        waterPos.setY(i, y);
       }
       waterPos.needsUpdate = true;
       waterGeo.computeVertexNormals();
       water.position.y = waterY;
 
-      // ---- hero glide ----
-      const surfY = waterY + 0.06 + 2.2 * waveAt(pos.x * 0.3, pos.z * 0.3, t * 0.8);
-      const path: GlidePath = { ax: 2.6, zc: 1.1, bz: 0.85, surfY, underY: Math.max(FLOOR_Y, waterY - 1.35), depth: p.mood === "resting" ? 0 : 1, minY: FLOOR_Y };
-      const still = reaction && reaction.kind !== "splash";
-      let tx: number, ty: number, tz: number, tYaw: number, tPitch: number, tRoll: number;
-      let kick = 0.5, eyeOpen = R.baseEye, speed = 5;
-      let lp: { x: number; z: number } | undefined, rp: { x: number; z: number } | undefined, head: [number, number, number] = [0, 0.15 * Math.sin(t * 0.7), 0];
-      if (!still) glideC += dt * 0.3 * (p.mood === "zoomies" ? 1.5 : 1);
-      if (reaction?.kind === "splash") {
-        const e = t - reaction.t0;
-        const s = Math.sin(Math.PI * clamp(e / 2.8, 0, 1));
-        glideC += dt * 0.3 * 1.7 * s;
-        path.depth = 1 + 0.9 * s;
-        path.ax += 0.8 * s;
-        path.bz += 0.3 * s;
-        kick = 1;
-        if (e > 0.3 && reaction.fx < 1) {
-          reaction.fx = 1;
-          splashAt(pos.x, pos.z, 18, 1.1);
-        }
-        if (e > 2.3 && reaction.fx < 2) {
-          reaction.fx = 2;
-          splashAt(pos.x, pos.z, 12, 0.8);
-        }
-        if (e > 2.8) reaction = null;
-      }
-      const g = glidePose(glideC, path);
-      tx = g.x;
-      ty = g.y;
-      tz = g.z;
-      tYaw = g.yaw;
-      tPitch = g.pitch;
-      tRoll = g.roll;
-      if (!still) kick = Math.max(kick, 0.45 + 0.55 * Math.abs(g.pitch / PITCH_MAX));
-      if (reaction && still) {
-        const e = t - reaction.t0;
-        tx = pos.x;
-        tz = pos.z;
-        tYaw = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
-        tPitch = 0;
-        tRoll = 0;
-        speed = 9;
-        if (reaction.kind === "pet") {
-          ty = surfY + Math.sin(Math.PI * clamp(e / 0.8, 0, 1)) * 0.9 + Math.sin(Math.PI * clamp((e - 0.8) / 0.45, 0, 1)) * 0.25;
-          const w = 2.2 + 0.45 * Math.sin(e * 22);
-          lp = { x: 0, z: -w };
-          rp = { x: 0, z: w };
-          eyeOpen = 0.25;
-          head = [0, 0, 0.12 * Math.sin(e * 8)];
-          if (!reaction.fx) {
-            reaction.fx = 1;
-            R.head.getWorldPosition(tmp);
-            for (let i = 0; i < 6; i++) emit(hearts, tmpV.copy(tmp).add(new THREE.Vector3((i - 2.5) * 0.2, 0.5, 0.3)), new THREE.Vector3((i - 2.5) * 0.35, 1.4 + (i % 2) * 0.5, 0.3), 0.22 + (i % 3) * 0.05, 1.5);
-            splashAt(pos.x, pos.z, 8, 0.6);
-          }
-          if (e > 1.5) reaction = null;
-        } else {
-          ty = surfY;
-          head = [-0.42 * Math.sin(Math.PI * clamp(e / 2.3, 0, 1)), 0, 0];
-          lp = { x: -0.9, z: -0.9 };
-          rp = { x: -0.9, z: 0.9 };
-          eyeOpen = 0.35;
-          R.cup.visible = true;
-          R.cup.rotation.x = -0.9 * Math.sin(Math.PI * clamp(e / 2.3, 0, 1));
-          if (!reaction.fx) {
-            reaction.fx = 1;
-            splashAt(pos.x + 0.6, pos.z, 14, 0.8);
-          }
-          if (e > 2.5) {
-            reaction = null;
-            R.cup.visible = false;
-          }
-        }
-      }
-      if (reaction?.kind !== "drink") R.cup.visible = false;
-      const k = 1 - Math.exp(-dt * speed);
-      pos.x = lerp(pos.x, tx, k);
-      pos.y = lerp(pos.y, ty, k);
-      pos.z = lerp(pos.z, tz, k);
-      yaw += wrapAngle(tYaw - yaw) * (1 - Math.exp(-dt * 4));
-      pitch = clamp(lerp(pitch, tPitch, 1 - Math.exp(-dt * 5)), -PITCH_MAX, PITCH_MAX);
-      roll = clamp(lerp(roll, tRoll, k), -ROLL_MAX, ROLL_MAX);
-      R.root.position.copy(pos);
-      R.root.rotation.set(pitch, yaw, roll);
-      const born = clamp((t - heroBorn) / 0.55, 0, 1);
-      const pop = born < 1 ? 1 + 2.2 * Math.pow(born - 1, 3) + 1.2 * Math.pow(born - 1, 2) : 1;
-      R.root.scale.setScalar(PET_SCALE_DREAM * Math.max(0.3, pop));
-      animateRigParts(R, t, dt, { kick, eyeOpen, mood: p.mood, head, lp, rp });
-      if (pos.y < waterY - 0.6 && t > nextTrail) {
-        nextTrail = t + 0.14;
-        R.tail.getWorldPosition(tmp);
-        emit(bubbles, tmp, tmpV.set(0, 0.8, 0), 0.035 + Math.random() * 0.035, 3);
-      }
-
-      // ---- buddies lazily glide in the back ----
+      // ---- autonomous otter life: same brain as the tank, on the real island sand & dock ----
+      heroWorld.t = t;
+      heroWorld.waterY = waterY;
+      heroWorld.shore = island?.shore ?? null;
+      heroWorld.night = p.time === "night" || p.habitat === "aurora_lagoon";
+      heroWorld.pace = p.mood === "zoomies" ? 1.4 : p.mood === "resting" ? 0.55 : 1;
+      life.update(rigs, heroWorld, fx, p.mood, dt);
+      rigs.forEach((R, i) => {
+        const b = clamp((t - (born[i] ?? 0)) / 0.55, 0, 1);
+        const pop = b < 1 ? 1 + 2.2 * Math.pow(b - 1, 3) + 1.2 * Math.pow(b - 1, 2) : 1;
+        R.root.scale.setScalar(PET_SCALE_DREAM * Math.max(0.3, pop));
+      });
       for (const b of buddies) {
-        b.c += dt * b.pace;
-        b.path.surfY = waterY + 0.05 + 2.2 * waveAt(b.rig.root.position.x * 0.3, b.rig.root.position.z * 0.3, t * 0.8);
-        b.path.underY = Math.max(FLOOR_Y, waterY - 1.1);
-        animatePetGlide(b.rig, b.c, t, dt, b.path);
-        b.rig.root.scale.setScalar(b.scale);
+        Object.assign(b.world, { t, waterY, surf: heroWorld.surf, cam: camera.position });
+        b.life.update([b.rig], b.world, fx, "chill", dt);
+        b.rig.root.scale.setScalar(b.world.scale);
       }
 
       // ---- particles ----
@@ -774,6 +772,12 @@ function DreamScene(props: SceneProps) {
         az += (vAz + (reduced ? 0 : 0.025)) * dt;
       }
       target.y = lerp(target.y, waterY + 0.85, 1 - Math.exp(-dt * 2));
+      if (rigs[0]) {
+        // softly follow the pet so its trips to the island sand & dock stay in frame
+        const kf = 1 - Math.exp(-dt * 0.8);
+        target.x = lerp(target.x, rigs[0].root.position.x * 0.55, kf);
+        target.z = lerp(target.z, rigs[0].root.position.z * 0.55, kf);
+      }
       camera.position.set(target.x + dist * Math.sin(polar) * Math.sin(az), target.y + dist * Math.cos(polar), target.z + dist * Math.sin(polar) * Math.cos(az));
       camera.position.y = Math.max(camera.position.y, waterY + 0.9);
       camera.lookAt(target);
@@ -823,6 +827,9 @@ export type DreamWorldProps = {
   onPour: () => void;
   timer: FocusTimer;
   taskTitle: string | null;
+  /** V11: the active species has a mate — both live in the Dream World. */
+  paired: boolean;
+  pairedSpecies: CompanionSpecies[];
 };
 
 export default function DreamWorld(p: DreamWorldProps) {
@@ -892,6 +899,7 @@ export default function DreamWorld(p: DreamWorldProps) {
   const clock = fmtClock(tm.active ? tm.remaining : 25 * 60);
   const toggleTimer = () => (!tm.active ? tm.start(25 * 60) : tm.running ? tm.pause() : tm.resume());
   const name = speciesName(p.species);
+  const duo = p.paired ? `${name} & ${PAIR_INFO[p.species].mate}` : name;
   const buddies = p.unlockedSpecies.filter((s) => s !== p.species).slice(0, 3);
   const night = time === "night";
   const glass = night || time === "sunset" ? "bg-[#14163A]/55 text-white ring-white/15" : "bg-white/70 text-[#1F2421] ring-white/70";
@@ -930,6 +938,7 @@ export default function DreamWorld(p: DreamWorldProps) {
           time={time}
           action={act}
           drinkKey={p.justDrankKey}
+          paired={p.paired}
           onPet={onPet}
           onFail={() => setFailed(true)}
         />
@@ -1017,7 +1026,7 @@ export default function DreamWorld(p: DreamWorldProps) {
             >
               <div className={`flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[26px] p-2 sm:gap-2 ${glass} ring-1 backdrop-blur-xl shadow-[0_12px_40px_-14px_rgba(0,0,0,0.45)]`}>
                 <span className="flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-2 text-xs font-bold">
-                  <Waves size={14} /> {name} · <Droplet size={13} /> <span className="tabular-nums">{Math.round(p.waterPct)}%</span>
+                  <Waves size={14} /> {duo} · <Droplet size={13} /> <span className="tabular-nums">{Math.round(p.waterPct)}%</span>
                 </span>
                 <button
                   type="button"
@@ -1035,12 +1044,16 @@ export default function DreamWorld(p: DreamWorldProps) {
                     {t.desk.presets[preset]}
                   </button>
                 </span>
-                <button type="button" onClick={() => play("pet")} className="flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-2 text-xs font-bold transition hover:bg-black/15 active:scale-95">
-                  <Heart size={14} /> {vi ? "Vuốt ve" : "Pet"}
-                </button>
-                <button type="button" onClick={() => play("splash")} className="flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-2 text-xs font-bold transition hover:bg-black/15 active:scale-95">
-                  <Sparkles size={14} /> {vi ? "Lượn sâu" : "Deep glide"}
-                </button>
+                {BEHAVIOR_ACTIONS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => play(b.id)}
+                    className="flex items-center gap-1 whitespace-nowrap rounded-full bg-black/10 px-2.5 py-2 text-xs font-bold transition hover:bg-black/15 active:scale-95"
+                  >
+                    <span aria-hidden>{b.icon}</span> {vi ? b.vi : b.en}
+                  </button>
+                ))}
               </div>
             </motion.div>
           </>

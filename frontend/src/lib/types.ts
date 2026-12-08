@@ -18,7 +18,17 @@ export type AccessoryId = "none" | "sunglasses" | "headphones" | "bucket_hat" | 
 // V8 Cove Shop (§7)
 export type CompanionSpecies = "sea_otter" | "capybara" | "axolotl" | "seal" | "penguin";
 export type HabitatId = "sunlit_cove" | "onsen_bamboo" | "coral_reef" | "koi_pond" | "aurora_lagoon";
-export type ShopCategory = "species" | "habitat" | "accessory";
+export type ShopCategory = "species" | "habitat" | "accessory" | "pair";
+
+// V11 Companion pair mate (§8)
+export interface PairCatalogItem {
+  species: CompanionSpecies;
+  mateName: string;
+  label: string;
+  costShells: number;
+  speciesUnlocked: boolean;
+  paired: boolean;
+}
 
 export interface ShopCatalogItem<T extends string = string> {
   id: T;
@@ -60,6 +70,9 @@ export interface CompanionViewModel {
   activeHabitat?: HabitatId;
   unlockedHabitats?: HabitatId[];
   habitatCatalog?: ShopCatalogItem<HabitatId>[];
+  /** V11: species that already have a mate (defaults to [] on older BFFs). */
+  pairedSpecies?: CompanionSpecies[];
+  pairCatalog?: PairCatalogItem[];
   mood: OttiMood;
   level: number;
   xp: number;
