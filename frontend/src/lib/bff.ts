@@ -124,6 +124,8 @@ export const bff = {
   resetPassword: (body: { email: string; code: string; newPassword: string }) =>
     call<ResetPasswordResponse>("/auth/reset-password", json("POST", body)),
   logout: () => call<{ loggedOut: true }>("/auth/logout", json("POST", {})),
+  // V12 App Store 5.1.1(v): permanently erase the signed-in member and all their data.
+  deleteAccount: () => call<{ deleted: true }>("/auth/account", json("DELETE")),
 };
 
 /** Full-page OAuth entry points (fallback when /auth/me has not answered yet). */

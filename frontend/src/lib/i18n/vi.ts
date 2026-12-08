@@ -206,6 +206,7 @@ export const vi: Dict = {
     networkError: (url) => `Không kết nối được PulseFlow BFF tại ${url}`,
     unknownError: "Lỗi không xác định",
     somethingWrong: "Đã có lỗi xảy ra",
+    rateLimited: "Bạn thao tác hơi nhanh — chờ vài giây rồi thử lại nhé.",
     serverHint: "Máy chủ PulseFlow tạm thời chưa phản hồi. Kiểm tra kết nối rồi thử lại sau giây lát nhé.",
     retry: "Thử lại",
     backHome: "Về trang chủ",
@@ -453,6 +454,7 @@ export const vi: Dict = {
   settings: {
     title: "Cài đặt",
     close: "Đóng cài đặt",
+    account: "Tài khoản",
     liveT: "Live Activity & Dynamic Island",
     liveSub: "Hiện nhịp của bạn trên Dynamic Island và màn hình khóa",
     soundT: "Âm thanh",

@@ -83,6 +83,12 @@ const TEXT = {
     resetBtn: "Đặt lại mật khẩu",
     resetDone: "Đổi mật khẩu thành công! Bạn hãy đăng nhập bằng mật khẩu mới nhé.",
     home: "Trang chủ",
+    deleteAccount: "Xóa tài khoản & dữ liệu",
+    deleteTitle: "Xóa vĩnh viễn tài khoản?",
+    deleteWarn: "Toàn bộ dữ liệu (đồ uống, phiên tập trung, thú cưng, vỏ sò, chuỗi ngày) sẽ bị xóa vĩnh viễn và không thể khôi phục.",
+    deleteConfirm: "Xác nhận xóa vĩnh viễn",
+    cancel: "Hủy",
+    toastDeleted: "Tài khoản và dữ liệu đã được xóa. Bạn đang ở chế độ khách.",
   },
   en: {
     saveTitle: (n: number) => (n > 0 ? `Save Otti & ${n} shells` : "Create your account"),
@@ -157,6 +163,12 @@ const TEXT = {
     resetBtn: "Reset password",
     resetDone: "Password updated! Log in with your new password.",
     home: "Home",
+    deleteAccount: "Delete account & data",
+    deleteTitle: "Delete your account permanently?",
+    deleteWarn: "All your data (drinks, focus sessions, pets, shells, streaks) will be permanently erased. This cannot be undone.",
+    deleteConfirm: "Delete permanently",
+    cancel: "Cancel",
+    toastDeleted: "Your account and data have been deleted. You're browsing as a guest.",
   },
 } satisfies Record<Lang, unknown>;
 
