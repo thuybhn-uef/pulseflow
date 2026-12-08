@@ -71,7 +71,13 @@ export default function Studio() {
   }, []);
   const errText = useCallback(
     (e: unknown) =>
-      e instanceof BffError && e.code === "NETWORK_ERROR" ? t.studio.networkError(BFF_URL) : e instanceof BffError ? tr(e.message) : null,
+      !(e instanceof BffError)
+        ? null
+        : e.code === "NETWORK_ERROR"
+          ? t.studio.networkError(BFF_URL)
+          : e.code === "RATE_LIMITED" || e.status === 429
+            ? t.studio.rateLimited
+            : tr(e.message),
     [t, tr],
   );
 
@@ -132,6 +138,19 @@ export default function Studio() {
     }
     await load();
     toast(at.toastLoggedOut);
+  };
+
+  /** App Store 5.1.1(v): erase the member, then reload as a fresh guest. */
+  const onDeleteAccount = async () => {
+    try {
+      await bff.deleteAccount();
+    } catch (e) {
+      toast(errText(e) ?? t.studio.somethingWrong, "err");
+      return false;
+    }
+    await load();
+    toast(at.toastDeleted);
+    return true;
   };
 
   /** Runs a write command and applies the snapshots it returns. */
@@ -324,7 +343,7 @@ export default function Studio() {
       </div>
 
       <StudioHeader
-        account={{ auth, shells: companion.shells, onAuthed, onLogout, modalOpen: authOpen, onModalOpenChange: onAuthOpenChange, note: authNote }}
+        account={{ auth, shells: companion.shells, onAuthed, onLogout, onDeleteAccount, modalOpen: authOpen, onModalOpenChange: onAuthOpenChange, note: authNote }}
         isGuest={isGuest}
         dreamLabel={dreamLabel}
         onOpenDream={openDream}
@@ -588,6 +607,7 @@ export default function Studio() {
         settings={dash.settings}
         busy={busy}
         onSave={(patch) => run(() => bff.updateSettings(patch), () => t.studio.toastSaved)}
+        onDeleteAccount={!isGuest && auth?.user ? onDeleteAccount : undefined}
       />
       <ShareCardModal open={shareOpen} onClose={() => setShareOpen(false)} dash={dash} />
       <Toasts toasts={toasts} raised={dreamOpen} />

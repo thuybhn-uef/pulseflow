@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AuthMeResponse, AuthMutationResponse } from "@/lib/types";
 import { PNAME, useAuthText } from "./copy";
 import { AuthModal } from "./AuthModal";
+import { DeleteAccount } from "./DeleteAccount";
 
 /* ---------------- AccountMenu ---------------- */
 
@@ -29,6 +30,7 @@ export function AccountMenu({
   shells,
   onAuthed,
   onLogout,
+  onDeleteAccount,
   modalOpen,
   onModalOpenChange,
   note,
@@ -37,6 +39,8 @@ export function AccountMenu({
   shells?: number;
   onAuthed: (res: AuthMutationResponse) => void;
   onLogout: () => Promise<void> | void;
+  /** Resolves true once the account is gone (menu closes); false keeps it open to retry. */
+  onDeleteAccount?: () => Promise<boolean>;
   /** Lift the sign-in modal so guest-gated buttons elsewhere open this same modal. */
   modalOpen?: boolean;
   onModalOpenChange?: (open: boolean) => void;
@@ -145,6 +149,11 @@ export function AccountMenu({
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />} {a.logout}
             </button>
+            {onDeleteAccount && (
+              <div className="mt-2 border-t border-line pt-2">
+                <DeleteAccount onDelete={async () => (await onDeleteAccount()) && setMenu(false)} />
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

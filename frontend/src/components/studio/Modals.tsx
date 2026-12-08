@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { DeleteAccount } from "../auth/DeleteAccount";
 import type { DashboardViewModel, UserSettings } from "@/lib/types";
 import { fmtClock } from "../desk";
 import { ACCENT, Ring, fmtMl } from "../ui";
@@ -188,12 +189,15 @@ export function SettingsDrawer({
   settings,
   busy,
   onSave,
+  onDeleteAccount,
 }: {
   open: boolean;
   onClose: () => void;
   settings: UserSettings;
   busy: boolean;
   onSave: (patch: Partial<UserSettings>) => Promise<unknown>;
+  /** Members only: shows the account danger zone. Resolves true once deleted. */
+  onDeleteAccount?: () => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState(settings);
   const { t } = useLanguage();
@@ -277,6 +281,12 @@ export function SettingsDrawer({
               <p className="flex items-start gap-2 text-xs text-muted">
                 <Zap size={13} className="mt-0.5 shrink-0 text-teal-ink" /> {t.settings.bedtimeNote}
               </p>
+              {onDeleteAccount && (
+                <section className="border-t border-line pt-4">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">{t.settings.account}</p>
+                  <DeleteAccount onDelete={async () => (await onDeleteAccount()) && onClose()} />
+                </section>
+              )}
             </div>
             <div className="border-t border-line px-6 py-4">
               <button

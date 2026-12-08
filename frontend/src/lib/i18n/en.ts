@@ -157,6 +157,7 @@ export const en = {
     networkError: (url: string) => `Cannot reach the PulseFlow BFF at ${url}`,
     unknownError: "Unknown error",
     somethingWrong: "Something went wrong",
+    rateLimited: "Slow down a moment and try again.",
     serverHint: "The PulseFlow server isn't responding right now. Check your connection and try again in a moment.",
     retry: "Retry",
     backHome: "Back home",
@@ -404,6 +405,7 @@ export const en = {
   settings: {
     title: "Settings",
     close: "Close settings",
+    account: "Account",
     liveT: "Live Activity & Dynamic Island",
     liveSub: "Show your rhythm on the island and lock screen",
     soundT: "Sounds",
