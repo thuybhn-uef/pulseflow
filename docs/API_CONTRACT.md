@@ -301,4 +301,53 @@ export interface ProgressionViewModel {
     - Idempotent: nếu đã nhận trong ngày trả `alreadyClaimed: true, shellsEarned: 0`; nếu nhiệm vụ chưa hoàn thành trả `400 VALIDATION_ERROR`.
     - Response `200`: `{ questId: QuestId, alreadyClaimed: boolean, shellsEarned: number, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
 
+---
+
+## 7. Hợp đồng Cửa hàng Thú cưng & Hồ nước V8 (5 Loài + 5 Hồ + Bơi ngụp lặn)
+
+### 7.1. Danh mục Thú cưng (`CompanionSpecies`) & Hồ nước (`HabitatId`)
+- **5 Loài thú cưng (`CompanionSpecies`):**
+  1. `sea_otter` — Otti Rái cá biển (`0 🐚`, mặc định đã mở)
+  2. `capybara` — Capi Chuột lang nước (`45 🐚`)
+  3. `axolotl` — Loti Kỳ nhông nước hồng (`60 🐚`)
+  4. `seal` — Mochi Hải cẩu tròn (`75 🐚`)
+  5. `penguin` — Pino Chim cánh cụt nhỏ (`90 🐚`)
+- **5 Chủ đề Hồ nước (`HabitatId`):**
+  1. `sunlit_cove` — Vịnh nắng trong (`0 🐚`, mặc định đã mở)
+  2. `onsen_bamboo` — Suối nước nóng Onsen (`50 🐚`)
+  3. `coral_reef` — Rạn san hô nhiệt đới (`65 🐚`)
+  4. `koi_pond` — Hồ sen cá Koi (`80 🐚`)
+  5. `aurora_lagoon` — Đầm cực quang đêm (`100 🐚`)
+
+### 7.2. Mở rộng `CompanionViewModel` (tương thích ngược 100% V1–V7)
+```ts
+export type CompanionSpecies = "sea_otter" | "capybara" | "axolotl" | "seal" | "penguin";
+export type HabitatId = "sunlit_cove" | "onsen_bamboo" | "coral_reef" | "koi_pond" | "aurora_lagoon";
+
+export interface ShopCatalogItem<T extends string = string> {
+  id: T;
+  label: string;
+  costShells: number;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
+// Bổ sung vào CompanionViewModel:
+// species: CompanionSpecies (giá trị mặc định vẫn là 'sea_otter')
+// unlockedSpecies: CompanionSpecies[]
+// speciesCatalog: ShopCatalogItem<CompanionSpecies>[]
+// activeHabitat: HabitatId (mặc định 'sunlit_cove')
+// unlockedHabitats: HabitatId[]
+// habitatCatalog: ShopCatalogItem<HabitatId>[]
+```
+
+### 7.3. Endpoint MỚI trong V8
+24. **`POST /bff/v1/companion/shop`** *(yêu cầu đăng nhập — Khách trả `401 UNAUTHORIZED`)*
+    - Body: `{ category: "species" | "habitat" | "accessory", action: "unlock" | "equip", itemId: string }`
+    - `unlock`: trừ `costShells` trong 1 transaction SQLite (idempotent nếu đã mở, không trừ tiền lần 2; trả `400 VALIDATION_ERROR "Not enough shells"` nếu thiếu vỏ sò), tự động trang bị (`equip`) luôn item vừa mua!
+    - `equip`: chuyển sang thú cưng / hồ nước / phụ kiện đã mở khóa (trả `400 VALIDATION_ERROR` nếu chưa mở khóa).
+    - Response `200`: `{ companion: CompanionViewModel, dashboard: DashboardViewModel, liveActivity: LiveActivityViewModel }`
+    *(Giữ nguyên endpoint cũ `POST /bff/v1/companion/accessories` tương thích ngược 100%.)*
+
+
 
