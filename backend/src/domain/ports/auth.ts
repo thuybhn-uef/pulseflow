@@ -24,6 +24,7 @@ export interface IOAuthAccountRepository {
   link(userId: string, profile: OAuthProfile, id: string, createdAt: string): void;
 }
 export interface IGuestMergeRepository { merge(guestId: string | null, userId: string): boolean }
+export interface IAccountDeletionRepository { deleteAccount(userId: string): void }
 export interface IPasswordHasher { hash(password: string): string; verify(password: string, hash: string): boolean }
 export interface IOAuthExchangeClient {
   getProfile(provider: OAuthProvider, code: string, config: AuthProviderConfig): Promise<OAuthProfile>;

@@ -1,4 +1,5 @@
 import { DomainValidationError } from '../entities/models.js';
+import { trimDateHistory } from './date-history.js';
 import type { AccessoryId, CaffeineStatus, CompanionShopAction, CompanionSpecies, CompanionState, CompanionViewModel, HabitatId, IntakeRecord, OttiMood, ShopCatalogItem } from '../entities/models.js';
 
 export const SPECIES_CATALOG = Object.freeze([
@@ -51,7 +52,7 @@ export class OttiCompanion {
     const shellsEarned = Math.max(0, Math.min(amount, cap - daily[kind]));
     return { shellsEarned, state: {
       ...state, shells: state.shells + shellsEarned, totalEarnedShells: state.totalEarnedShells + shellsEarned,
-      dailyRewards: { ...state.dailyRewards, [day]: { ...daily, [kind]: daily[kind] + shellsEarned } },
+      dailyRewards: { ...trimDateHistory(state.dailyRewards, day, 45), [day]: { ...daily, [kind]: daily[kind] + shellsEarned } },
     } };
   }
 

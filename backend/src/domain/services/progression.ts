@@ -1,4 +1,5 @@
 import type { DailyQuestItem, DailyQuestProgress, ProgressionViewModel, StreakStatus, UserProgressionState } from '../entities/progression.js';
+import { trimDateHistory } from './date-history.js';
 
 const CHECKIN_REWARDS = [
   { xp: 15, shells: 5 }, { xp: 20, shells: 5 }, { xp: 25, shells: 10 },
@@ -61,7 +62,7 @@ export class ProgressionCalculator {
         claims[quest.id] = { xpAwarded: true, shellsClaimed: claims[quest.id]?.shellsClaimed ?? false };
       }
     }
-    return { ...state, xp, claimedQuests: { ...state.claimedQuests, [todayKey]: claims } };
+    return { ...state, xp, claimedQuests: { ...trimDateHistory(state.claimedQuests, todayKey, 45), [todayKey]: claims } };
   }
 
   static view(state: UserProgressionState, todayKey: string, progress: DailyQuestProgress): ProgressionViewModel {

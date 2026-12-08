@@ -6,7 +6,7 @@ import { UnauthorizedError } from '../../domain/entities/auth.js';
 import { DomainValidationError } from '../../domain/entities/models.js';
 import type { IOAuthExchangeClient, ISessionSigner } from '../../domain/ports/auth.js';
 import type { Clock } from '../../domain/ports/repositories.js';
-import type { AuthenticateOAuthUser, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../../application/use-cases/auth.js';
+import type { AuthenticateOAuthUser, DeleteAccount, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../../application/use-cases/auth.js';
 import type { GetDashboardData } from '../../application/use-cases/get-dashboard-data.js';
 import { DashboardPresenter } from '../presenters/dashboard-presenter.js';
 import { LiveActivityPresenter } from '../presenters/live-activity-presenter.js';
@@ -28,6 +28,7 @@ export interface AuthRouteDependencies {
   publicAppUrl: string;
   oauthClient: IOAuthExchangeClient;
   currentUser: GetCurrentAuthUser;
+  deleteAccount: DeleteAccount;
   registerUser: RegisterUser;
   emailDelivery: EmailDeliveryInfo;
   verifyEmail: VerifyEmail;
@@ -79,6 +80,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   app.post('/bff/v1/auth/logout', (_request, reply) => {
     setCookie(reply, 'pf_session', '', 0, deps.secureCookies, sameSite);
     return success({ loggedOut: true });
+  });
+  app.delete('/bff/v1/auth/account', (request, reply) => {
+    const result = deps.deleteAccount.execute(request.authSession);
+    setCookie(reply, 'pf_session', '', 0, deps.secureCookies, sameSite);
+    return success(result);
   });
 
   for (const provider of ['google', 'facebook'] as const) {

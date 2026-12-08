@@ -4,12 +4,16 @@ import { ZodError } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { ConflictError, EmailNotVerifiedError, RateLimitError, UnauthorizedError } from '../domain/entities/auth.js';
 import type { IEmailSender } from '../domain/ports/auth.js';
-import { AuthenticateOAuthUser, EmailOtpService, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../application/use-cases/auth.js';
+import { AuthenticateOAuthUser, DeleteAccount, EmailOtpService, ForgotPassword, GetCurrentAuthUser, LoginUser, RegisterUser, ResendVerification, ResetPassword, VerifyEmail } from '../application/use-cases/auth.js';
 import { HmacSessionSigner, resolveSessionSecret, ScryptPasswordHasher } from '../infrastructure/auth/crypto.js';
 import { EmailSender } from '../infrastructure/auth/email-sender.js';
 import { SqliteEmailOtpRepository } from '../infrastructure/repositories/sqlite-email-otp-repository.js';
 import { OAuthHttpExchangeClient } from '../infrastructure/auth/oauth-client.js';
-import { SqliteGuestMergeRepository, SqliteOAuthAccountRepository, SqliteUserRepository } from '../infrastructure/repositories/sqlite-auth-repositories.js';
+import { SqliteAccountDeletionRepository, SqliteGuestMergeRepository, SqliteOAuthAccountRepository, SqliteUserRepository } from '../infrastructure/repositories/sqlite-auth-repositories.js';
+import { SqliteDataMaintenance } from '../infrastructure/db/maintenance.js';
+import type { MaintenanceConfig } from '../infrastructure/db/maintenance.js';
+import { registerRateLimit } from './rate-limit.js';
+import type { RateLimitConfig } from './rate-limit.js';
 import { registerAuthSession } from './auth-session.js';
 import { registerAuthRoutes } from './routes/auth-routes.js';
 import type { Clock, IdGenerator } from '../domain/ports/repositories.js';
@@ -34,6 +38,8 @@ export interface AppOptions {
   oauthHttpClient?: typeof fetch;
   sessionSecret?: string;
   emailSender?: IEmailSender;
+  rateLimit?: boolean | Partial<RateLimitConfig>;
+  maintenance?: boolean | Partial<MaintenanceConfig>;
 }
 
 export function buildApp(options: AppOptions = {}) {
@@ -47,7 +53,6 @@ export function buildApp(options: AppOptions = {}) {
     db.close();
     throw error;
   }
-  app.addHook('onClose', async () => { db.close(); });
   let signer: HmacSessionSigner;
   let secret: string;
   try {
@@ -111,7 +116,10 @@ export function buildApp(options: AppOptions = {}) {
   const emailSender = options.emailSender ?? new EmailSender();
   const otps = new EmailOtpService(new SqliteEmailOtpRepository(db), emailSender, ids, secret,
     process.env.NODE_ENV !== 'production' && process.env.MAIL_DEV_PREVIEW !== 'false');
-  registerAuthSession(app, signer, secureCookies, cookieSameSite);
+  registerAuthSession(app, signer, secureCookies, cookieSameSite, id => users.findById(id) !== null);
+  if (options.rateLimit ?? options.databasePath !== ':memory:') {
+    registerRateLimit(app, clock, typeof options.rateLimit === 'object' ? options.rateLimit : {});
+  }
   registerAuthRoutes(app, { clock, signer, secureCookies, cookieSameSite, dashboard, emailDelivery: emailSender.getDeliveryInfo(),
     publicAppUrl,
     providers: {
@@ -120,6 +128,7 @@ export function buildApp(options: AppOptions = {}) {
     },
     oauthClient: new OAuthHttpExchangeClient(options.oauthHttpClient),
     currentUser: new GetCurrentAuthUser(users),
+    deleteAccount: new DeleteAccount(new SqliteAccountDeletionRepository(db)),
     registerUser: new RegisterUser(users, passwords, ids, clock, unitOfWork, otps),
     verifyEmail: new VerifyEmail(users, guests, clock, unitOfWork, otps),
     resendVerification: new ResendVerification(users, clock, unitOfWork, otps),
@@ -148,5 +157,24 @@ export function buildApp(options: AppOptions = {}) {
     updateDailyTask: new UpdateDailyTask(tasks, clock, companion, unitOfWork),
     deleteDailyTask: new DeleteDailyTask(tasks),
   });
-  return app;
+  const maintenance = new SqliteDataMaintenance(db, typeof options.maintenance === 'object' ? options.maintenance : {});
+  let startupTimer: ReturnType<typeof setTimeout> | undefined;
+  let maintenanceTimer: ReturnType<typeof setInterval> | undefined;
+  if (options.databasePath !== ':memory:' && options.maintenance !== false) {
+    const maintain = () => {
+      try { maintenance.runOnce(clock.now()); } catch (error) { app.log.error(error, 'Data maintenance failed'); }
+    };
+    app.addHook('onReady', async () => {
+      startupTimer = setTimeout(maintain, 1000);
+      maintenanceTimer = setInterval(maintain, 6 * 60 * 60_000);
+      startupTimer.unref();
+      maintenanceTimer.unref();
+    });
+  }
+  app.addHook('onClose', async () => {
+    clearTimeout(startupTimer);
+    clearInterval(maintenanceTimer);
+    db.close();
+  });
+  return Object.assign(app, { maintenance });
 }

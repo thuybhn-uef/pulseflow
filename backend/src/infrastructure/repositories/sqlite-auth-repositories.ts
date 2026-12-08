@@ -1,10 +1,24 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { AuthUser, OAuthProfile, OAuthProvider, UserCredentials } from '../../domain/entities/auth.js';
-import type { IGuestMergeRepository, IOAuthAccountRepository, IUserRepository } from '../../domain/ports/auth.js';
+import type { IAccountDeletionRepository, IGuestMergeRepository, IOAuthAccountRepository, IUserRepository } from '../../domain/ports/auth.js';
+import { USER_DATA_TABLES } from '../db/maintenance.js';
+import { SqliteUnitOfWork } from '../db/database.js';
 import { SqliteCompanionRepository } from './sqlite-repositories.js';
 import { SqliteProgressionRepository } from './sqlite-progression-repository.js';
 
 type Row = Record<string, SQLOutputValue>;
+
+export class SqliteAccountDeletionRepository implements IAccountDeletionRepository {
+  constructor(private readonly db: DatabaseSync) {}
+  deleteAccount(userId: string): void {
+    new SqliteUnitOfWork(this.db).transaction(() => {
+      for (const table of USER_DATA_TABLES) this.db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
+      this.db.prepare('DELETE FROM email_otps WHERE email IN (SELECT email FROM users WHERE id = ?)').run(userId);
+      this.db.prepare('DELETE FROM oauth_accounts WHERE user_id = ?').run(userId);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    });
+  }
+}
 
 export class SqliteUserRepository implements IUserRepository {
   constructor(private readonly db: DatabaseSync) {}
