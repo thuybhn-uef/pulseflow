@@ -119,11 +119,11 @@ export default function Landing() {
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
-      <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-teal">
+    <Link href="/" className="flex shrink-0 items-center gap-1.5 font-display text-base font-semibold text-ink sm:gap-2 sm:text-lg">
+      <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-teal">
         <Waves size={17} className="text-white" strokeWidth={2.6} />
       </span>
-      PulseFlow
+      <span className="hidden sm:inline">PulseFlow</span>
     </Link>
   );
 }
@@ -162,7 +162,7 @@ function Nav({ source, account }: { source: Source; account: React.ReactNode }) 
           <SourceChip source={source} />
           {account}
           <LangSwitch />
-          <Link href="/app" className="whitespace-nowrap rounded-xl bg-teal px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-deep sm:px-3.5 sm:text-sm">
+          <Link href="/app" className="whitespace-nowrap rounded-xl bg-teal px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-deep sm:px-3.5 sm:text-sm">
             {t.nav.openApp}
           </Link>
         </div>
