@@ -102,29 +102,7 @@ function Accessory({ id, layer }: { id: AccessoryId; layer: "head" | "body" }) {
 /** Pupil offset (SVG units) driven by the pointer inside the aquarium. */
 export type OttiLook = { x: MotionValue<number>; y: MotionValue<number> };
 
-/** Natural, randomized blinks every 3–4.8s. */
-function useBlink(enabled: boolean) {
-  const [closed, setClosed] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    let id: ReturnType<typeof setTimeout>;
-    const loop = () => {
-      id = setTimeout(() => {
-        setClosed(true);
-        id = setTimeout(() => {
-          setClosed(false);
-          loop();
-        }, 140);
-      }, 3000 + Math.random() * 1800);
-    };
-    loop();
-    return () => clearTimeout(id);
-  }, [enabled]);
-  return closed;
-}
-
 function Eyes({ mood, look, joy }: { mood: OttiDisplayMood; look?: OttiLook; joy: boolean }) {
-  const blink = useBlink(mood !== "resting");
   if (mood === "resting")
     return (
       <g>
@@ -151,10 +129,10 @@ function Eyes({ mood, look, joy }: { mood: OttiDisplayMood; look?: OttiLook; joy
     return (
       <g stroke={INK} strokeLinecap="round" fill="none">
         <path d="M45 35.5 L55 37.5 M75 35.5 L65 37.5" strokeWidth="2" />
-        <motion.g style={fill} animate={{ scaleY: blink ? 0.15 : 1 }} transition={{ duration: 0.07 }}>
+        <g className="otti-blink" style={fill}>
           <path d="M47 43 Q51 45 55 43" strokeWidth="2.6" />
           <path d="M65 43 Q69 45 73 43" strokeWidth="2.6" />
-        </motion.g>
+        </g>
       </g>
     );
   const wide = mood === "overcaffeinated" || mood === "zoomies";
@@ -173,7 +151,7 @@ function Eyes({ mood, look, joy }: { mood: OttiDisplayMood; look?: OttiLook; joy
           <path d="M75 37 Q70 36 65 33.5" />
         </g>
       )}
-      <motion.g style={fill} animate={{ scaleY: blink ? 0.1 : 1 }} transition={{ duration: 0.07 }}>
+      <g className="otti-blink" style={fill}>
         {[51, 69].map((x) => (
           <g key={x}>
             {(wide || thirsty) && <circle cx={x} cy="42" r={thirsty ? 4.6 : 5} fill="#fff" />}
@@ -183,7 +161,7 @@ function Eyes({ mood, look, joy }: { mood: OttiDisplayMood; look?: OttiLook; joy
             </motion.g>
           </g>
         ))}
-      </motion.g>
+      </g>
     </g>
   );
 }
@@ -251,6 +229,7 @@ export function OttiSvg({
   className,
   look,
   joy = false,
+  waving = false,
   drinking = false,
 }: {
   mood: OttiDisplayMood;
@@ -263,6 +242,8 @@ export function OttiSvg({
   look?: OttiLook;
   /** Petted: happy squint + paws up. */
   joy?: boolean;
+  /** Waving hello with the right paw. */
+  waving?: boolean;
   /** Sipping from a shell cup after a logged drink. */
   drinking?: boolean;
 }) {
@@ -276,35 +257,28 @@ export function OttiSvg({
     ? [[52, 68], [68, 68]]
     : joy
       ? [[37, 52], [83, 52]]
-      : holdingMug
+      : waving
+        ? [[49, 70], [86, 46]]
+        : holdingMug
         ? [[47, 80], [73, 80]]
         : mood === "hydrated"
           ? [[49, 70], [83, 55]]
           : [[49, 70], [71, 70]];
+  const idlePaws = !joy && !waving && !drinking && !holdingMug && mood !== "hydrated";
   const pawMotion = (i: number): { animate: TargetAndTransition; transition: Transition } =>
-    joy
-      ? { animate: { rotate: [-14, 14] }, transition: { duration: 0.22, repeat: Infinity, repeatType: "mirror" } }
+    joy || (waving && i === 1)
+      ? { animate: { rotate: [-24, 24] }, transition: { duration: 0.2, repeat: Infinity, repeatType: "mirror" } }
       : mood === "hydrated" && i === 1 && !drinking
         ? { animate: { rotate: [-22, 22] }, transition: { duration: 0.45, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" } }
         : drinking || holdingMug
           ? { animate: { y: 0 }, transition: { duration: 0.2 } }
-          : { animate: { y: [0, -2.5, 0] }, transition: { duration: 1.6, delay: i * 0.8, repeat: Infinity, ease: "easeInOut" } };
+          : { animate: { y: 0 }, transition: { duration: 0.2 } };
 
   return (
     <svg viewBox={crop ? "18 4 84 84" : "0 0 120 120"} width={size} height={size} className={className} aria-hidden overflow="visible">
       <motion.g style={{ ...fill, transformOrigin: "50% 60%" }} animate={m.animate} transition={m.transition}>
         {/* tail */}
-        <motion.ellipse
-          cx="88"
-          cy="100"
-          rx="16"
-          ry="6"
-          fill={FUR_DARK}
-          style={{ transformBox: "fill-box", transformOrigin: "0% 50%" }}
-          initial={{ rotate: -25 }}
-          animate={{ rotate: [-25, -15, -25] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-        />
+        <ellipse cx="88" cy="100" rx="16" ry="6" fill={FUR_DARK} className="otti-tail" style={{ transformBox: "fill-box", transformOrigin: "0% 50%" }} />
         {/* body + breathing belly */}
         <ellipse cx="60" cy="80" rx="30" ry="31" fill={FUR} />
         <motion.ellipse
@@ -319,15 +293,10 @@ export function OttiSvg({
         />
         {/* ears with the occasional twitch */}
         {[38, 82].map((x, i) => (
-          <motion.g
-            key={x}
-            style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
-            animate={{ rotate: [0, 0, i ? 16 : -16, i ? -5 : 5, 0] }}
-            transition={{ duration: i ? 7.3 : 5.6, times: [0, 0.86, 0.9, 0.95, 1], repeat: Infinity, delay: i * 1.3 }}
-          >
+          <g key={x} className={i ? "otti-ear-r" : "otti-ear-l"} style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}>
             <circle cx={x} cy="24" r="6.5" fill={FUR} />
             <circle cx={x} cy="24.5" r="3.2" fill="#E8B4A0" />
-          </motion.g>
+          </g>
         ))}
         {/* head */}
         <circle cx="60" cy="42" r="26" fill={FUR} />
@@ -369,11 +338,19 @@ export function OttiSvg({
         {/* paws */}
         {paws.map(([cx, cy], i) => {
           const pm = pawMotion(i);
-          return (
-            <motion.g key={`${i}-${cx}-${cy}`} style={fill} animate={pm.animate} transition={pm.transition}>
+          const paw = (
+            <motion.g style={fill} animate={pm.animate} transition={pm.transition}>
               <ellipse cx={cx} cy={cy} rx="6" ry="5" fill={FUR_DARK} />
               <ellipse cx={cx} cy={cy + 1.4} rx="3" ry="1.8" fill="#C99A72" opacity="0.55" />
             </motion.g>
+          );
+          if (!idlePaws) return <g key={`${i}-${cx}-${cy}`}>{paw}</g>;
+          // An invisible arm stretches the group's box up to the shoulder, so the paw paddles in an arc around it.
+          return (
+            <g key={`${i}-${cx}-${cy}`} className={i ? "otti-paw-r" : "otti-paw-l"} style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}>
+              <rect x={cx - 1} y={cy - 16} width="2" height="16" opacity={0} />
+              {paw}
+            </g>
           );
         })}
         <Accessory id={headAccessory} layer="head" />
@@ -417,14 +394,12 @@ const KELP = [
 
 function Fish({ body, fin, stripe, top, dur, delay, size }: { body: string; fin: string; stripe?: string; top: string; dur: number; delay: number; size: number }) {
   return (
-    <motion.div
-      className="absolute"
-      style={{ top }}
-      initial={{ left: "8%" }}
-      animate={{ left: ["8%", "80%", "80%", "8%", "8%"], scaleX: [1, 1, -1, -1, 1], y: [0, -6, 0, 6, 0] }}
-      transition={{ duration: dur, delay, repeat: Infinity, ease: "easeInOut", times: [0, 0.46, 0.5, 0.96, 1] }}
+    // Full-width lane slides across the tank (otti-fish-a); the fish turns and bobs inside it (otti-fish-b).
+    <div
+      className="otti-fish-a pointer-events-none absolute inset-x-0"
+      style={{ top, ["--fish-dur" as string]: `${dur}s`, animationDelay: `${delay}s` } as React.CSSProperties}
     >
-      <svg width={size} height={size * 0.64} viewBox="0 0 32 20" overflow="visible">
+      <svg className="otti-fish-b block" style={{ animationDelay: `${delay}s` }} width={size} height={size * 0.64} viewBox="0 0 32 20" overflow="visible">
         <motion.path
           d="M8 10 L0 3 L1.8 10 L0 17 Z"
           fill={fin}
@@ -443,7 +418,7 @@ function Fish({ body, fin, stripe, top, dur, delay, size }: { body: string; fin:
         <circle cx="25.4" cy="8.6" r="1.7" fill="#1F2421" />
         <circle cx="25.9" cy="8.1" r="0.55" fill="#fff" />
       </svg>
-    </motion.div>
+    </div>
   );
 }
 
@@ -451,20 +426,18 @@ function Seabed() {
   return (
     <>
       {KELP.map((k, i) => (
-        <motion.svg
+        <svg
           key={k.x}
-          className="pointer-events-none absolute bottom-3"
-          style={{ left: k.x, transformOrigin: "50% 100%" }}
+          className="otti-kelp pointer-events-none absolute bottom-3"
+          style={{ left: k.x, animationDuration: `${k.d}s`, animationDelay: `${-i * 0.7}s` }}
           width="22"
           height={k.h}
           viewBox={`0 0 22 ${k.h}`}
-          animate={{ rotate: [-6, 6, -6], skewX: [-5, 5, -5] }}
-          transition={{ duration: k.d, repeat: Infinity, ease: "easeInOut", delay: i * 0.4 }}
           aria-hidden
         >
           <path d={`M11 ${k.h} C 3 ${k.h * 0.72}, 19 ${k.h * 0.42}, 10 2`} stroke={k.c} strokeWidth="4.5" fill="none" strokeLinecap="round" />
           <path d={`M12 ${k.h} C 18 ${k.h * 0.78}, 6 ${k.h * 0.55}, 15 ${k.h * 0.3}`} stroke={k.c} strokeOpacity="0.7" strokeWidth="3" fill="none" strokeLinecap="round" />
-        </motion.svg>
+        </svg>
       ))}
       <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-9 w-full" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden>
         <path d="M0 14 Q 25 6 50 12 T 100 11 T 150 13 T 200 9 V36 H0Z" fill="#E8D5B7" />
@@ -569,6 +542,30 @@ function MoodFx({ mood }: { mood: OttiDisplayMood }) {
   return null;
 }
 
+type OttiAction = "pet" | "wave" | "splash";
+const REACTION: Record<OttiAction | "drink", TargetAndTransition> = {
+  drink: { rotate: [0, -7, -7, -3, -7, 0], y: [0, -6, -6, -4, -6, 0] },
+  pet: { y: [0, -30, 0, -12, 0], scale: [1, 1.1, 0.95, 1.04, 1] },
+  wave: { rotate: [0, -12, 10, -12, 10, 0], y: [0, -6, -4, -6, -4, 0] },
+  splash: { rotate: [0, 0, 360, 360], y: [0, -26, 22, 0], scale: [1, 1.05, 0.95, 1] },
+};
+const ACTION_ICON: Record<OttiAction, string> = { pet: "🤲", wave: "👋", splash: "🌊" };
+const ACTION_LABEL: Record<OttiAction, { vi: string; en: string }> = {
+  pet: { vi: "Vuốt ve", en: "Pet" },
+  wave: { vi: "Vẫy chào", en: "Wave" },
+  splash: { vi: "Lặn sóng", en: "Splash" },
+};
+const ACTION_LINES: Record<"wave" | "splash", { vi: string[]; en: string[] }> = {
+  wave: {
+    vi: ["Xin chào! 👋 Hôm nay uống nước chưa nè?", "Chào bạn nha! Otti nhớ bạn quá 💛", "Hí lô! Cùng giữ nhịp hôm nay nhé 🌊"],
+    en: ["Hi there! 👋 Had some water yet?", "Hello friend! Otti missed you 💛", "Hey hey! Let's keep the flow today 🌊"],
+  },
+  splash: {
+    vi: ["Ùm! Lộn một vòng mát rượi 🌊", "Bùm bùm! Otti lặn giỏi chưa? 💦"],
+    en: ["Splash! One cool somersault 🌊", "Ta-da! Nice dive, right? 💦"],
+  },
+};
+
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
@@ -583,6 +580,7 @@ export function OttiAquarium({
   speech,
   height = 300,
   justDrankKey,
+  actions = true,
 }: {
   mood: OttiDisplayMood;
   accessory: AccessoryId;
@@ -591,6 +589,8 @@ export function OttiAquarium({
   height?: number;
   /** Increment after each logged drink to play the drinking celebration. */
   justDrankKey?: number;
+  /** Show the Pet / Wave / Splash buttons under the tank. */
+  actions?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const level = Math.max(16, Math.min(68, waterPct * 0.68));
@@ -598,6 +598,7 @@ export function OttiAquarium({
   // Float at the surface, but never so high that Otti's head (or hat) reaches the speech bubble.
   const anchor = Math.min(level, ((height - 86 - ottiSize * 0.45) / height) * 100);
   const [poke, setPoke] = useState(0);
+  const [act, setAct] = useState<OttiAction | null>(null);
   const [pokeLine, setPokeLine] = useState<string | null>(null);
   const [joy, setJoy] = useState(false);
   const [drinking, setDrinking] = useState(false);
@@ -627,22 +628,29 @@ export function OttiAquarium({
     lookY.set(0);
   };
 
-  const pet = () => {
-    setPoke((n) => n + 1);
-    setJoy(true);
-    setPokeLine(t.otti.pokes[Math.floor(Math.random() * t.otti.pokes.length)]);
+  const isVi = lang === "vi";
+  const play = (kind: OttiAction) => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    later(() => setJoy(false), 1400);
+    setPoke((n) => n + 1);
+    setAct(kind);
+    setJoy(kind === "pet");
+    const lines = kind === "pet" ? t.otti.pokes : ACTION_LINES[kind][isVi ? "vi" : "en"];
+    setPokeLine(lines[Math.floor(Math.random() * lines.length)]);
+    later(() => {
+      setJoy(false);
+      setAct(null);
+    }, 1500);
     later(() => setPokeLine(null), 2600);
   };
+  const pet = () => play("pet");
   const sipLine = lang === "vi" ? "Ực ực… mát quá! Cảm ơn bạn nha 💧" : "Gulp gulp… so refreshing! Thank you 💧";
   const bubble = drinking
     ? sipLine
     : pokeLine ?? (lang === "vi" || mood === "resting" || mood === "thirsty" ? t.otti.moodLine[mood] : speech || t.otti.moodLine[mood]);
 
   return (
-    <MotionConfig reducedMotion="user">
+    <div className="w-full">
       <div
         className="relative w-full select-none overflow-hidden rounded-[30px]"
         style={{
@@ -684,8 +692,8 @@ export function OttiAquarium({
               style={{ top: c.top, left: c.left, width: c.w, animationDelay: `${c.delay}s` }}
             />
           ))}
-          <Fish body="#F08A4B" fin="#E06F35" stripe="#FFFDF9" top="22%" dur={13} delay={0} size={30} />
-          <Fish body="#F5C842" fin="#E5A92F" top="50%" dur={17} delay={2.5} size={24} />
+          <Fish body="#F08A4B" fin="#E06F35" stripe="#FFFDF9" top="22%" dur={11} delay={0} size={30} />
+          <Fish body="#F5C842" fin="#E5A92F" top="50%" dur={14} delay={-7} size={24} />
           {BUBBLES.map((b, i) => (
             <span
               key={i}
@@ -710,24 +718,23 @@ export function OttiAquarium({
           transition={{ type: "spring", stiffness: 35, damping: 14 }}
         >
           {/* slow swim / drift across the cove */}
-          <motion.div
-            animate={mood === "resting" ? { x: [-6, 6, -6] } : { x: [-18, 18, -18] }}
-            transition={{ duration: mood === "resting" ? 12 : 9, repeat: Infinity, ease: "easeInOut" }}
-          >
+          <div className="otti-swim" style={mood === "resting" ? { animationDuration: "12s" } : undefined}>
             <motion.div
               key={`${poke}-${drinking}`}
-              animate={
-                drinking
-                  ? { rotate: [0, -7, -7, -3, -7, 0], y: [0, -6, -6, -4, -6, 0] }
-                  : poke
-                    ? { y: [0, -18, 0, -8, 0], scale: [1, 1.08, 0.96, 1.03, 1] }
-                    : undefined
-              }
-              transition={{ duration: drinking ? 2.4 : 0.7, ease: "easeOut" }}
+              animate={drinking ? REACTION.drink : act ? REACTION[act] : undefined}
+              transition={{ duration: drinking ? 2.4 : act === "pet" ? 0.9 : 1.3, ease: "easeInOut" }}
             >
-              <OttiSvg mood={mood} accessory={accessory} size={ottiSize} look={{ x: lookX, y: lookY }} joy={joy} drinking={drinking} />
+              <OttiSvg
+                mood={mood}
+                accessory={accessory}
+                size={ottiSize}
+                look={{ x: lookX, y: lookY }}
+                joy={joy}
+                waving={act === "wave"}
+                drinking={drinking}
+              />
             </motion.div>
-          </motion.div>
+          </div>
           <div className="pointer-events-none absolute inset-0">
             <MoodFx mood={mood} />
             <AnimatePresence>
@@ -742,8 +749,30 @@ export function OttiAquarium({
                     transition={{ duration: 1.1, delay: i * 0.22 }}
                   />
                 ))}
-              {poke > 0 &&
-                pokeLine &&
+              {act === "splash" &&
+                [-3, -2, -1, 1, 2, 3].map((d) => (
+                  <motion.span
+                    key={`splash-${poke}-${d}`}
+                    className="absolute left-1/2 top-[55%] h-2.5 w-2 rounded-full bg-[#9ED8E0] ring-1 ring-white/70"
+                    initial={{ opacity: 1, x: 0, y: 0 }}
+                    animate={{ opacity: 0, x: d * 22, y: [0, -44 - Math.abs(d) * 8, 14] }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 1.1, delay: 0.45 + Math.abs(d) * 0.04, ease: "easeOut" }}
+                  />
+                ))}
+              {act === "splash" &&
+                [0, 1, 2, 3, 4].map((i) => (
+                  <motion.span
+                    key={`sbub-${poke}-${i}`}
+                    className="absolute top-[70%] rounded-full border border-white/90 bg-white/30"
+                    style={{ left: `${30 + i * 10}%`, width: 6 + (i % 3) * 3, height: 6 + (i % 3) * 3 }}
+                    initial={{ opacity: 0.9, y: 0 }}
+                    animate={{ opacity: 0, y: -80 - i * 10 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 1.4, delay: 0.2 + i * 0.08, ease: "easeOut" }}
+                  />
+                ))}
+              {act === "pet" &&
                 [0, 1, 2, 3, 4].map((i) => (
                   <motion.span
                     key={`${poke}-${i}`}
@@ -802,7 +831,22 @@ export function OttiAquarium({
           </span>
         </div>
       </div>
-    </MotionConfig>
+      {actions && (
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {(["pet", "wave", "splash"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => play(k)}
+              className="flex min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-teal-soft px-2 py-2 text-xs font-bold text-teal-ink ring-1 ring-teal/20 transition hover:bg-teal/15 active:scale-95"
+            >
+              <span aria-hidden>{ACTION_ICON[k]}</span>
+              <span className="truncate">{ACTION_LABEL[k][isVi ? "vi" : "en"]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -820,10 +864,13 @@ const ACCESSORY_ORDER: Array<{ id: AccessoryId; cost: number }> = [
 export function ShellWardrobe({
   companion,
   busy,
+  guest = false,
   onAction,
 }: {
   companion: CompanionViewModel;
   busy: boolean;
+  /** Guests can browse; Unlock/Equip still calls onAction, which opens sign-in. */
+  guest?: boolean;
   onAction: (action: "unlock" | "equip", id: AccessoryId) => void;
 }) {
   const { t, lang } = useLanguage();
@@ -839,6 +886,14 @@ export function ShellWardrobe({
   const xpPct = (companion.xp / Math.max(1, companion.nextLevelXp)) * 100;
   return (
     <div className="glass rounded-[26px] p-5">
+      {guest && (
+        <p className="mb-3 flex items-start gap-2 rounded-2xl bg-terra-soft px-3 py-2.5 text-xs font-medium leading-snug text-terra-ink ring-1 ring-terra/25">
+          <Lock size={14} className="mt-px shrink-0" />
+          {lang === "vi"
+            ? "Chế độ Khách: Đăng nhập miễn phí để mua & đeo phụ kiện (giữ nguyên vỏ sò)"
+            : "Guest mode: sign in free to unlock & wear accessories (your shells are kept)"}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-display text-lg font-semibold text-ink">{t.otti.wardrobe}</p>
@@ -883,19 +938,19 @@ export function ShellWardrobe({
                   type="button"
                   disabled={busy}
                   onClick={() => onAction("equip", a.id)}
-                  className="mt-1.5 rounded-lg bg-sand-2 px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:bg-line disabled:opacity-50"
+                  className="mt-1.5 flex items-center gap-1 rounded-lg bg-sand-2 px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:bg-line disabled:opacity-50"
                 >
-                  {t.otti.equip}
+                  {guest && <Lock size={10} />} {t.otti.equip}
                 </button>
               ) : (
                 <button
                   type="button"
-                  disabled={busy || !afford}
+                  disabled={busy || (!afford && !guest)}
                   onClick={() => onAction("unlock", a.id)}
                   title={afford ? undefined : t.otti.notEnough}
                   className="mt-1.5 flex items-center gap-1 rounded-lg bg-honey-soft px-2 py-1 text-[11px] font-semibold text-honey-ink ring-1 ring-honey/30 transition hover:bg-honey/20 disabled:opacity-40"
                 >
-                  {afford ? <Shell size={11} /> : <Lock size={11} />} {a.costShells}
+                  {afford && !guest ? <Shell size={11} /> : <Lock size={11} />} {a.costShells}
                 </button>
               )}
             </div>

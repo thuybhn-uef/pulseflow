@@ -2,6 +2,9 @@ import type {
   AccessoryId,
   AuthMeResponse,
   AuthMutationResponse,
+  BuyFreezeResponse,
+  CheckInResponse,
+  ClaimQuestResponse,
   CompanionViewModel,
   DailyTaskRecord,
   DashboardViewModel,
@@ -11,6 +14,7 @@ import type {
   LandingViewModel,
   LiveActivityViewModel,
   OtpSentResponse,
+  QuestId,
   RegisterPendingResponse,
   ResetPasswordResponse,
   Snapshots,
@@ -100,6 +104,10 @@ export const bff = {
     call<Snapshots & { task: DailyTaskRecord; shellsEarned: number }>(`/tasks/${encodeURIComponent(id)}`, json("PATCH", patch)),
   deleteTask: (id: string) => call<Snapshots & { deletedId: string }>(`/tasks/${encodeURIComponent(id)}`, json("DELETE")),
   resetDay: () => call<Snapshots & { reset: true }>("/day/reset", json("POST", {})),
+  // V7 progression (member-only: checkIn, buyStreakFreeze)
+  checkIn: () => call<CheckInResponse>("/checkin", json("POST", {})),
+  buyStreakFreeze: () => call<BuyFreezeResponse>("/streak/freeze/buy", json("POST", {})),
+  claimQuest: (id: QuestId) => call<ClaimQuestResponse>(`/quests/${encodeURIComponent(id)}/claim`, json("POST", {})),
   // V4 auth
   authMe: () => call<AuthMeResponse>("/auth/me"),
   register: (body: { name: string; email: string; password: string }) =>

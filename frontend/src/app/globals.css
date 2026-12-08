@@ -148,3 +148,77 @@ input[type="time"] { color-scheme: light; }
   .otti-bubble { animation: none; opacity: 0; }
   .caustic { animation: none; }
 }
+
+/*
+ * V7 living Otti: continuous motion runs on compositor-only CSS transforms so it
+ * stays 60fps everywhere. Deliberately NOT gated by prefers-reduced-motion —
+ * users asked to see Otti move (Battery Saver flips that flag on many phones).
+ */
+@keyframes otti-swim {
+  0%, 100% { transform: translate3d(-22px, 0, 0) rotate(-4.5deg); }
+  25% { transform: translate3d(0, -7px, 0) rotate(0deg); }
+  50% { transform: translate3d(22px, 0, 0) rotate(4.5deg); }
+  75% { transform: translate3d(0, 5px, 0) rotate(0deg); }
+}
+.otti-swim { animation: otti-swim 5.5s ease-in-out infinite; will-change: transform; }
+
+@keyframes otti-blink {
+  0%, 84%, 89%, 93%, 100% { transform: scaleY(1); }
+  86.5% { transform: scaleY(0.08); }
+  91% { transform: scaleY(0.08); }
+}
+.otti-blink { animation: otti-blink 3.4s ease-in-out infinite; }
+
+@keyframes otti-paw-l {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes otti-paw-r {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-18deg); }
+}
+.otti-paw-l { animation: otti-paw-l 1.1s ease-in-out infinite; }
+.otti-paw-r { animation: otti-paw-r 1.1s ease-in-out infinite; animation-delay: -0.3s; }
+
+@keyframes otti-tail {
+  0%, 100% { transform: rotate(-30deg); }
+  50% { transform: rotate(-8deg); }
+}
+.otti-tail { animation: otti-tail 0.9s ease-in-out infinite; }
+
+@keyframes otti-ear-l {
+  0%, 78%, 100% { transform: rotate(0deg); }
+  82% { transform: rotate(-20deg); }
+  86% { transform: rotate(6deg); }
+  90% { transform: rotate(-12deg); }
+}
+@keyframes otti-ear-r {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  64% { transform: rotate(20deg); }
+  68% { transform: rotate(-6deg); }
+  72% { transform: rotate(12deg); }
+}
+.otti-ear-l { animation: otti-ear-l 4.2s ease-in-out infinite; }
+.otti-ear-r { animation: otti-ear-r 5.1s ease-in-out infinite; }
+
+/* Fish: the full-width lane travels the tank (a), the fish itself turns + bobs (b). Same duration keeps them in sync. */
+@keyframes otti-fish-a {
+  0%, 100% { transform: translate3d(3%, 0, 0); }
+  46%, 50% { transform: translate3d(82%, 0, 0); }
+  96% { transform: translate3d(3%, 0, 0); }
+}
+@keyframes otti-fish-b {
+  0%, 47% { transform: translateY(0) scaleX(1); }
+  23% { transform: translateY(-6px) scaleX(1); }
+  49%, 97% { transform: translateY(0) scaleX(-1); }
+  73% { transform: translateY(6px) scaleX(-1); }
+  99%, 100% { transform: translateY(0) scaleX(1); }
+}
+.otti-fish-a { animation: otti-fish-a var(--fish-dur, 12s) ease-in-out infinite; will-change: transform; }
+.otti-fish-b { animation: otti-fish-b var(--fish-dur, 12s) ease-in-out infinite; }
+
+@keyframes otti-kelp {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+.otti-kelp { animation: otti-kelp 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
