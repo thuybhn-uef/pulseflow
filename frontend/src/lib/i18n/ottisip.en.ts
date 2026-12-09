@@ -27,6 +27,8 @@ export const ottisipEn = {
     goalReached: "Goal reached! 🎉",
     thirsty: "A sip, please? 💧",
     lagoonAria: (name: string, pct: number) => `${name} swimming in a lagoon that is ${pct}% full`,
+    actionsAria: "Play with your pet",
+    actions: { pet: "Pet", glide: "Glide", backstroke: "Float", shore: "Beach", dock: "Dive in" },
   },
   cove: {
     shareTitle: "Share card",

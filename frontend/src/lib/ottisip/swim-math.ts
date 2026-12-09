@@ -28,11 +28,11 @@ export function springStep(x: number, v: number, target: number, dt: number, k =
 }
 
 /**
- * Water surface y (px from the top) for a fill percentage. 0% still leaves a shallow 16% pool so the pet can swim;
- * 100% fills to 92% of the height and anything above stops at the brim (no overflow that rewards over-drinking).
+ * Water surface y (px from the top) for a fill percentage. 0% still leaves a deep 34% pool so pets can dive, loop
+ * and leap off the dock; 100% fills to 88% of the height and anything above stops at the brim (no overflow that rewards over-drinking).
  */
 export function levelY(height: number, pct: number): number {
-  return height * (1 - (0.16 + 0.76 * (clamp(pct, 0, 100) / 100)));
+  return height * (1 - (0.34 + 0.54 * (clamp(pct, 0, 100) / 100)));
 }
 
 export type WaveLayer = 0 | 1 | 2;
