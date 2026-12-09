@@ -29,7 +29,7 @@ const PROFILE: Record<CompanionSpecies, { amp: number; freq: number; speed: numb
   penguin: { amp: 8.5, freq: 4.2, speed: 7.0 },
   capybara: { amp: 6.5, freq: 4.0, speed: 4.6 },
 };
-const RATIO: Record<string, number> = { sea_otter: 337 / 520, axolotl: 272 / 520, seal: 385 / 520, penguin: 432 / 520, capybara: 417 / 520, float: 321 / 520 };
+const RATIO: Record<string, number> = { sea_otter: 243 / 400, axolotl: 229 / 400, seal: 281 / 400, penguin: 301 / 400, capybara: 283 / 400, float: 321 / 520 };
 /** Head centre as a fraction of the drawn box, from its centre (pet faces +x). */
 const HEAD: Record<string, [number, number]> = { sea_otter: [0.25, -0.2], axolotl: [0.3, -0.12], seal: [0.28, -0.18], penguin: [0.24, -0.24], capybara: [0.27, -0.2], float: [0.27, -0.22] };
 
@@ -45,7 +45,7 @@ function sprite(src: string): HTMLImageElement | undefined {
   return img;
 }
 const isFloatArt = (sp: CompanionSpecies, float: boolean) => float && sp === "sea_otter";
-const srcOf = (sp: CompanionSpecies, float: boolean) => (isFloatArt(sp, float) ? "/pets/sea_otter-float.webp" : `/pets/${sp}-swim.webp`);
+const srcOf = (sp: CompanionSpecies, float: boolean) => (isFloatArt(sp, float) ? "/pets/sea_otter-float.webp" : `/pets/${sp}-sheet.webp`);
 
 /** Drawn size of a pet (CSS px). */
 export function petBox(species: CompanionSpecies, scale: number, float = false) {
@@ -111,8 +111,10 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   const prof = PROFILE[f.species] ?? PROFILE.sea_otter;
   const effort = d.pose === "shore" ? 0.6 : float ? 0.35 : Math.min(1.6, 0.55 + d.speed / 160);
   d.phase += dt * prof.speed * effort;
-  const amp = d.pose === "shore" ? 0 : prof.amp * sc * 0.72 * (float ? 0.18 : 1);
+  const amp = d.pose === "shore" ? 0 : prof.amp * sc * 0.38 * (float ? 0.25 : 1);
   const s = W / 120; // accessory design units
+  const isSheet = !isFloatArt(f.species, float);
+  const frameIdx = !isSheet ? 0 : d.pose === "shore" ? (Math.sin(f.t * 0.9) > 0.88 ? 2 : 0) : Math.floor(d.phase * 0.95) % 4;
 
   // --- body into an offscreen buffer: mesh strips → accessories → sunlit rim shimmer ---
   const pad = Math.ceil(amp + 30 * s);
@@ -137,13 +139,14 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   b.save();
   b.translate(0, (-H * (breath - 1)) / 2); // breathe from the belly/feet, not the centre
   b.scale(1, breath);
-  const [iw, ih] = [img.naturalWidth, img.naturalHeight];
-  const [sw, dw] = [iw / N, W / N];
+  const [frameW, ih] = [isSheet ? img.naturalWidth / 4 : img.naturalWidth, img.naturalHeight];
+  const frameX = frameIdx * frameW;
+  const [sw, dw] = [frameW / N, W / N];
   for (let i = 0; i < N; i++) {
     const u = 1 - (i + 0.5) / N; // the art faces +x: rightmost strip = nose
     const dy = amp * Math.pow(u, 1.65) * Math.sin(u * prof.freq - d.phase);
-    const sx0 = i * sw;
-    const sW = Math.min(sw + (OVERLAP * sw) / dw, iw - sx0);
+    const sx0 = frameX + i * sw;
+    const sW = Math.min(sw + (OVERLAP * sw) / dw, frameX + frameW - sx0);
     b.drawImage(img, sx0, 0, sW, ih, -W / 2 + i * dw, -H / 2 + dy, (sW * dw) / sw, H);
   }
   b.restore();
