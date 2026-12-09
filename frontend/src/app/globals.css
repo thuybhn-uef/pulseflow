@@ -299,3 +299,32 @@ input[type="time"] { color-scheme: light; }
   100% { transform: translateY(-120px); opacity: 0; }
 }
 .habitat-glow { animation: habitat-glow 7s ease-in infinite; }
+
+/*
+ * OttiSip 2D swim rig. The rAF engine only moves/turns the whole pet; limbs, tail,
+ * gills and bubbles run on compositor CSS loops. `--paddle` sets the stroke period.
+ */
+@keyframes swim-paddle { 0%, 100% { transform: rotate(-38deg); } 50% { transform: rotate(32deg); } }
+@keyframes swim-flipper { 0%, 100% { transform: rotate(-58deg); } 50% { transform: rotate(22deg); } }
+@keyframes swim-tail { 0%, 100% { transform: rotate(-15deg); } 50% { transform: rotate(15deg); } }
+@keyframes swim-undulate { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.035, 0.965); } }
+@keyframes swim-gulp { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06, 1.1); } }
+@keyframes swim-bubble {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translate(-8px, -38px) scale(1.15); opacity: 0; }
+}
+@keyframes swim-bob { 0%, 100% { transform: translateY(0) rotate(-2.5deg); } 50% { transform: translateY(-3px) rotate(2.5deg); } }
+@keyframes swim-kick { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(16deg); } }
+.swim-paddle, .swim-flipper, .swim-kick { transform-box: fill-box; transform-origin: 50% 0%; }
+.swim-paddle { animation: swim-paddle var(--paddle, 0.9s) ease-in-out infinite; }
+.swim-flipper { animation: swim-flipper var(--paddle, 0.9s) ease-in-out infinite; }
+.swim-kick { animation: swim-kick calc(var(--paddle, 0.9s) * 2.2) ease-in-out infinite; }
+.swim-alt { animation-delay: calc(var(--paddle, 0.9s) * -0.5); }
+.swim-tail { animation: swim-tail calc(var(--paddle, 0.9s) * 1.4) ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+.swim-undulate { animation: swim-undulate calc(var(--paddle, 0.9s) * 2) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.swim-gulp { animation: swim-gulp 0.45s ease-in-out 3; transform-box: fill-box; transform-origin: 50% 80%; }
+.swim-bubble { animation: swim-bubble 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.swim-bob { animation: swim-bob 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.swim-glide .swim-paddle, .swim-glide .swim-flipper, .swim-glide .swim-kick { animation-play-state: paused; }
+.lagoon-still, .lagoon-still * { animation-play-state: paused !important; }
