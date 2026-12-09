@@ -1,39 +1,56 @@
 "use client";
 
 /**
- * Retina 60 FPS canvas renderer for swimming & shore pets (leader + pair mate).
- * Smoothly cross-fades adjacent sprite-sheet frames into a scratch canvas before applying a
- * progressive 20-strip traveling sine wave, so limbs & tail glide smoothly at 60 FPS with zero frame popping.
- * Also renders splash droplets, expanding surface rings, bubbles, and golden sparkles directly on canvas
- * (zero React state churn during animation).
+ * Crisp 60 FPS Retina canvas renderer for swimming, belly-up kicking, and on-shore pets.
+ * Zero alpha cross-fade ghosting: always draws one razor-sharp studio sprite per pose,
+ * animated smoothly via 24-strip fluid spine/tail/foot wave deformation, volume-preserving
+ * swim propulsion, natural eye blinks / happy `^ ^` expressions, and canvas-native emotes & splashes.
  */
 import { useEffect, type RefObject } from "react";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 
 export type PetPose = "swim" | "float" | "shore" | "walk";
+export type PetEmote = "calm" | "happy" | "play" | "sleepy" | "love" | "curious";
 export type PetDraw = {
-  on: boolean; mate: boolean; x: number; y: number; face: number; sx: number; rot: number; pose: PetPose;
+  on: boolean; mate: boolean; x: number; y: number; face: number; sx: number; rot: number; pose: PetPose; emote: PetEmote;
   scale: number; speed: number; under: boolean; wake: boolean; swirl: boolean; phase: number;
 };
 type Particle = {
-  kind: "bubble" | "spark" | "drop" | "ring";
+  kind: "bubble" | "spark" | "drop" | "ring" | "note" | "heart" | "zzz";
   x: number; y: number; vx: number; vy: number; life: number; max: number; r: number;
 };
 export type PetFrame = { species: CompanionSpecies; accessory: AccessoryId; surface: number; t: number; pets: PetDraw[]; parts: Particle[] };
 
-const N = 20; // silky mesh strips
+const N = 24; // silky wave mesh strips
 const OVERLAP = 1.6;
-const PET_W = 104;
-const PLUMP = 1.1;
+const PET_W = 108;
+const PLUMP = 1.06;
 const PROFILE: Record<CompanionSpecies, { amp: number; freq: number; speed: number }> = {
-  sea_otter: { amp: 12, freq: 5.0, speed: 5.4 },
-  axolotl: { amp: 14, freq: 6.2, speed: 6.4 },
-  seal: { amp: 11, freq: 4.8, speed: 5.2 },
-  penguin: { amp: 9.5, freq: 4.4, speed: 6.2 },
-  capybara: { amp: 7, freq: 4.0, speed: 4.4 },
+  sea_otter: { amp: 13.5, freq: 5.0, speed: 5.6 },
+  axolotl: { amp: 15.5, freq: 6.2, speed: 6.6 },
+  seal: { amp: 12, freq: 4.8, speed: 5.2 },
+  penguin: { amp: 10, freq: 4.4, speed: 6.4 },
+  capybara: { amp: 7.5, freq: 4.0, speed: 4.4 },
 };
-const RATIO: Record<string, number> = { sea_otter: 243 / 400, axolotl: 229 / 400, seal: 281 / 400, penguin: 301 / 400, capybara: 283 / 400, float: 321 / 520, shore: 399 / 340 };
-const HEAD: Record<string, [number, number]> = { sea_otter: [0.25, -0.2], axolotl: [0.3, -0.12], seal: [0.28, -0.18], penguin: [0.24, -0.24], capybara: [0.27, -0.2], float: [0.27, -0.22], shore: [0.04, -0.27] };
+// Exact measured ratios of the 520px studio sprites + 340×399 upright shore frames
+const RATIO: Record<string, number> = {
+  sea_otter: 337 / 520,
+  axolotl: 272 / 520,
+  seal: 385 / 520,
+  penguin: 432 / 520,
+  capybara: 417 / 520,
+  float: 321 / 520,
+  shore: 399 / 340,
+};
+const HEAD: Record<string, [number, number]> = {
+  sea_otter: [0.27, -0.22],
+  axolotl: [0.3, -0.14],
+  seal: [0.28, -0.2],
+  penguin: [0.24, -0.24],
+  capybara: [0.27, -0.22],
+  float: [0.27, -0.22],
+  shore: [0.04, -0.27],
+};
 
 const cache = new Map<string, HTMLImageElement>();
 function sprite(src: string): HTMLImageElement | undefined {
@@ -49,57 +66,59 @@ function sprite(src: string): HTMLImageElement | undefined {
 const isFloatArt = (sp: CompanionSpecies, pose: PetPose) => pose === "float" && sp === "sea_otter";
 const isShoreArt = (sp: CompanionSpecies, pose: PetPose) => (pose === "shore" || pose === "walk") && sp === "sea_otter";
 const srcOf = (sp: CompanionSpecies, pose: PetPose) =>
-  isFloatArt(sp, pose) ? "/pets/sea_otter-float.webp" : isShoreArt(sp, pose) ? "/pets/sea_otter-shore-sheet.webp" : `/pets/${sp}-sheet.webp`;
+  isFloatArt(sp, pose) ? "/pets/sea_otter-float.webp" : isShoreArt(sp, pose) ? "/pets/sea_otter-shore-sheet.webp" : `/pets/${sp}-swim.webp`;
 
 /** Drawn size of a pet (CSS px). */
 export function petBox(species: CompanionSpecies, scale: number, pose: PetPose = "swim") {
   if (isShoreArt(species, pose)) {
     const w = PET_W * 0.72 * scale;
-    return { w, h: w * RATIO.shore * 1.04 };
+    return { w, h: w * RATIO.shore * 1.02 };
   }
   const w = PET_W * scale;
   return { w, h: w * (RATIO[isFloatArt(species, pose) ? "float" : species] ?? 0.65) * PLUMP };
 }
 
 export const newPetDraw = (mate: boolean): PetDraw => ({
-  on: !mate, mate, x: 0, y: 0, face: 1, sx: 1, rot: 0, pose: "swim", scale: 1, speed: 0, under: true, wake: false, swirl: false, phase: mate ? 1.4 : 0,
+  on: !mate, mate, x: 0, y: 0, face: 1, sx: 1, rot: 0, pose: "swim", emote: "calm", scale: 1, speed: 0, under: true, wake: false, swirl: false, phase: mate ? 1.4 : 0,
 });
 
-export function emit(f: PetFrame, kind: "bubble" | "spark", x: number, y: number, n: number) {
+export function emit(f: PetFrame, kind: "bubble" | "spark" | "note" | "heart" | "zzz", x: number, y: number, n = 1) {
   for (let i = 0; i < n; i++) {
     const R = Math.random;
-    f.parts.push(
-      kind === "spark"
-        ? { kind, x: x + (R() - 0.5) * 40, y: y + (R() - 0.5) * 20, vx: (R() - 0.5) * 90, vy: -40 - R() * 60, life: 0, max: 0.7 + R() * 0.5, r: 3 + R() * 3 }
-        : { kind, x, y, vx: (R() - 0.5) * 10, vy: -28 - R() * 24, life: 0, max: 1.8 + R() * 1.4, r: 1.4 + R() * 2.2 },
-    );
+    if (kind === "spark") {
+      f.parts.push({ kind, x: x + (R() - 0.5) * 42, y: y + (R() - 0.5) * 20, vx: (R() - 0.5) * 85, vy: -38 - R() * 58, life: 0, max: 0.7 + R() * 0.45, r: 3 + R() * 3 });
+    } else if (kind === "note" || kind === "heart" || kind === "zzz") {
+      f.parts.push({ kind, x: x + (R() - 0.5) * 18, y, vx: (R() - 0.5) * 16, vy: -26 - R() * 14, life: 0, max: 1.45 + R() * 0.4, r: 12 + R() * 3 });
+    } else {
+      f.parts.push({ kind, x, y, vx: (R() - 0.5) * 10, vy: -28 - R() * 24, life: 0, max: 1.8 + R() * 1.4, r: 1.5 + R() * 2.2 });
+    }
   }
   if (f.parts.length > 160) f.parts.splice(0, f.parts.length - 160);
 }
 
 /** Zero-React-render canvas splash burst (droplets arcing up + expanding surface ripple rings). */
 export function emitSplash(f: PetFrame, x: number, surfaceY: number, big = false) {
-  const n = big ? 14 : 9;
+  const n = big ? 14 : 8;
   for (let i = 0; i < n; i++) {
-    const spread = ((i / (n - 1)) - 0.5) * 2 + (Math.random() - 0.5) * 0.25;
-    const speedY = (big ? 165 : 115) + Math.random() * (big ? 95 : 55);
+    const spread = (i / Math.max(1, n - 1) - 0.5) * 2 + (Math.random() - 0.5) * 0.25;
+    const speedY = (big ? 165 : 108) + Math.random() * (big ? 95 : 50);
     f.parts.push({
       kind: "drop",
-      x: x + spread * (big ? 18 : 12),
+      x: x + spread * (big ? 18 : 11),
       y: surfaceY,
-      vx: spread * (big ? 95 : 65),
+      vx: spread * (big ? 92 : 58),
       vy: -speedY,
       life: 0,
-      max: big ? 0.72 : 0.55,
-      r: (big ? 3.2 : 2.3) + Math.random() * 2.4,
+      max: big ? 0.72 : 0.5,
+      r: (big ? 3.2 : 2.1) + Math.random() * 2.2,
     });
   }
-  f.parts.push({ kind: "ring", x, y: surfaceY + 2, vx: 0, vy: 0, life: 0, max: big ? 0.65 : 0.48, r: big ? 48 : 30 });
+  f.parts.push({ kind: "ring", x, y: surfaceY + 2, vx: 0, vy: 0, life: 0, max: big ? 0.65 : 0.45, r: big ? 48 : 28 });
   if (big) f.parts.push({ kind: "ring", x, y: surfaceY + 2, vx: 0, vy: 0, life: -0.1, max: 0.72, r: 64 });
   if (f.parts.length > 160) f.parts.splice(0, f.parts.length - 160);
 }
 
-const buffers = new WeakMap<PetDraw, { body: HTMLCanvasElement; frame: HTMLCanvasElement }>();
+const buffers = new WeakMap<PetDraw, HTMLCanvasElement>();
 const smoothstep = (u: number) => u * u * (3 - 2 * u);
 
 type Shape = [string, string?, string?, number?];
@@ -131,86 +150,100 @@ function overlay(b: CanvasRenderingContext2D, id: string, hx: number, hy: number
   b.restore();
 }
 
+/** Crisp eye blink / happy `^ ^` expression directly on Otti's swimming sprite (exact measured eye coordinates). */
+function drawOttiSwimExpression(b: CanvasRenderingContext2D, W: number, H: number, t: number, emote: PetEmote, mate: boolean) {
+  const blinkCycle = (t + (mate ? 1.9 : 0)) % 3.8;
+  const blinking = blinkCycle > 3.62;
+  const joyful = emote === "happy" || emote === "love";
+  if (!blinking && !joyful) return;
+
+  const eyes: Array<[number, number]> = [
+    [W * 0.247, H * -0.192],
+    [W * 0.395, H * -0.168],
+  ];
+  const rx = W * 0.044;
+  const ry = H * 0.068;
+  b.save();
+  for (const [ex, ey] of eyes) {
+    // Soft caramel eyelid matching Otti's face fur
+    b.fillStyle = "#E8C39E";
+    b.beginPath();
+    b.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    b.fill();
+    // Crisp dark brown smile / blink curve
+    b.strokeStyle = "#3E2415";
+    b.lineWidth = Math.max(1.8, W * 0.017);
+    b.lineCap = "round";
+    b.beginPath();
+    if (joyful) {
+      b.arc(ex, ey + ry * 0.35, rx * 0.72, Math.PI * 1.15, Math.PI * 1.85);
+    } else {
+      b.moveTo(ex - rx * 0.65, ey + ry * 0.15);
+      b.quadraticCurveTo(ex, ey + ry * 0.55, ex + rx * 0.65, ey + ry * 0.15);
+    }
+    b.stroke();
+  }
+  if (joyful) {
+    // Extra warm rosy cheeks when happy/petted
+    b.fillStyle = "rgba(244,132,148,0.34)";
+    b.beginPath();
+    b.ellipse(W * 0.21, H * -0.1, W * 0.048, H * 0.04, 0, 0, Math.PI * 2);
+    b.ellipse(W * 0.425, H * -0.085, W * 0.042, H * 0.036, 0, 0, Math.PI * 2);
+    b.fill();
+  }
+  b.restore();
+}
+
 function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: number, dt: number) {
   const float = d.pose === "float";
   const land = d.pose === "shore" || d.pose === "walk";
   const shoreArt = isShoreArt(f.species, d.pose);
+  const floatArt = isFloatArt(f.species, d.pose);
   const img = sprite(srcOf(f.species, d.pose));
   if (!img?.complete || !img.naturalWidth) return;
+
   const sc = d.scale * (d.mate ? 0.84 : 1);
   const { w: W, h: H } = petBox(f.species, sc, d.pose);
   const prof = PROFILE[f.species] ?? PROFILE.sea_otter;
-  const effort = land ? 0.55 : float ? 0.35 : Math.min(1.5, 0.65 + d.speed / 170);
+  const effort = land ? 0.55 : float ? 0.85 : Math.min(1.55, 0.7 + d.speed / 160);
   d.phase += dt * prof.speed * effort;
-  const amp = land ? 0 : prof.amp * sc * 0.44 * (float ? 0.25 : 1);
+  const amp = land ? 0 : float ? 10.5 * sc : prof.amp * sc * Math.min(1.15, 0.72 + d.speed / 220);
   const s = (shoreArt ? PET_W * sc : W) / 120;
-  const isSheet = !isFloatArt(f.species, d.pose);
 
-  // Smooth 60 FPS frame cross-fading for swimming & walking; crisp pose alternation on sit/wave
-  let frameA = 0;
-  let frameB = 0;
-  let blend = 0;
-  if (isSheet) {
-    if (shoreArt) {
-      if (d.pose === "walk") {
-        const wPos = (f.t * 4.2 + (d.mate ? 0.8 : 0)) % 2;
-        frameA = Math.floor(wPos) === 0 ? 2 : 3;
-        frameB = frameA === 2 ? 3 : 2;
-        const frac = wPos - Math.floor(wPos);
-        blend = frac > 0.6 ? smoothstep((frac - 0.6) / 0.4) : 0;
-      } else {
-        const cyc = (f.t + (d.mate ? 1.8 : 0)) % 4.0;
-        frameA = cyc > 2.4 ? 1 : 0;
-        frameB = frameA;
-      }
-    } else if (d.pose === "walk") {
-      const p = (f.t * 4.8 + (d.mate ? 1.5 : 0)) % 4;
-      frameA = Math.floor(p);
-      frameB = (frameA + 1) % 4;
-      blend = smoothstep(p - frameA);
-    } else if (d.pose === "shore") {
-      frameA = (f.t + (d.mate ? 1.5 : 0)) % 4.2 > 3.5 ? 2 : 0;
-      frameB = frameA;
+  // Single crisp frame index for Otti's 4-frame shore sheet (ZERO alpha cross-fade ghosting!)
+  let frameX = 0;
+  let srcFrameW = img.naturalWidth;
+  let waving = false;
+  if (shoreArt) {
+    srcFrameW = img.naturalWidth / 4;
+    let idx = 0;
+    if (d.pose === "walk") {
+      idx = Math.floor(f.t * 4.4 + (d.mate ? 1 : 0)) % 2 === 0 ? 2 : 3;
     } else {
-      const p = ((d.phase * 0.82) % 4 + 4) % 4;
-      frameA = Math.floor(p);
-      frameB = (frameA + 1) % 4;
-      const frac = p - frameA;
-      blend = frac > 0.35 ? smoothstep((frac - 0.35) / 0.65) : 0;
+      const cyc = (f.t + (d.mate ? 1.8 : 0)) % 3.8;
+      idx = cyc > 2.0 ? 1 : 0;
+      waving = idx === 1;
     }
+    frameX = idx * srcFrameW;
   }
 
-  // Prepare reusable offscreen canvases
+  // Reusable offscreen buffer for clean strip wave + accessories + rim light
   const pad = Math.ceil(amp + 28 * s);
   const [bw, bh] = [W + pad * 2, H + pad * 2];
-  let pair = buffers.get(d);
-  if (!pair) {
-    pair = { body: document.createElement("canvas"), frame: document.createElement("canvas") };
-    buffers.set(d, pair);
+  let buf = buffers.get(d);
+  if (!buf) {
+    buf = document.createElement("canvas");
+    buffers.set(d, buf);
   }
   const [pw, ph] = [Math.ceil(bw * dpr), Math.ceil(bh * dpr)];
-  if (pair.body.width !== pw || pair.body.height !== ph) [pair.body.width, pair.body.height] = [pw, ph];
-  const [fw, fh] = [Math.ceil(W * dpr), Math.ceil(H * dpr)];
-  if (pair.frame.width !== fw || pair.frame.height !== fh) [pair.frame.width, pair.frame.height] = [fw, fh];
+  if (buf.width !== pw || buf.height !== ph) [buf.width, buf.height] = [pw, ph];
 
-  const [srcFrameW, ih] = [isSheet ? img.naturalWidth / 4 : img.naturalWidth, img.naturalHeight];
-  const fCtx = pair.frame.getContext("2d")!;
-  fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  fCtx.clearRect(0, 0, W, H);
-  fCtx.imageSmoothingQuality = "high";
-  fCtx.globalAlpha = 1;
-  fCtx.drawImage(img, frameA * srcFrameW, 0, srcFrameW, ih, 0, 0, W, H);
-  if (blend > 0.01 && frameB !== frameA) {
-    fCtx.globalAlpha = blend;
-    fCtx.drawImage(img, frameB * srcFrameW, 0, srcFrameW, ih, 0, 0, W, H);
-    fCtx.globalAlpha = 1;
-  }
-
-  const b = pair.body.getContext("2d")!;
+  const b = buf.getContext("2d")!;
   b.setTransform(dpr, 0, 0, dpr, 0, 0);
   b.clearRect(0, 0, bw, bh);
   b.translate(bw / 2, bh / 2);
   b.imageSmoothingQuality = "high";
+
   if (f.accessory === "boba_float" && !d.mate && !land) {
     b.beginPath();
     b.ellipse(-2 * s, (float ? 14 : 10) * s, 52 * s, 15 * s, 0, 0, Math.PI * 2);
@@ -218,29 +251,51 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
     b.lineWidth = 7 * s;
     b.stroke();
   }
-  const breath = land ? 1 + 0.024 * Math.sin(f.t * 2.4 + (d.mate ? 1.4 : 0)) : 1 + (float ? 0.02 : 0.032) * Math.sin(d.phase);
+
+  // Volume-preserving propulsion & breathing squash/stretch
+  const surge = d.pose === "swim" ? 1 + 0.03 * Math.sin(d.phase) : 1;
+  const breath = land
+    ? 1 + 0.026 * Math.sin(f.t * 2.6 + (d.mate ? 1.4 : 0))
+    : float
+      ? 1 + 0.025 * Math.sin(f.t * 2.4)
+      : 1 / surge;
+
   b.save();
   b.translate(0, (-H * (breath - 1)) / 2);
-  b.scale(1, breath);
+  b.scale(surge, breath);
+  const ih = img.naturalHeight;
   if (amp === 0) {
-    b.drawImage(pair.frame, 0, 0, fw, fh, -W / 2, -H / 2, W, H);
+    b.drawImage(img, frameX, 0, srcFrameW, ih, -W / 2, -H / 2, W, H);
   } else {
-    const sw = fw / N;
+    const sw = srcFrameW / N;
     const dw = W / N;
     for (let i = 0; i < N; i++) {
-      const u = 1 - (i + 0.5) / N;
-      const dy = amp * Math.pow(u, 1.55) * Math.sin(u * prof.freq - d.phase);
-      const sx0 = i * sw;
-      const sW = Math.min(sw + (OVERLAP * sw) / dw, fw - sx0);
-      b.drawImage(pair.frame, sx0, 0, sW, fh, -W / 2 + i * dw, -H / 2 + dy, (sW * dw) / sw, H);
+      const u = 1 - (i + 0.5) / N; // nose/head u=0 (right) → tail/feet u=1 (left)
+      let dy = 0;
+      if (float) {
+        // Belly-up floating: head & shell stay calm (u < 0.55) while hind feet (u > 0.55) kick briskly!
+        const kickZone = Math.max(0, (u - 0.52) / 0.48);
+        dy = amp * kickZone * kickZone * Math.sin(u * 5.8 - f.t * 9.2 + (d.mate ? 1.6 : 0));
+      } else {
+        dy = amp * Math.pow(u, 1.55) * Math.sin(u * prof.freq - d.phase);
+      }
+      const sx0 = frameX + i * sw;
+      const sW = Math.min(sw + (OVERLAP * sw) / dw, frameX + srcFrameW - sx0);
+      b.drawImage(img, sx0, 0, sW, ih, -W / 2 + i * dw, -H / 2 + dy, (sW * dw) / sw, H);
     }
+  }
+
+  // Live facial expression overlay on swimming Otti
+  if (f.species === "sea_otter" && d.pose === "swim") {
+    drawOttiSwimExpression(b, W, H, f.t, d.emote, d.mate);
   }
   b.restore();
 
-  const [hx, hy] = HEAD[shoreArt ? "shore" : isFloatArt(f.species, d.pose) ? "float" : f.species] ?? HEAD.sea_otter;
+  const [hx, hy] = HEAD[shoreArt ? "shore" : floatArt ? "float" : f.species] ?? HEAD.sea_otter;
   if (d.mate) overlay(b, "sakura", W * (hx + 0.08), H * (hy - 0.16), s);
   else if (f.accessory !== "none" && f.accessory !== "boba_float") overlay(b, f.accessory, W * hx, H * hy, s);
 
+  // Sunlit caustic rim highlight
   b.globalCompositeOperation = "source-atop";
   const g = b.createLinearGradient(0, -H / 2, 0, 0);
   const a = 0.12 + 0.06 * Math.sin(f.t * 1.7 + d.x * 0.012);
@@ -266,13 +321,15 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   }
 
   // Place & orient smoothly
-  const walkStep = d.pose === "walk" ? Math.sin(f.t * 8.4 + (d.mate ? 1.6 : 0)) : 0;
-  const bobY = d.pose === "walk" ? -Math.abs(walkStep) * (shoreArt ? 4.5 : 5.5) * sc : 0;
-  const landTilt = d.pose === "walk" ? walkStep * (shoreArt ? 0.06 : 0.075) : shoreArt && frameA === 1 ? Math.sin(f.t * 8.5) * 0.04 : 0;
+  const walkStep = d.pose === "walk" ? Math.sin(f.t * 8.6 + (d.mate ? 1.6 : 0)) : 0;
+  const bobY = d.pose === "walk" ? -Math.abs(walkStep) * (shoreArt ? 4.8 : 6) * sc : float ? Math.sin(f.t * 2.2 + (d.mate ? 1 : 0)) * 2.5 : 0;
+  const landTilt = d.pose === "walk" ? walkStep * (shoreArt ? 0.065 : 0.08) : waving ? Math.sin(f.t * 9.0) * 0.05 : 0;
+  const floatTilt = float ? Math.sin(f.t * 2.0 + (d.mate ? 1.3 : 0)) * 0.075 - (floatArt ? 0 : 0.14 * d.face) : 0;
   ctx.save();
   ctx.translate(d.x, d.y + bobY);
-  ctx.rotate(d.rot + landTilt + (float ? Math.sin(f.t * 1.6 + d.phase) * 0.06 - (isFloatArt(f.species, "float") ? 0 : 0.14 * d.face) : 0));
+  ctx.rotate(d.rot + landTilt + floatTilt);
   ctx.scale(d.face * Math.max(0.86, d.sx), 1);
+
   if (d.wake && d.under && d.speed > 55) {
     const k = Math.min(1, (d.speed - 55) / 110);
     const L = 28 + Math.min(76, d.speed * 0.25);
@@ -287,8 +344,35 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
       ctx.stroke();
     });
   }
-  ctx.drawImage(pair.body, -bw / 2, -bh / 2, bw, bh);
+  ctx.drawImage(buf, -bw / 2, -bh / 2, bw, bh);
   ctx.restore();
+
+  // Playful kicking foot splashes & cheerful music notes during belly-up backstroke!
+  if (float) {
+    if (Math.random() < 4.5 * dt) {
+      const fx = d.x - d.face * W * 0.36;
+      f.parts.push({
+        kind: "drop",
+        x: fx + (Math.random() - 0.5) * 14,
+        y: f.surface + 2,
+        vx: -d.face * (24 + Math.random() * 34),
+        vy: -(52 + Math.random() * 44),
+        life: 0,
+        max: 0.46,
+        r: 1.8 + Math.random() * 1.8,
+      });
+    }
+    if (!d.mate && Math.random() < 0.75 * dt) {
+      emit(f, "note", d.x + d.face * W * 0.28, d.y - H * 0.42, 1);
+    }
+  }
+
+  // Subtle ambient emotes so Otti always feels expressive & alive
+  if (!d.mate) {
+    if (d.emote === "love" && Math.random() < 2.2 * dt) emit(f, "heart", d.x + d.face * W * 0.2, d.y - H * 0.48, 1);
+    else if (d.emote === "sleepy" && Math.random() < 0.55 * dt) emit(f, "zzz", d.x + d.face * W * 0.18, d.y - H * 0.45, 1);
+    else if (d.pose === "walk" && Math.random() < 0.6 * dt) emit(f, "note", d.x, d.y - H * 0.48, 1);
+  }
 
   const rate = d.swirl ? 14 : d.wake ? 4.5 : 0.9;
   if (d.under && Math.random() < rate * dt) {
@@ -297,7 +381,7 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   }
 }
 
-/** Draw one 60 FPS frame: mate, leader, and all particles (bubbles, sparkles, splash drops, ripple rings). */
+/** Draw one 60 FPS frame: mate, leader, and all canvas particles & emotes. */
 export function drawPets(c: HTMLCanvasElement | null, f: PetFrame, dt: number) {
   if (!c || !c.width || !c.clientWidth) return;
   const ctx = c.getContext("2d");
@@ -321,10 +405,22 @@ export function drawPets(c: HTMLCanvasElement | null, f: PetFrame, dt: number) {
       ctx.stroke();
       continue;
     }
-    q.x += (q.vx + (q.kind === "bubble" ? Math.sin(q.life * 6 + q.r) * 9 : 0)) * dt;
+    q.x += (q.vx + (q.kind === "bubble" || q.kind === "note" || q.kind === "zzz" ? Math.sin(q.life * 5 + q.r) * 9 : 0)) * dt;
     q.y += q.vy * dt;
     if (q.kind === "spark") q.vy += 70 * dt;
     if (q.kind === "drop") q.vy += 420 * dt;
+
+    if (q.kind === "note" || q.kind === "heart" || q.kind === "zzz") {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, u * 4) * fade;
+      ctx.font = `700 ${Math.round(q.r)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = q.kind === "heart" ? "#F43F5E" : q.kind === "note" ? "#0E8A9D" : "#5B7280";
+      ctx.fillText(q.kind === "heart" ? "♥" : q.kind === "note" ? "♪" : "zZ", q.x, q.y);
+      ctx.restore();
+      continue;
+    }
+
     ctx.beginPath();
     if (q.kind === "spark") {
       const r = q.r * (0.6 + fade * 0.4);
@@ -337,11 +433,11 @@ export function drawPets(c: HTMLCanvasElement | null, f: PetFrame, dt: number) {
       ctx.fill();
     } else if (q.kind === "drop") {
       ctx.arc(q.x, q.y, q.r * (0.5 + 0.5 * fade), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${(0.85 * fade).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255,255,255,${(0.88 * fade).toFixed(3)})`;
       ctx.fill();
     } else {
       ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${(0.3 * fade).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255,255,255,${(0.32 * fade).toFixed(3)})`;
       ctx.fill();
       ctx.strokeStyle = `rgba(255,255,255,${(0.8 * fade).toFixed(3)})`;
       ctx.lineWidth = 0.8;

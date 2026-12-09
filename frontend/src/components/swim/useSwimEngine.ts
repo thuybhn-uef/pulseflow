@@ -13,7 +13,7 @@ import { arcControl, bezier, clamp, easeInOut, figure8, lerp, levelY, rng, sprin
 import { useCalmMotion, useRafLoop } from "@/lib/ottisip/useRafLoop";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 import type { OttiDisplayMood } from "../companion/catalog";
-import { drawPets, emit, emitSplash, newPetDraw, petBox, type PetDraw, type PetFrame, type PetPose } from "./LivePetCanvas";
+import { drawPets, emit, emitSplash, newPetDraw, petBox, type PetDraw, type PetEmote, type PetFrame, type PetPose } from "./LivePetCanvas";
 
 export type LagoonAction = "pet" | "glide" | "backstroke" | "shore" | "dock";
 export type EngineInput = {
@@ -43,6 +43,7 @@ type Tag =
   | "breach"
   | "rise"
   | "gulp"
+  | "peek"
   | "float"
   | "toShore"
   | "hopShore"
@@ -74,7 +75,7 @@ function steer(o: Body, want: number) {
     o.turnT = 0;
   }
 }
-function fill(d: PetDraw, o: Body, pose: PetPose, scale: number, under: boolean, wake: boolean, swirl: boolean) {
+function fill(d: PetDraw, o: Body, pose: PetPose, emote: PetEmote, scale: number, under: boolean, wake: boolean, swirl: boolean) {
   const k = Math.min(1, o.turnT / 0.22);
   const smoothK = k * k * (3 - 2 * k);
   d.x = o.x;
@@ -82,8 +83,11 @@ function fill(d: PetDraw, o: Body, pose: PetPose, scale: number, under: boolean,
   d.face = o.face;
   d.sx = 0.87 + 0.13 * smoothK;
   d.rot = o.pitch * o.face;
-  Object.assign(d, { pose, scale, under, wake, swirl, speed: Math.hypot(o.vx, o.vy) });
+  Object.assign(d, { pose, emote, scale, under, wake, swirl, speed: Math.hypot(o.vx, o.vy) });
 }
+
+type Activity = "backstroke" | "shore" | "glide" | "dive" | "peek" | "dock";
+const ALL_ACTS: Activity[] = ["backstroke", "shore", "glide", "dive", "peek", "dock"];
 
 export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: EngineInput) {
   const inRef = useRef(input);
@@ -106,6 +110,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
   const S = useRef({
     init: false, wasDry: input.pct < DRY_PCT, L: body(), M: body(), lvl: 0, lvlV: 0, lastLvl: -999, steps: [] as Step[], stepT: 0, from: { x: 0, y: 0 } as Vec, ctrl: { x: 0, y: 0 } as Vec,
     phase: 0, A: 0.36, B: 0.78, period: 8.8, loops: 0, energy: 1, splashT: 0, prevY: 0, mPrevY: 0,
+    idleT: 0, nextActIn: 2.6, deck: [...ALL_ACTS] as Activity[], lastAct: "" as string,
     gulpKey: input.gulpKey, celebrateKey: input.celebrateKey, actKey: input.action?.key ?? 0,
     mateLeap: null as null | { from: Vec; to: Vec; t: number; lift: number },
     rand: rng(Math.floor(Math.random() * 1e9)),
@@ -273,14 +278,16 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       } else if (cur.hold) {
         const q =
           cur.tag === "float"
-            ? { x: clamp(cur.to.x + Math.sin(t * 0.25) * w * 0.05, margin, w - margin), y: surface + ph * 0.12 }
-            : cur.tag === "shore"
-              ? { x: cur.to.x, y: sitY(20) }
-              : cur.tag === "beachSit"
-                ? { x: clamp(cur.to.x, margin, w - margin), y: beachY }
-                : cur.tag === "bounce"
-                  ? { x: dockSit.x, y: dockSit.y - Math.abs(Math.sin(s.stepT * 9)) * 10 * sc }
-                  : { x: cur.to.x, y: surface + ph * 0.2 + Math.sin(s.stepT * 12) * 1.5 };
+            ? { x: clamp(cur.to.x + Math.sin(t * 0.32) * w * 0.08, margin, w - margin), y: surface + ph * 0.08 }
+            : cur.tag === "peek"
+              ? { x: cur.to.x, y: surface + Math.sin(s.stepT * 4.5) * 3 }
+              : cur.tag === "shore"
+                ? { x: cur.to.x, y: sitY(20) }
+                : cur.tag === "beachSit"
+                  ? { x: clamp(cur.to.x, margin, w - margin), y: beachY }
+                  : cur.tag === "bounce"
+                    ? { x: dockSit.x, y: dockSit.y - Math.abs(Math.sin(s.stepT * 9)) * 10 * sc }
+                    : { x: cur.to.x, y: surface + ph * 0.2 + Math.sin(s.stepT * 12) * 1.5 };
         L.x += (q.x - L.x) * Math.min(1, dt * 8);
         L.y += (q.y - L.y) * Math.min(1, dt * 8);
         if (cur.tag === "float" && forcedFloat && u >= 1) s.stepT = 0;
@@ -335,13 +342,40 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         s.period = 7.5 + R() * 3.5;
       }
       if (forcedFloat) start("backstroke");
-      else if (!p.caution && R() < dt / 4.5) {
-        const r = R();
-        if (r < 0.28) start("glide");
-        else if (r < 0.5) go({ tag: "dive", to: { x: inX(L.x + L.face * w * 0.18), y: floor }, dur: 1.2, lift: -20 * sc }, { tag: "breach", to: { x: inX(L.x + L.face * w * 0.28), y: surface - ph * 0.55 }, dur: 0.75, end: () => doSplash(L.x, surface) }, { tag: "swim", to: { x: inX(L.x + L.face * w * 0.34), y: surface + ph * 0.6 }, dur: 0.6, lift: 14 });
-        else if (r < 0.68) start("backstroke");
-        else if (r < 0.84) start("dock");
-        else start("shore");
+      else if (!p.caution) {
+        s.idleT += dt;
+        if (s.idleT >= s.nextActIn) {
+          s.idleT = 0;
+          s.nextActIn = 2.8 + R() * 1.8;
+          if (!s.deck.length) {
+            // Refill & Fisher-Yates shuffle without repeating the previous activity!
+            const fresh = [...ALL_ACTS];
+            for (let i = fresh.length - 1; i > 0; i--) {
+              const j = Math.floor(R() * (i + 1));
+              [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+            }
+            if (fresh[0] === s.lastAct) [fresh[0], fresh[1]] = [fresh[1], fresh[0]];
+            s.deck = fresh;
+          }
+          const next = s.deck.shift()!;
+          s.lastAct = next;
+          if (next === "glide" || next === "backstroke" || next === "shore" || next === "dock") {
+            start(next);
+          } else if (next === "dive") {
+            go(
+              { tag: "dive", to: { x: inX(L.x + L.face * w * 0.18), y: floor }, dur: 1.1, lift: -20 * sc },
+              { tag: "breach", to: { x: inX(L.x + L.face * w * 0.28), y: surface - ph * 0.55 }, dur: 0.7, end: () => doSplash(L.x, surface) },
+              { tag: "swim", to: { x: inX(L.x + L.face * w * 0.34), y: clamp(surface + ph * 0.6, top, floor) }, dur: 0.6, lift: 14 },
+            );
+          } else if (next === "peek") {
+            const px = inX(w * (0.32 + R() * 0.36));
+            go(
+              { tag: "rise", to: { x: px, y: surface }, dur: 0.85, lift: 12, end: () => emit(frame.current, "bubble", px, surface + 10, 6) },
+              { tag: "peek", to: { x: px, y: surface }, dur: 2.3, hold: true },
+              { tag: "swim", to: { x: inX(px + L.face * 90), y: clamp(surface + ph * 0.7, top, floor) }, dur: 0.8, lift: -16 * sc },
+            );
+          }
+        }
       }
     }
     if (!wantFace && !(cur && (cur.tag === "loop" || cur.hold)) && Math.abs(L.vx) > 24) wantFace = Math.sign(L.vx);
@@ -362,7 +396,17 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     s.prevY = L.y;
     const [mDraw, lDraw] = frame.current.pets;
     const headH = lPose === "shore" || lPose === "walk" ? shoreBox.h : ph;
-    fill(lDraw, L, lPose, sc, !dry && L.y > surface + 4, !dry && !!tag && FAST.includes(tag), tag === "loop");
+    const lEmote: PetEmote =
+      L.hopT < 0.9 || tag === "gulp" || tag === "loop"
+        ? "love"
+        : tag === "float" || tag === "leap" || tag === "breach" || tag === "walkShore" || tag === "beachWalk"
+          ? "happy"
+          : tag === "peek" || tag === "bounce"
+            ? "curious"
+            : tag === "shore" || p.mood === "resting"
+              ? "sleepy"
+              : "calm";
+    fill(lDraw, L, lPose, lEmote, sc, !dry && L.y > surface + 4, !dry && !!tag && FAST.includes(tag), tag === "loop");
     refs.label.current?.setAttribute("transform", `translate(${clamp(L.x, 96, w - 96).toFixed(1)} ${Math.max(40, L.y - headH * 0.62).toFixed(1)})`);
 
     // --- pair mate: walks & sits beside on the dry beach, or swims/floats/leaps together in the lagoon ---
@@ -406,7 +450,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       M.pitch += (mWant - M.pitch) * Math.min(1, dt * 5);
       if (!dry && (s.mPrevY - surface) * (M.y - surface) < 0 && M.vy > 120) doSplash(M.x, surface, !!ml);
       s.mPrevY = M.y;
-      fill(mDraw, M, mPose, sc, !dry && M.y > surface + 4, !dry && (!!ml || (!!tag && FAST.includes(tag))), false);
+      fill(mDraw, M, mPose, lEmote === "love" ? "happy" : "calm", sc, !dry && M.y > surface + 4, !dry && (!!ml || (!!tag && FAST.includes(tag))), false);
     }
 
     const f = frame.current;
