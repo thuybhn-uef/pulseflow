@@ -144,14 +144,14 @@ export default function Studio() {
     return true;
   };
 
-  /** V13 data portability: save the member's export as pulseflow-data.json. */
+  /** V13 data portability: save the member's export as ottisip-data.json. */
   const onExportData = async () => {
     try {
       const data = await bff.exportAccountData();
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = "pulseflow-data.json";
+      link.download = "ottisip-data.json";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast(t.settings.exportDone);

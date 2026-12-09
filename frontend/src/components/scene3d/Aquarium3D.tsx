@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PulseFlow V9–V11 — real WebGL clay-toy aquarium (Three.js).
+ * OttiSip V9–V11 — real WebGL clay-toy aquarium (Three.js).
  * V11: articulated pets (horizontal swim, belly-up float, upright sit) driven by a shared autonomous
  * behaviour state machine, plus a sand bank + wooden jumping dock in the tank and a companion mate.
  * One renderer per mount, client-only (useEffect). Rig / habitat are rebuilt in-place when

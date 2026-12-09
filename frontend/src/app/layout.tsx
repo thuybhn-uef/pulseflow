@@ -7,16 +7,17 @@ const inter = Inter({ subsets: ["latin", "vietnamese"], variable: "--font-inter"
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora" });
 
 export const metadata: Metadata = {
-  title: "PulseFlow — Hydration, caffeine & eye-break rhythm",
+  title: "OttiSip — Sip with Otti, your water buddy",
   description:
-    "PulseFlow folds hydration, caffeine half-life and 20-20-20 eye breaks into one Energy Rhythm Score that lives on your Dynamic Island.",
+    "OttiSip turns every glass of water into a calm moment with Otti the sea otter: a living water lagoon, gentle safe-hydration nudges and a Dynamic Island companion.",
+  appleWebApp: { title: "OttiSip" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FAF6F0",
+  themeColor: "#E6FBF8",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

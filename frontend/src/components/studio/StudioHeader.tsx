@@ -68,7 +68,7 @@ export function useDesktopAlerts({
     (title: string, body: string) => {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       try {
-        const n = new Notification(title, { body, tag: "pulseflow-eye-break", icon: "/icon.svg" });
+        const n = new Notification(title, { body, tag: "ottisip-eye-break", icon: "/icon.svg" });
         n.onclick = () => {
           window.focus();
           n.close();
@@ -84,11 +84,11 @@ export function useDesktopAlerts({
   useEffect(() => {
     if (!loaded) return;
     document.title = focusClock
-      ? `🎯 ${focusClock} · Otti · PulseFlow`
+      ? `🎯 ${focusClock} · Otti · OttiSip`
       : paused
         ? t.alerts.tabPaused
         : resting || nextSec > 0
-          ? `${fmtClock(nextSec)} · Otti · PulseFlow`
+          ? `${fmtClock(nextSec)} · Otti · OttiSip`
           : t.alerts.tabDue;
   }, [nextSec, paused, resting, focusClock, loaded, t]);
   useEffect(() => {
@@ -114,7 +114,7 @@ export function useDesktopAlerts({
     if (typeof Notification === "undefined") return;
     const p = await Notification.requestPermission();
     setPerm(p);
-    if (p === "granted") notify("PulseFlow · Otti", t.alerts.granted);
+    if (p === "granted") notify("OttiSip · Otti", t.alerts.granted);
   };
   return { perm, request, test: () => notify(t.alerts.notifTitle, t.alerts.notifBody) };
 }
@@ -137,7 +137,7 @@ export function DesktopAlertsBar({
       <p className="mr-auto flex items-center gap-2 text-sm font-medium text-ink">
         <Bell size={15} className="text-teal-ink" /> {t.alerts.title}
         <span className="rounded-lg bg-sand px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-2" title={t.alerts.tabOn}>
-          {paused ? "⏸" : fmtClock(nextSec)} · Otti · PulseFlow
+          {paused ? "⏸" : fmtClock(nextSec)} · Otti · OttiSip
         </span>
       </p>
       {alerts.perm === "granted" ? (
@@ -312,7 +312,7 @@ export function StudioHeader({
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-teal">
               <Waves size={15} className="text-white" strokeWidth={2.6} />
             </span>
-            <span className="truncate">PulseFlow</span>
+            <span className="truncate">OttiSip</span>
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">

@@ -16,7 +16,6 @@ import {
   Server,
   Sparkles,
   Star,
-  Waves,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -27,6 +26,7 @@ import { useLanguage } from "@/lib/i18n";
 import { SAMPLE_CATALOG, SAMPLE_LIVE } from "@/lib/sample";
 import type { AuthMeResponse, DrinkCatalogItem, DrinkType, LandingViewModel } from "@/lib/types";
 import { AccountMenu } from "./auth";
+import { OttiSipLogo } from "./ottisip/OttiSipLogo";
 import { OttiAvatar, OttiSvg, type OttiDisplayMood } from "./otti";
 import { DynamicIsland, PhoneStudio, type IslandMode, type PhoneScreen } from "./phone";
 import { ACCENT, LangSwitch, LegalLinks, Ring, SectionTitle } from "./ui";
@@ -44,20 +44,20 @@ const FALLBACK_FAQS = [
   {
     question: "Why not just count glasses of water?",
     answer:
-      "Because a double espresso and a glass of electrolyte mix don't hydrate you the same way. PulseFlow weighs each drink by its hydration factor and tracks what your body actually keeps.",
+      "Because a double espresso and a glass of electrolyte mix don't hydrate you the same way. OttiSip weighs each drink by its hydration factor and tracks what your body actually keeps.",
   },
   {
     question: "How is the caffeine number calculated?",
     answer:
-      "Every caffeinated drink decays with a 5-hour half-life. PulseFlow adds up what's still active right now and projects how much will be left at your bedtime.",
+      "Every caffeinated drink decays with a 5-hour half-life. OttiSip adds up what's still active right now and projects how much will be left at your bedtime.",
   },
   {
     question: "What is the 20-20-20 rule?",
-    answer: "Every 20 minutes, look at something about 20 feet (6 m) away for 20 seconds. PulseFlow counts down the cycle and nudges you from the Dynamic Island.",
+    answer: "Every 20 minutes, look at something about 20 feet (6 m) away for 20 seconds. OttiSip counts down the cycle and nudges you from the Dynamic Island.",
   },
   {
     question: "Is this medical advice?",
-    answer: "No. PulseFlow is a wellness habit tool. Talk to a doctor about caffeine sensitivity, eye strain or hydration needs tied to a health condition.",
+    answer: "No. OttiSip is a wellness habit tool. Talk to a doctor about caffeine sensitivity, eye strain or hydration needs tied to a health condition.",
   },
 ];
 
@@ -120,10 +120,10 @@ export default function Landing() {
 function Logo() {
   return (
     <Link href="/" className="flex shrink-0 items-center gap-1.5 font-display text-base font-semibold text-ink sm:gap-2 sm:text-lg">
-      <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-teal">
-        <Waves size={17} className="text-white" strokeWidth={2.6} />
+      <OttiSipLogo size={34} />
+      <span className="hidden sm:inline">
+        Otti<span className="text-teal-ink">Sip</span>
       </span>
-      <span className="hidden sm:inline">PulseFlow</span>
     </Link>
   );
 }

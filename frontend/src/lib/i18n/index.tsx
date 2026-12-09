@@ -6,6 +6,7 @@ import { en, type Dict } from "./en";
 import { vi } from "./vi";
 
 export type Lang = "vi" | "en";
+// Storage key keeps the pre-rebrand name on purpose: renaming it would reset every saved language choice.
 const STORAGE_KEY = "pulseflow-lang";
 
 const DICTS: Record<Lang, Dict> = { en, vi };
@@ -55,7 +56,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       lang,
       setLang,
       t,
-      tr: (s) => t.srv[s] ?? s,
+      // The BFF still says "PulseFlow" (contract literal); rebrand on display. Dict keys use the new name.
+      tr: (s) => {
+        const b = s.replace(/PulseFlow/g, "OttiSip");
+        return t.srv[s] ?? t.srv[b] ?? b;
+      },
       drink: (type, fallback) => t.drinks[type] ?? fallback,
       locale: lang === "vi" ? "vi-VN" : "en-US",
     };

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PulseFlow V10–V11 — fullscreen 3D Dream World / Sanctuary.
+ * OttiSip V10–V11 — fullscreen 3D Dream World / Sanctuary.
  * V11: the pet (and its mate) live the shared autonomous otter routine — gliding, belly-up floating,
  * sitting on the island sand, waddling out on the wooden dock and diving in with a splash.
  * A cozy lofi focus companion: open lagoon to the horizon, 3 times of day, the active pet gliding a
