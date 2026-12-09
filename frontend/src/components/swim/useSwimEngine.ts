@@ -255,13 +255,13 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         s.period = 9 + R() * 5;
       }
       if (forcedFloat) start("backstroke");
-      else if (!p.caution && R() < dt / 9) {
+      else if (!p.caution && R() < dt / 4.5) {
         const r = R();
-        if (r < 0.3) start("glide");
-        else if (r < 0.52) go({ tag: "dive", to: { x: inX(L.x + L.face * w * 0.18), y: floor }, dur: 1.2, lift: -20 * sc }, { tag: "breach", to: { x: inX(L.x + L.face * w * 0.28), y: surface - ph * 0.55 }, dur: 0.75, end: () => doSplash(L.x, surface) }, { tag: "swim", to: { x: inX(L.x + L.face * w * 0.34), y: surface + ph * 0.6 }, dur: 0.6, lift: 14 });
-        else if (r < 0.64) start("shore");
-        else if (r < 0.74) start("dock");
-        else if (r < 0.86 && s.loops >= 2) (s.loops = 0), start("backstroke");
+        if (r < 0.28) start("glide");
+        else if (r < 0.5) go({ tag: "dive", to: { x: inX(L.x + L.face * w * 0.18), y: floor }, dur: 1.2, lift: -20 * sc }, { tag: "breach", to: { x: inX(L.x + L.face * w * 0.28), y: surface - ph * 0.55 }, dur: 0.75, end: () => doSplash(L.x, surface) }, { tag: "swim", to: { x: inX(L.x + L.face * w * 0.34), y: surface + ph * 0.6 }, dur: 0.6, lift: 14 });
+        else if (r < 0.68) start("backstroke");
+        else if (r < 0.84) start("dock");
+        else start("shore");
       }
     }
     if (!wantFace && !(cur && (cur.tag === "loop" || cur.hold)) && Math.abs(L.vx) > 14) wantFace = Math.sign(L.vx);

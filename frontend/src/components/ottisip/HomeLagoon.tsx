@@ -8,18 +8,10 @@ import { useLanguage } from "@/lib/i18n";
 import type { DashboardViewModel } from "@/lib/types";
 import { FALLBACK_COMPANION, PAIR_INFO, speciesName, type OttiDisplayMood } from "../otti";
 import { HABITAT_THEME } from "../companion/Tank";
-import { Lagoon, type LagoonAction } from "../swim/Lagoon";
+import { Lagoon } from "../swim/Lagoon";
 import { DrinkPicker, type LogFn } from "./DrinkPicker";
 import { PourDock } from "./PourDock";
 import { SafetyNotice, hydrationSafety } from "./SafetyNotice";
-
-const ACTIONS: Array<[LagoonAction, string]> = [
-  ["pet", "🤲"],
-  ["glide", "🌊"],
-  ["backstroke", "🐚"],
-  ["shore", "🏖️"],
-  ["dock", "🤸"],
-];
 
 export function HomeLagoon({
   dash,
@@ -43,7 +35,6 @@ export function HomeLagoon({
   const { t, locale } = useLanguage();
   const h = t.os.home;
   const [picker, setPicker] = useState(false);
-  const [action, setAction] = useState<{ kind: LagoonAction; key: number } | null>(null);
   const c = dash.companion ?? FALLBACK_COMPANION;
   const species = c.species ?? "sea_otter";
   const habitat = c.activeHabitat ?? "sunlit_cove";
@@ -75,7 +66,6 @@ export function HomeLagoon({
         gulpKey={justDrankKey}
         celebrateKey={celebrateKey}
         caution={caution}
-        action={action}
         speech={speech}
         onPet={onPet}
         petLabel={h.tapPet(name)}
@@ -114,22 +104,8 @@ export function HomeLagoon({
       </Lagoon>
 
       {/* pour dock on a sand band that continues the seabed, so it never hides the pets */}
-      <div className="px-3 pb-3 pt-2 sm:px-5 sm:pb-5" style={{ background: (HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove).sand[1] }}>
+      <div className="px-3 pb-3 pt-2.5 sm:px-5 sm:pb-5" style={{ background: (HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove).sand[1] }}>
         <div className="mx-auto max-w-xl">
-          {/* one-tap play pills: 5 equal columns, so 390 px never scrolls sideways */}
-          <div role="group" aria-label={h.actionsAria} className="mb-2 grid grid-cols-5 gap-1.5">
-            {ACTIONS.map(([kind, emoji]) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => setAction({ kind, key: Date.now() })}
-                className="flex min-h-[44px] min-w-0 flex-col items-center justify-center rounded-2xl bg-white/70 px-1 py-1 text-[11px] font-semibold leading-tight text-[#10343B] shadow-sm ring-1 ring-black/5 backdrop-blur transition hover:bg-white active:scale-95"
-              >
-                <span aria-hidden className="text-base leading-none">{emoji}</span>
-                <span className="mt-0.5 max-w-full truncate">{h.actions[kind]}</span>
-              </button>
-            ))}
-          </div>
           <PourDock busy={busy} onPour={(type, ml) => onLog(type, ml)} onMore={() => setPicker(true)} />
         </div>
       </div>
