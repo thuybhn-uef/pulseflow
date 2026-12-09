@@ -6,7 +6,7 @@ import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionViewModel, DashboardViewModel } from "@/lib/types";
 import { StreakShieldCard } from "../progression";
 import { CoveShop, type ShopAction } from "../shop";
-import { GuestLock } from "../studio/StudioHeader";
+import { GuestLock } from "./Gates";
 
 export function CoveView({
   dash,

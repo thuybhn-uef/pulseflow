@@ -6,7 +6,7 @@ import { useState } from "react";
 import { bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import { ShareCardModal } from "../desk";
-import { LoadingOrError } from "../studio/StudioHeader";
+import { LoadingOrError } from "./Gates";
 import { SettingsDrawer, Toasts } from "../studio/Modals";
 import { AppHeader } from "./AppHeader";
 import { CoveView } from "./CoveView";

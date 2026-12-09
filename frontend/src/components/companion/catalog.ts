@@ -1,6 +1,5 @@
-/** Companion catalog: species, habitats, mates, behaviour pills, display moods (bilingual copy). */
+/** Companion catalog: species, habitats, mates, display moods (bilingual copy). */
 import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, OttiMood } from "@/lib/types";
-import type { Aquarium3DAction } from "../scene3d/Aquarium3D";
 
 /** UI-only moods: `resting` during an eye/stretch break, `focusing` during deep work, `thirsty` when the glass is low. */
 export type OttiDisplayMood = OttiMood | "resting" | "focusing" | "thirsty";
@@ -40,14 +39,6 @@ export const HABITAT_INFO: Record<HabitatId, { name: Bi; tagline: Bi; cost: numb
 };
 export const speciesName = (s?: CompanionSpecies) => SPECIES_INFO[s ?? "sea_otter"]?.name ?? "Otti";
 
-/** V11 one-tap behaviours, shared by the tank & the Dream World HUD (labels stay short so 390px phones wrap cleanly). */
-export const BEHAVIOR_ACTIONS: Array<{ id: Aquarium3DAction; icon: string; vi: string; en: string }> = [
-  { id: "pet", icon: "🤲", vi: "Vuốt ve", en: "Pet" },
-  { id: "glide", icon: "🌊", vi: "Lượn sóng", en: "Glide" },
-  { id: "backstroke", icon: "🐚", vi: "Bơi ngửa", en: "Float" },
-  { id: "shore", icon: "🏖️", vi: "Lên bờ cát", en: "Shore" },
-  { id: "dock", icon: "🤸", vi: "Nhảy cầu", en: "Dock jump" },
-];
 /** V11 companion mates (§8.1) — static fallback when the BFF sends no `pairCatalog`. */
 export const PAIR_INFO: Record<CompanionSpecies, { mate: string; cost: number }> = {
   sea_otter: { mate: "Mây", cost: 50 },

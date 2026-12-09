@@ -1,143 +1,15 @@
 "use client";
 
-/** Overlays: 20-20-20 eye break, settings drawer, toasts. */
+/** Overlays: settings drawer, toasts. */
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  AlertTriangle,
-  Check,
-  Download,
-  Eye,
-  Loader2,
-  Play,
-  X,
-  Zap,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, Download, Loader2, X, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { DeleteAccount } from "../auth/DeleteAccount";
-import type { DashboardViewModel, UserSettings } from "@/lib/types";
-import { fmtClock } from "../desk";
-import { ACCENT, LegalLinks, Ring, fmtMl } from "../ui";
-import { beep } from "@/lib/audio";
-import { Card } from "./LogCards";
+import type { UserSettings } from "@/lib/types";
+import { LegalLinks, fmtMl } from "../ui";
 
 export type Toast = { id: number; text: string; tone: "ok" | "err" };
-
-export type BreakMode = "eye" | "stretch";
-const BREAK_SEC: Record<BreakMode, number> = { eye: 20, stretch: 45 };
-
-export function EyeBreakCard({
-  dash,
-  nextSec,
-  mode,
-  onModeChange,
-  onComplete,
-  onRunningChange,
-  soundEnabled,
-}: {
-  dash: DashboardViewModel;
-  nextSec: number;
-  mode: BreakMode;
-  onModeChange: (m: BreakMode) => void;
-  onComplete: (durationSec: number) => Promise<unknown>;
-  onRunningChange: (running: boolean) => void;
-  soundEnabled: boolean;
-}) {
-  const eb = dash.eyeBreak;
-  const dur = BREAK_SEC[mode];
-  // Deadline-based so throttled/background timers can't stretch the 20 seconds.
-  const [endAt, setEndAt] = useState<number | null>(null);
-  const [now, setNow] = useState(0);
-  const left = endAt === null ? null : Math.max(0, Math.ceil((endAt - now) / 1000));
-  const setLeft = (v: number | null) => {
-    const t = Date.now();
-    setNow(t);
-    setEndAt(v === null ? null : t + v * 1000);
-  };
-  const completing = useRef(false);
-  const done = useRef({ onComplete, soundEnabled, dur });
-  done.current = { onComplete, soundEnabled, dur };
-  useEffect(() => {
-    onRunningChange(endAt !== null);
-  }, [endAt, onRunningChange]);
-  useEffect(() => {
-    if (endAt === null) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [endAt]);
-  useEffect(() => {
-    if (left !== 0 || completing.current) return;
-    completing.current = true;
-    if (done.current.soundEnabled) beep();
-    done.current.onComplete(done.current.dur).finally(() => {
-      completing.current = false;
-      setEndAt(null);
-    });
-  }, [left]);
-
-  const running = left !== null;
-  const { t } = useLanguage();
-  const step = running ? Math.min(3, Math.floor((dur - left) / 15) + 1) : 0;
-  return (
-    <Card accent={ACCENT.eye}>
-      <p className="flex items-center gap-2 text-sm font-medium text-sage-ink"><Eye size={16} /> {t.studio.eyeTitle}</p>
-      <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-sand p-0.5" role="tablist">
-        {(["eye", "stretch"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            disabled={running}
-            onClick={() => onModeChange(m)}
-            className={`rounded-lg px-1.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed ${mode === m ? "bg-sage-soft text-sage-ink" : "text-ink-2 hover:text-ink"}`}
-          >
-            {m === "eye" ? t.desk.eyeTab : t.desk.stretchTab}
-          </button>
-        ))}
-      </div>
-      <div className="mt-3 flex items-center gap-4">
-        <Ring value={running ? left / dur : mode === "stretch" ? 1 : 1 - nextSec / Math.max(1, eb.intervalMin * 60)} size={76} stroke={6} color={ACCENT.eye}>
-          <span className="font-display text-lg font-semibold tabular-nums text-ink">{running ? left : mode === "stretch" ? "45s" : fmtClock(nextSec)}</span>
-        </Ring>
-        <div className="min-w-0 text-xs">
-          {mode === "stretch" ? (
-            <AnimatePresence mode="wait">
-              <motion.p key={step} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-ink-2">
-                {running ? (
-                  <>
-                    <span className="block font-semibold text-sage-ink">{t.desk.step(step)}</span>
-                    {t.desk.stretchSteps[step - 1]}
-                  </>
-                ) : (
-                  t.desk.stretchIdle
-                )}
-              </motion.p>
-            </AnimatePresence>
-          ) : (
-            <p className="text-ink-2">{running ? t.studio.lookAway : nextSec === 0 ? t.studio.dueNow : t.studio.untilNext}</p>
-          )}
-          <div className="mt-2 flex flex-wrap gap-1" aria-label={t.studio.breaksAria(eb.completedToday, eb.targetToday)}>
-            {Array.from({ length: eb.targetToday }, (_, i) => (
-              <span key={i} className={`h-2 w-2 rounded-full ${i < eb.completedToday ? "bg-sage" : "bg-sand-2"}`} />
-            ))}
-          </div>
-          <p className="mt-1 tabular-nums text-muted">{t.studio.todayCount(eb.completedToday, eb.targetToday)}</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => (running ? setLeft(null) : setLeft(dur))}
-        disabled={running && left === 0}
-        className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${
-          running ? "bg-sand text-ink-2 hover:bg-sand-2" : "bg-sage text-white hover:bg-sage-deep"
-        }`}
-      >
-        {running ? <><X size={15} /> {t.studio.cancel}</> : <><Play size={15} /> {mode === "stretch" ? t.desk.startStretch : t.studio.startEye}</>}
-      </button>
-    </Card>
-  );
-}
 
 /* ---------------- Settings ---------------- */
 
