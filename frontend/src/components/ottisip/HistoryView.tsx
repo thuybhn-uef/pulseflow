@@ -13,23 +13,31 @@ import type { DashboardViewModel, DrinkType, QuestId, UserSettings } from "@/lib
 import { SUGAR_COLOR, sugarOf } from "../desk";
 import { FALLBACK_COMPANION, speciesName } from "../otti";
 import { CaffeineCard } from "../studio/LogCards";
-import { Ring, caffeineTone, fmtMl, fmtTime } from "../ui";
+import { Ring, caffeineTone, fmtMl } from "../ui";
+
+const fmtTime = (iso: string, loc: string) => {
+  try {
+    return new Date(iso).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", hour12: false });
+  } catch {
+    return "";
+  }
+};
 
 const VISIBLE_QUESTS: QuestId[] = ["checkin", "hydration"];
 
-const DRINK_BADGE: Record<DrinkType, { icon: string; bg: string }> = {
+const DRINK_BADGE: Record<string, { icon: string; bg: string }> = {
   water: { icon: "💧", bg: "bg-[#E0F7FA]" },
   electrolyte: { icon: "⚡", bg: "bg-[#E6F8EE]" },
   coconut_water: { icon: "🥥", bg: "bg-[#E8F7F2]" },
   herbal_tea: { icon: "🌿", bg: "bg-[#ECF6E8]" },
-  tra_da: { icon: "🧊", bg: "bg-[#E5F6FA]" },
+  iced_tea: { icon: "🧊", bg: "bg-[#E5F6FA]" },
   green_tea: { icon: "🍵", bg: "bg-[#E9F5E3]" },
   matcha_latte: { icon: "🍃", bg: "bg-[#E6F3E0]" },
   espresso: { icon: "☕", bg: "bg-[#FBECE2]" },
   cold_brew: { icon: "🧋", bg: "bg-[#F8EAE1]" },
   ca_phe_sua_da: { icon: "☕", bg: "bg-[#FAE8DC]" },
   bac_xiu: { icon: "🥛", bg: "bg-[#FBF1E4]" },
-  tra_sua: { icon: "🧋", bg: "bg-[#FCE8EE]" },
+  bubble_tea: { icon: "🧋", bg: "bg-[#FCE8EE]" },
   soda: { icon: "🥤", bg: "bg-[#FDECE8]" },
 };
 
@@ -280,7 +288,7 @@ export function HistoryView({
           ) : (
             <ul className="mt-4 space-y-2.5">
               {dash.recentIntakes.map((item) => {
-                const b = DRINK_BADGE[item.drinkType] ?? DRINK_BADGE.water;
+                const b = DRINK_BADGE[item.drinkType] ?? { icon: "💧", bg: "bg-[#E0F7FA]" };
                 return (
                   <li key={item.id} className="flex items-center gap-3 rounded-2xl bg-[#FAF8F4] px-3.5 py-3 ring-1 ring-black/5 transition hover:bg-[#F3F8F8]">
                     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-lg ${b.bg}`} aria-hidden>
