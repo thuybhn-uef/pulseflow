@@ -325,6 +325,16 @@ input[type="time"] { color-scheme: light; }
 .swim-undulate { animation: swim-undulate calc(var(--paddle, 0.9s) * 2) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .swim-gulp { animation: swim-gulp 0.45s ease-in-out 3; transform-box: fill-box; transform-origin: 50% 80%; }
 .swim-bubble { animation: swim-bubble 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes swim-propel {
+  0%, 100% { transform: scale(1.03, 0.97) rotate(-2deg) translateY(0); }
+  50% { transform: scale(0.975, 1.03) rotate(2.2deg) translateY(-2.5px); }
+}
+@keyframes swim-glide-soft {
+  0%, 100% { transform: scale(1.02, 0.985) translateY(0); }
+  50% { transform: scale(1, 1) translateY(-1.5px); }
+}
+.swim-propel { animation: swim-propel calc(var(--paddle, 0.9s) * 1.45) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.swim-glide-soft { animation: swim-glide-soft 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .swim-bob { animation: swim-bob 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .swim-glide .swim-paddle, .swim-glide .swim-flipper, .swim-glide .swim-kick { animation-play-state: paused; }
 .lagoon-still, .lagoon-still * { animation-play-state: paused !important; }

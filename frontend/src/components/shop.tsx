@@ -4,7 +4,7 @@ import { Check, Eye, Heart, Lock, PawPrint, Shell, Sparkles, Store, Waves } from
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, PairCatalogItem, ShopCatalogItem } from "@/lib/types";
-import { HABITAT_INFO, HABITAT_ORDER, HabitatPreview, OttiSvg, PAIR_INFO, SPECIES_INFO, SPECIES_ORDER, ShellWardrobe } from "./otti";
+import { HABITAT_INFO, HABITAT_ORDER, HabitatPreview, PAIR_INFO, SPECIES_INFO, SPECIES_ORDER, ShellWardrobe } from "./otti";
 import { Lagoon } from "./swim/Lagoon";
 
 type SubTab = "pets" | "habitats" | "accessories";
@@ -207,10 +207,8 @@ export function CoveShop({
       {tab === "pets" && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-[#FFF0F4] to-[#FFF7E8] p-3 ring-1 ring-[#F5C7D4]">
           <div className="relative flex shrink-0 items-end">
-            <OttiSvg mood="chill" species={preview.species} accessory="none" size={46} />
-            <span className="-ml-3">
-              <OttiSvg mood="chill" species={preview.species} accessory="none" size={40} />
-            </span>
+            <img src={`/pets/${preview.species}-swim.webp`} alt="" aria-hidden className="h-12 w-16 object-contain" />
+            <img src={`/pets/${preview.species}-swim.webp`} alt="" aria-hidden className="-ml-4 h-10 w-14 object-contain opacity-95" />
             <Heart size={14} className="absolute -top-1 left-1/2 -translate-x-1/2 text-[#E0457B]" fill="currentColor" />
           </div>
           <div className="min-w-0 flex-1">
@@ -275,9 +273,9 @@ export function CoveShop({
                   type="button"
                   onClick={() => setPreview((v) => ({ ...v, species: p.id }))}
                   aria-label={`${vi ? "Xem thử" : "Preview"} ${info.name}`}
-                  className="relative grid h-24 place-items-center rounded-xl bg-gradient-to-b from-[#EEF7F8] to-[#BFE5EA]"
+                  className="relative grid h-24 place-items-center rounded-xl bg-gradient-to-b from-[#EEF7F8] to-[#BFE5EA] p-1.5"
                 >
-                  <OttiSvg mood="chill" species={p.id} accessory="none" size={84} />
+                  <img src={`/pets/${p.id}-swim.webp`} alt={info.name} className="h-20 w-full object-contain drop-shadow-sm" />
                   {!p.equipped && peek}
                 </button>
                 <div className="min-w-0">

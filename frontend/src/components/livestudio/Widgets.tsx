@@ -1,6 +1,5 @@
 /** Small (2×2, 170 × 170 pt, radius 22) home-screen widgets in three styles + the home-screen grid around them. */
 import { litres } from "@/lib/ottisip/sim";
-import { logoSvg } from "@/lib/ottisip/brand";
 import { MiniLagoon } from "../swim/MiniLagoon";
 import { Ring } from "../ui";
 import { WIDGET, type WidgetStyle } from "./geometry";
@@ -74,7 +73,11 @@ const APPS = ["#F59E0B", "#22C55E", "#3B82F6", "#EC4899", "#8B5CF6", "#EF4444", 
 /** Home screen: the widget top-left (2×2), app icons around it, OttiSip in the dock. */
 export function HomeScreen({ children }: { children: React.ReactNode }) {
   const icon = (c: string, i: number) => <span key={i} className="h-[62px] w-[62px] rounded-[16px] shadow-sm" style={{ background: `linear-gradient(150deg, ${c}, ${c}cc)` }} aria-hidden />;
-  const ottisip = <span key="os" className="block h-[62px] w-[62px] overflow-hidden rounded-[16px] shadow-sm" aria-label="OttiSip" dangerouslySetInnerHTML={{ __html: logoSvg({ size: 62, tile: true }) }} />;
+  const ottisip = (
+    <span key="os" className="block h-[62px] w-[62px] overflow-hidden rounded-[16px] shadow-md ring-1 ring-white/25" aria-label="OttiSip">
+      <img src="/pets/ottisip-icon.webp" alt="OttiSip" className="h-full w-full object-cover" />
+    </span>
+  );
   return (
     <div className="absolute inset-x-0 top-[66px] px-[26px]">
       <div className="grid grid-cols-[170px_1fr] gap-x-[23px]">

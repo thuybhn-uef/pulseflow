@@ -1,7 +1,7 @@
 "use client";
 
 /** OttiSvg: 2D vector artwork for all 5 species + accessories, and the tiny OttiAvatar. */
-import { MotionConfig, motion, type TargetAndTransition, type Transition } from "framer-motion";
+import { motion, type TargetAndTransition, type Transition } from "framer-motion";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 import type { OttiDisplayMood } from "./catalog";
 import { Accessory, Citrus, Eyes, type OttiLook, INK, LOOKS, Mug, SipCup, SpeciesBackHead, SpeciesFace, SpeciesTail, fill } from "./PetParts";
@@ -182,13 +182,11 @@ export function OttiSvg({
   );
 }
 
-/** Tiny round avatar for the Dynamic Island, Lock Screen and widget. */
+/** Tiny round avatar for the Dynamic Island, Lock Screen and widget (studio-illustrated art). */
 export function OttiAvatar({
-  mood,
-  accessory,
   size = 24,
   ring,
-  species,
+  species = "sea_otter",
 }: {
   mood: OttiDisplayMood;
   accessory: AccessoryId;
@@ -198,12 +196,15 @@ export function OttiAvatar({
 }) {
   return (
     <span
-      className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-b from-[#D8EEF1] to-[#7FCBD6]"
+      className="relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-b from-[#D8F3F5] to-[#7FCBD6]"
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 1.5px ${ring}` : undefined }}
     >
-      <MotionConfig reducedMotion="user">
-        <OttiSvg mood={mood} accessory={accessory} size={size * 1.15} crop species={species} />
-      </MotionConfig>
+      <img
+        src={`/pets/${species}-swim.webp`}
+        alt=""
+        aria-hidden
+        className="h-[92%] w-[92%] object-contain"
+      />
     </span>
   );
 }

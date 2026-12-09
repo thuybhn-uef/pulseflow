@@ -70,7 +70,7 @@ export function HomeLagoon({
         onPet={onPet}
         petLabel={h.tapPet(name)}
         ariaLabel={h.lagoonAria(paired ? `${name} & ${mate}` : name, pct)}
-        scale={1.15}
+        scale={1.42}
         className="min-h-0 flex-1"
       >
         {/* today's numbers, top centre */}
