@@ -15,19 +15,21 @@ import {
   Waves,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { chime, pour } from "@/lib/audio";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, AuthMeResponse, CompanionSpecies, HabitatId, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkType, LiveActivityViewModel, QuestId, Snapshots } from "@/lib/types";
 import { useAuthText } from "../auth";
 import DreamWorld from "../dream-world";
-import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, TopTasksCard, fmtClock, useFocusTimer } from "../desk";
+import { BreakNudge, FocusDeskCard, ShareCardModal, TopTasksCard, fmtClock, useFocusTimer } from "../desk";
 import { FALLBACK_COMPANION, HABITAT_INFO, PAIR_INFO, speciesName, type OttiDisplayMood } from "../otti";
 import { CoveShop, type ShopAction } from "../shop";
 import { PhoneStudio, type IslandMode, type PhoneScreen } from "../phone";
 import { ProgressionStrip, StreakShieldCard } from "../progression";
 import { fmtMl } from "../ui";
-import { DesktopAlertsBar, DreamButton, GuestLock, LoadingOrError, MiniApp, MobileTabBar, SimulateControls, StudioHeader, chime, useDesktopAlerts, useIsLg, type AppSection, type SectionTab } from "./StudioHeader";
+import { DesktopAlertsBar, DreamButton, GuestLock, LoadingOrError, MiniApp, MobileTabBar, SimulateControls, StudioHeader, useDesktopAlerts, useIsLg, type AppSection, type SectionTab } from "./StudioHeader";
 import { OttiHero, RhythmCard } from "./HeroCards";
+import { SoundscapeMixer } from "./SoundscapeMixer";
 import { CaffeineCard, HydrationCard, Timeline, WeeklyStreak } from "./LogCards";
 import { EyeBreakCard, SettingsDrawer, Toasts, Toggle, type BreakMode, type Toast } from "./Modals";
 
@@ -200,7 +202,10 @@ export default function Studio() {
       () => bff.logIntake(type, ml, mg, sugarG, loggedAt),
       (r) => t.studio.toastLogged(r.intake.volumeMl, drink(r.intake.drinkType, r.intake.label)) + shellsNote(r.shellsEarned),
     );
-    if (r) setJustDrankKey((k) => k + 1);
+    if (r) {
+      setJustDrankKey((k) => k + 1);
+      if (dash?.settings.soundEnabled) pour();
+    }
     return r;
   };
   const openPicker = () => {
@@ -611,6 +616,7 @@ export default function Studio() {
             justDrankKey={justDrankKey}
             busy={busy}
             onPour={quickWater}
+            soundEnabled={dash.settings.soundEnabled}
             timer={timer}
             taskTitle={focusTask?.title ?? null}
           />

@@ -18,7 +18,7 @@ import { DeleteAccount } from "../auth/DeleteAccount";
 import type { DashboardViewModel, UserSettings } from "@/lib/types";
 import { fmtClock } from "../desk";
 import { ACCENT, LegalLinks, Ring, fmtMl } from "../ui";
-import { beep } from "./StudioHeader";
+import { beep } from "@/lib/audio";
 import { Card } from "./LogCards";
 
 export type Toast = { id: number; text: string; tone: "ok" | "err" };
