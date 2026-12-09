@@ -26,11 +26,12 @@ const OVERLAP = 1.6;
 const PET_W = 108;
 const PLUMP = 1.06;
 const PROFILE: Record<CompanionSpecies, { amp: number; freq: number; speed: number }> = {
-  sea_otter: { amp: 13.5, freq: 5.0, speed: 5.6 },
-  axolotl: { amp: 15.5, freq: 6.2, speed: 6.6 },
-  seal: { amp: 12, freq: 4.8, speed: 5.2 },
-  penguin: { amp: 10, freq: 4.4, speed: 6.4 },
-  capybara: { amp: 7.5, freq: 4.0, speed: 4.4 },
+  // Subtle crisp tail-tip wag only (u > 0.76) — solid hand-drawn body, zero rubbery jelly warping!
+  sea_otter: { amp: 3.4, freq: 2.2, speed: 5.2 },
+  axolotl: { amp: 5.2, freq: 2.6, speed: 6.0 },
+  seal: { amp: 3.0, freq: 2.0, speed: 4.8 },
+  penguin: { amp: 0, freq: 1.8, speed: 6.2 },
+  capybara: { amp: 0, freq: 1.8, speed: 4.2 },
 };
 // Exact measured ratios of the 520px studio sprites + 340×399 upright shore frames
 const RATIO: Record<string, number> = {
@@ -207,7 +208,7 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   const prof = PROFILE[f.species] ?? PROFILE.sea_otter;
   const effort = land ? 0.55 : float ? 0.85 : Math.min(1.55, 0.7 + d.speed / 160);
   d.phase += dt * prof.speed * effort;
-  const amp = land ? 0 : float ? 10.5 * sc : prof.amp * sc * Math.min(1.15, 0.72 + d.speed / 220);
+  const amp = land ? 0 : float ? 3.8 * sc : prof.amp * sc;
   const s = (shoreArt ? PET_W * sc : W) / 120;
 
   // Single crisp frame index for Otti's 4-frame shore sheet (ZERO alpha cross-fade ghosting!)
@@ -252,32 +253,34 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
     b.stroke();
   }
 
-  // Volume-preserving propulsion & breathing squash/stretch
-  const surge = d.pose === "swim" ? 1 + 0.03 * Math.sin(d.phase) : 1;
+  // Gentle natural breathing (zero rubbery stretching!)
+  const surge = d.pose === "swim" ? 1 + 0.012 * Math.sin(d.phase) : 1;
   const breath = land
-    ? 1 + 0.026 * Math.sin(f.t * 2.6 + (d.mate ? 1.4 : 0))
+    ? 1 + 0.018 * Math.sin(f.t * 2.4 + (d.mate ? 1.4 : 0))
     : float
-      ? 1 + 0.025 * Math.sin(f.t * 2.4)
+      ? 1 + 0.016 * Math.sin(f.t * 2.2)
       : 1 / surge;
 
   b.save();
   b.translate(0, (-H * (breath - 1)) / 2);
   b.scale(surge, breath);
   const ih = img.naturalHeight;
-  if (amp === 0) {
+  if (amp <= 0.1) {
     b.drawImage(img, frameX, 0, srcFrameW, ih, -W / 2, -H / 2, W, H);
   } else {
     const sw = srcFrameW / N;
     const dw = W / N;
     for (let i = 0; i < N; i++) {
-      const u = 1 - (i + 0.5) / N; // nose/head u=0 (right) → tail/feet u=1 (left)
+      const u = 1 - (i + 0.5) / N; // head/torso u=0..0.72 stays 100% solid & crisp!
       let dy = 0;
       if (float) {
-        // Belly-up floating: head & shell stay calm (u < 0.55) while hind feet (u > 0.55) kick briskly!
-        const kickZone = Math.max(0, (u - 0.52) / 0.48);
-        dy = amp * kickZone * kickZone * Math.sin(u * 5.8 - f.t * 9.2 + (d.mate ? 1.6 : 0));
+        // Belly-up: head, belly & shell stay 100% solid; only hind paws/tail tip (u > 0.72) tap playfully
+        const footZone = Math.max(0, (u - 0.72) / 0.28);
+        dy = amp * footZone * footZone * Math.sin(f.t * 8.5 + (d.mate ? 1.6 : 0));
       } else {
-        dy = amp * Math.pow(u, 1.55) * Math.sin(u * prof.freq - d.phase);
+        // Swimming: head & chubby torso stay solid; only tail tip (u > 0.74) wags cleanly
+        const tailZone = Math.max(0, (u - 0.74) / 0.26);
+        dy = amp * tailZone * tailZone * Math.sin(u * prof.freq - d.phase);
       }
       const sx0 = frameX + i * sw;
       const sW = Math.min(sw + (OVERLAP * sw) / dw, frameX + srcFrameW - sx0);

@@ -61,8 +61,8 @@ type Body = { x: number; y: number; vx: number; vy: number; face: number; turnT:
 
 const WAVE_TOP = 14; // the wave band svg sits 14 px above the water div's top edge
 const FAST: Tag[] = ["glide", "loop", "dive", "breach", "toDock", "leap", "slide"];
-const SIT: Tag[] = ["hopShore", "shore", "hopDock", "bounce", "beachSit"];
-const WALK: Tag[] = ["walkShore", "beachWalk"];
+const SIT: Tag[] = ["shore", "bounce", "beachSit"];
+const WALK: Tag[] = ["hopShore", "walkShore", "hopDock", "beachWalk"];
 const DRY_PCT = 20; // below 20% hydration the pool is too shallow: pet sits, waves & waddles on the beach
 /** Width of the sand shore (left) and the wooden dock (right). */
 export const propWidth = (w: number) => clamp(w * 0.24, 96, 220);
@@ -196,23 +196,25 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       } else if (kind === "backstroke") {
         go({ tag: "rise", to: { x: inX(L.x), y: surface + ph * 0.15 }, dur: 1 }, { tag: "float", to: { x: inX(L.x), y: 0 }, dur: 8 + R() * 4, hold: true });
       } else if (kind === "shore") {
-        const to = { x: shoreWalkEnd.x + pw * 0.4, y: surface + ph * 0.25 };
+        const edge = { x: shoreWalkEnd.x + pw * 0.24, y: surface + ph * 0.12 };
         go(
-          { tag: "toShore", to, dur: clamp(Math.abs(L.x - to.x) / 220, 0.8, 2.2), lift: 16 },
-          { tag: "hopShore", to: shoreSit, dur: 0.45, lift: 32 * sc, hop: true },
-          { tag: "shore", to: shoreSit, dur: 2.8 + R() * 1.2, hold: true },
-          { tag: "walkShore", to: shoreWalkEnd, dur: 1.9, walk: true },
-          { tag: "shore", to: shoreWalkEnd, dur: 2.0, hold: true },
-          { tag: "slide", to: { x: inX(shoreWalkEnd.x + pw * 1.05), y: clamp(surface + ph * 0.6, top, floor) }, dur: 0.85, lift: 24 * sc, hop: true },
+          { tag: "toShore", to: edge, dur: clamp(Math.abs(L.x - edge.x) / 210, 0.7, 2.0), lift: 10 },
+          // Climb & waddle smoothly up the sandy slope instead of catapulting through the air!
+          { tag: "hopShore", to: shoreSit, dur: 1.05, walk: true },
+          { tag: "shore", to: shoreSit, dur: 2.6 + R() * 1.1, hold: true },
+          { tag: "walkShore", to: shoreWalkEnd, dur: 1.8, walk: true },
+          { tag: "shore", to: shoreWalkEnd, dur: 1.6, hold: true },
+          { tag: "slide", to: { x: inX(shoreWalkEnd.x + pw * 0.95), y: clamp(surface + ph * 0.55, top, floor) }, dur: 0.9, lift: 6 },
         );
       } else if (kind === "dock") {
-        const to = { x: dockSit.x - pw * 0.45, y: surface + ph * 0.25 };
+        const edge = { x: dockSit.x - pw * 0.34, y: surface + ph * 0.14 };
         const leapTo = { x: inX(dockSit.x - Math.max(w * 0.36, pw * 1.3)), y: clamp(surface + ph * 0.7, top, floor) };
         go(
-          { tag: "toDock", to, dur: clamp(Math.abs(L.x - to.x) / 360, 0.6, 1.6), lift: 10 },
-          { tag: "hopDock", to: dockSit, dur: 0.35, lift: 28 * sc, hop: true },
-          { tag: "bounce", to: dockSit, dur: 0.7, hold: true },
-          { tag: "leap", to: leapTo, dur: 0.95, lift: 70 * sc, hop: true, end: () => p.paired && (s.mateLeap = { from: { x: M.x, y: M.y }, to: { x: inX(leapTo.x + pw * 0.5), y: leapTo.y }, t: -0.25, lift: 60 * sc }) },
+          { tag: "toDock", to: edge, dur: clamp(Math.abs(L.x - edge.x) / 280, 0.6, 1.6), lift: 8 },
+          // Climb steadily up onto the pier edge before bouncing and leaping off!
+          { tag: "hopDock", to: dockSit, dur: 0.85, walk: true },
+          { tag: "bounce", to: dockSit, dur: 0.75, hold: true },
+          { tag: "leap", to: leapTo, dur: 0.95, lift: 66 * sc, hop: true, end: () => p.paired && (s.mateLeap = { from: { x: M.x, y: M.y }, to: { x: inX(leapTo.x + pw * 0.5), y: leapTo.y }, t: -0.25, lift: 56 * sc }) },
         );
       }
     };
@@ -292,9 +294,16 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         L.y += (q.y - L.y) * Math.min(1, dt * 8);
         if (cur.tag === "float" && forcedFloat && u >= 1) s.stepT = 0;
       } else if (cur.walk) {
-        const yTarget = cur.tag === "beachWalk" ? beachY : sitY(20);
-        L.x = lerp(s.from.x, cur.to.x, easeInOut(u));
-        L.y += (yTarget - L.y) * Math.min(1, dt * 10);
+        const eu = easeInOut(u);
+        L.x = lerp(s.from.x, cur.to.x, eu);
+        if (cur.tag === "hopShore" || cur.tag === "hopDock") {
+          // Smoothly climb up the slope from the waterline onto the sandbank or wooden deck
+          const yEnd = cur.tag === "hopDock" ? sitY(26) : sitY(20);
+          L.y = lerp(s.from.y, yEnd, eu);
+        } else {
+          const yTarget = cur.tag === "beachWalk" ? beachY : sitY(20);
+          L.y += (yTarget - L.y) * Math.min(1, dt * 10);
+        }
       } else if (cur.hop) {
         L.x = lerp(s.from.x, cur.to.x, u);
         L.y = lerp(s.from.y, cur.to.y, u) - 4 * (cur.lift ?? 0) * u * (1 - u);

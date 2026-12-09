@@ -171,10 +171,10 @@ const vi: LandingCopy = {
     mateLabel: (mate) => `Bạn đôi: ${mate}`,
     items: [
       { species: "sea_otter", name: "Otti", title: "Rái cá biển", mate: "Mây", note: "Mở sẵn ngày đầu. Biết ngồi vẫy tay trên cát, nằm ngửa ôm vỏ sò và nhảy cầu.", cost: "Mở sẵn" },
-      { species: "axolotl", name: "Loti", title: "Kỳ nhông nước hồng", mate: "Mít", note: "Đội vương miện sao biển vàng, bơi uốn lượn mềm như dải lụa dưới nước.", cost: "120 vỏ sò" },
-      { species: "seal", name: "Mochi", title: "Hải cẩu tròn", mate: "Bông", note: "Đội mũ len pom-pom xanh ngọc, tròn lẳn và khoái nhào lộn trong hồ sâu.", cost: "200 vỏ sò" },
-      { species: "penguin", name: "Pino", title: "Chim cánh cụt", mate: "Kem", note: "Thắt nơ đỏ và đội mũ thủy thủ mỏ neo vàng, quạt cánh bơi cực nhanh.", cost: "280 vỏ sò" },
-      { species: "capybara", name: "Capi", title: "Chuột lang nước", mate: "Bi", note: "Đội khăn Onsen cùng quả quýt yuzu, chuyên nổi lờ đờ sát mặt nước cực thư giãn.", cost: "360 vỏ sò" },
+      { species: "capybara", name: "Capi", title: "Chuột lang nước", mate: "Mít", note: "Đội khăn Onsen cùng quả quýt yuzu, chuyên nổi lờ đờ sát mặt nước cực thư giãn.", cost: "45 vỏ sò" },
+      { species: "axolotl", name: "Loti", title: "Kỳ nhông nước hồng", mate: "Bông", note: "Đội vương miện sao biển vàng, đuôi vẫy nhẹ cực dễ thương dưới làn nước trong.", cost: "60 vỏ sò" },
+      { species: "seal", name: "Mochi", title: "Hải cẩu tròn", mate: "Kem", note: "Đội mũ len pom-pom xanh ngọc, tròn lẳn và khoái nhào lộn trong hồ sâu.", cost: "75 vỏ sò" },
+      { species: "penguin", name: "Pino", title: "Chim cánh cụt", mate: "Bi", note: "Thắt nơ đỏ và đội mũ thủy thủ mỏ neo vàng, lướt thẳng dưới nước cực nhanh.", cost: "90 vỏ sò" },
     ],
   },
   faq: {
@@ -294,10 +294,10 @@ const en: LandingCopy = {
     mateLabel: (mate) => `Pair mate: ${mate}`,
     items: [
       { species: "sea_otter", name: "Otti", title: "Sea Otter", mate: "Mây", note: "Included from day one. Sits and waves on the beach, floats with a scallop shell, and leaps off the dock.", cost: "Included" },
-      { species: "axolotl", name: "Loti", title: "Pink Axolotl", mate: "Mít", note: "Wears a gold starfish tiara and glides with long ribbon-like turns across the water.", cost: "120 shells" },
-      { species: "seal", name: "Mochi", title: "Harbor Seal", mate: "Bông", note: "Wears a knitted teal beanie and loves diving deep and looping back to the surface.", cost: "200 shells" },
-      { species: "penguin", name: "Pino", title: "Penguin", mate: "Kem", note: "Dressed in a crimson bow tie and sailor beret, darting across the lagoon with fast wing strokes.", cost: "280 shells" },
-      { species: "capybara", name: "Capi", title: "Capybara", mate: "Bi", note: "Balances an Onsen towel and yuzu fruit, floating calmly right along the waterline.", cost: "360 shells" },
+      { species: "capybara", name: "Capi", title: "Capybara", mate: "Mít", note: "Balances an Onsen towel and yuzu fruit, floating calmly right along the waterline.", cost: "45 shells" },
+      { species: "axolotl", name: "Loti", title: "Pink Axolotl", mate: "Bông", note: "Wears a gold starfish tiara and glides smoothly with a soft tail flick.", cost: "60 shells" },
+      { species: "seal", name: "Mochi", title: "Harbor Seal", mate: "Kem", note: "Wears a knitted teal beanie and loves diving deep and looping back to the surface.", cost: "75 shells" },
+      { species: "penguin", name: "Pino", title: "Penguin", mate: "Bi", note: "Dressed in a crimson bow tie and sailor beret, torpedoing smoothly across the lagoon.", cost: "90 shells" },
     ],
   },
   faq: {
