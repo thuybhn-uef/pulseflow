@@ -4,6 +4,7 @@
 import { AnimatePresence, motion, useSpring, type TargetAndTransition } from "framer-motion";
 import { Heart, Maximize2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { pet as petSfx } from "@/lib/audio";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
 import Aquarium3D, { type Aquarium3DAction } from "../aquarium3d";
@@ -140,6 +141,7 @@ export function OttiAquarium({
   habitat = "sunlit_cove",
   onExpand,
   paired = false,
+  soundEnabled = false,
 }: {
   mood: OttiDisplayMood;
   accessory: AccessoryId;
@@ -156,6 +158,8 @@ export function OttiAquarium({
   onExpand?: () => void;
   /** V11: the companion's mate swims along in the 3D tank. */
   paired?: boolean;
+  /** settings.soundEnabled: play the gentle pet SFX when petting (same as the Dream World). */
+  soundEnabled?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const ottiSize = Math.round(height * 0.44);
@@ -217,7 +221,10 @@ export function OttiAquarium({
     }, 1600);
     later(() => setPokeLine(null), 2600);
   };
-  const pet = () => play("pet");
+  const pet = () => {
+    play("pet");
+    if (soundEnabled) petSfx();
+  };
   const sipLine = lang === "vi" ? "Ực ực… mát quá! Cảm ơn bạn nha 💧" : "Gulp gulp… so refreshing! Thank you 💧";
   const rawBubble = drinking
     ? sipLine

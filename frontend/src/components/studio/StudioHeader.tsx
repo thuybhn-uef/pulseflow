@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { chime } from "@/lib/audio";
 import { useLanguage } from "@/lib/i18n";
 import type { DashboardViewModel, DrinkType } from "@/lib/types";
 import { fmtClock } from "../desk";
@@ -278,39 +279,6 @@ export function SimulateControls(p: { busy: boolean; enabled: boolean; onWater: 
       </div>
     </div>
   );
-}
-
-function tone(freq: number, at: number, ctx: AudioContext, vol = 0.06, len = 0.6) {
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = "sine";
-  o.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
-  g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + at + 0.03);
-  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + len);
-  o.connect(g).connect(ctx.destination);
-  o.start(ctx.currentTime + at);
-  o.stop(ctx.currentTime + at + len);
-}
-
-/** End-of-break beep. */
-export function beep() {
-  try {
-    tone(880, 0, new AudioContext(), 0.08, 0.5);
-  } catch {
-    /* audio unavailable */
-  }
-}
-
-/** Gentle two-note chime when a break becomes due. */
-export function chime() {
-  try {
-    const ctx = new AudioContext();
-    tone(659, 0, ctx);
-    tone(988, 0.22, ctx);
-  } catch {
-    /* audio unavailable */
-  }
 }
 
 /* ---------------- Top header & mobile tab bar ---------------- */

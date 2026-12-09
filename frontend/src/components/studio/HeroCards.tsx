@@ -16,6 +16,7 @@ import { useLanguage } from "@/lib/i18n";
 import type { DashboardViewModel, DrinkCatalogItem, HydrationSafety } from "@/lib/types";
 import { FALLBACK_COMPANION, OttiAquarium, type OttiDisplayMood } from "../otti";
 import { ACCENT, fmtMl } from "../ui";
+import { TankRest } from "./FocusStage";
 import { DreamButton, STATE_COLOR, type LogFn } from "./StudioHeader";
 
 export function OttiHero({
@@ -28,6 +29,7 @@ export function OttiHero({
   onPickerChange,
   onOpenDream,
   tankHeight,
+  live3d = true,
 }: {
   dash: DashboardViewModel;
   mood: OttiDisplayMood;
@@ -38,6 +40,8 @@ export function OttiHero({
   onPickerChange: (open: boolean) => void;
   onOpenDream: () => void;
   tankHeight: number;
+  /** false while the fullscreen Dream World is open: keep only one WebGL context alive. */
+  live3d?: boolean;
 }) {
   const h = dash.hydration;
   const c = dash.companion ?? FALLBACK_COMPANION;
@@ -46,18 +50,23 @@ export function OttiHero({
   const pour = "flex flex-col items-center justify-center rounded-2xl px-1.5 py-2.5 transition disabled:opacity-50";
   return (
     <div id="otti-hero" className="glass min-w-0 scroll-mt-24 space-y-4 rounded-[32px] p-4 sm:p-5">
-      <OttiAquarium
-        mood={mood}
-        accessory={c.equippedAccessory}
-        species={c.species}
-        habitat={c.activeHabitat}
-        waterPct={h.percent}
-        speech={c.speechBubble ? tr(c.speechBubble) : undefined}
-        height={tankHeight}
-        justDrankKey={justDrankKey}
-        onExpand={onOpenDream}
-        paired={c.pairedSpecies?.includes(c.species) ?? false}
-      />
+      {live3d ? (
+        <OttiAquarium
+          mood={mood}
+          accessory={c.equippedAccessory}
+          species={c.species}
+          habitat={c.activeHabitat}
+          waterPct={h.percent}
+          speech={c.speechBubble ? tr(c.speechBubble) : undefined}
+          height={tankHeight}
+          justDrankKey={justDrankKey}
+          onExpand={onOpenDream}
+          paired={c.pairedSpecies?.includes(c.species) ?? false}
+          soundEnabled={dash.settings.soundEnabled}
+        />
+      ) : (
+        <TankRest height={tankHeight} />
+      )}
 
       {/* 1-tap pours + any other drink, above the fold */}
       <div>

@@ -2,34 +2,25 @@
 
 /** PulseFlowStudio: top-level state orchestrator + 4-tab layout shell. */
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  BarChart3,
-  Coffee,
-  Droplet,
-  Eye,
-  FlaskConical,
-  Share2,
-  Smartphone,
-  Store,
-  Timer,
-  Waves,
-} from "lucide-react";
+import { BarChart3, Coffee, Droplet, Eye, FlaskConical, Share2, Smartphone, Store, Timer, Waves } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { chime, pour } from "@/lib/audio";
 import { BFF_URL, BffError, bff } from "@/lib/bff";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, AuthMeResponse, CompanionSpecies, HabitatId, AuthMutationResponse, DailyTaskRecord, DashboardViewModel, DrinkType, LiveActivityViewModel, QuestId, Snapshots } from "@/lib/types";
 import { useAuthText } from "../auth";
 import DreamWorld from "../dream-world";
-import { BreakNudge, FocusDeskCard, ShareCardModal, SoundscapeMixer, TopTasksCard, fmtClock, useFocusTimer } from "../desk";
+import { BreakNudge, ShareCardModal, fmtClock, useFocusTimer } from "../desk";
 import { FALLBACK_COMPANION, HABITAT_INFO, PAIR_INFO, speciesName, type OttiDisplayMood } from "../otti";
 import { CoveShop, type ShopAction } from "../shop";
 import { PhoneStudio, type IslandMode, type PhoneScreen } from "../phone";
 import { ProgressionStrip, StreakShieldCard } from "../progression";
 import { fmtMl } from "../ui";
-import { DesktopAlertsBar, DreamButton, GuestLock, LoadingOrError, MiniApp, MobileTabBar, SimulateControls, StudioHeader, chime, useDesktopAlerts, useIsLg, type AppSection, type SectionTab } from "./StudioHeader";
+import { DesktopAlertsBar, DreamButton, GuestLock, LoadingOrError, MiniApp, MobileTabBar, SimulateControls, StudioHeader, useDesktopAlerts, useIsLg, type AppSection, type SectionTab } from "./StudioHeader";
 import { OttiHero, RhythmCard } from "./HeroCards";
+import { FocusTab } from "./FocusTab";
 import { CaffeineCard, HydrationCard, Timeline, WeeklyStreak } from "./LogCards";
-import { EyeBreakCard, SettingsDrawer, Toasts, Toggle, type BreakMode, type Toast } from "./Modals";
+import { SettingsDrawer, Toasts, Toggle, type BreakMode, type Toast } from "./Modals";
 
 
 export default function Studio() {
@@ -200,7 +191,10 @@ export default function Studio() {
       () => bff.logIntake(type, ml, mg, sugarG, loggedAt),
       (r) => t.studio.toastLogged(r.intake.volumeMl, drink(r.intake.drinkType, r.intake.label)) + shellsNote(r.shellsEarned),
     );
-    if (r) setJustDrankKey((k) => k + 1);
+    if (r) {
+      setJustDrankKey((k) => k + 1);
+      if (dash?.settings.soundEnabled) pour();
+    }
     return r;
   };
   const openPicker = () => {
@@ -407,6 +401,7 @@ export default function Studio() {
                 onPickerChange={setPickerOpen}
                 onOpenDream={openDream}
                 tankHeight={isLg ? 410 : 300}
+                live3d={!dreamOpen}
               />
               <div className="min-w-0 space-y-4">
                 <RhythmCard dash={dash} onOpenWardrobe={() => switchSection("wardrobe")} />
@@ -456,32 +451,23 @@ export default function Studio() {
             </div>
           )}
 
-          {/* TAB 2: FOCUS DESK, TASKS, SOUNDSCAPES & EYE BREAK — 2×2 across the full width */}
+          {/* TAB 2: FOCUS SANCTUARY: live 3D aquarium stage, timer, Top 3, soundscapes & eye break */}
           {section === "focus" && (
-            <div className="grid items-start gap-4 md:grid-cols-2 lg:gap-6">
-              <FocusDeskCard timer={timer} task={focusTask} dash={dash} />
-              <TopTasksCard
-                tasks={dash.tasks ?? []}
-                selectedId={focusTask?.id ?? null}
-                onSelect={setFocusTaskId}
-                onAdd={addTask}
-                onToggle={toggleTask}
-                onDelete={deleteTask}
-                busy={busy}
-              />
-              <SoundscapeMixer />
-              <div id="breaks" className="scroll-mt-24">
-                <EyeBreakCard
-                  dash={dash}
-                  nextSec={nextSec}
-                  mode={breakMode}
-                  onModeChange={setBreakMode}
-                  soundEnabled={dash.settings.soundEnabled}
-                  onRunningChange={setResting}
-                  onComplete={(sec) => completeEye(sec === 45 ? t.desk.toastStretch : t.studio.toastEyeLogged, sec)}
-                />
-              </div>
-            </div>
+            <FocusTab
+              dash={dash}
+              timer={timer}
+              focusTask={focusTask}
+              mood={ottiMood}
+              isLg={isLg}
+              dreamOpen={dreamOpen}
+              busy={busy}
+              justDrankKey={justDrankKey}
+              nextSec={nextSec}
+              onPour={quickWater}
+              onOpenDream={openDream}
+              tasks={{ onSelect: setFocusTaskId, onAdd: addTask, onToggle: toggleTask, onDelete: deleteTask }}
+              eye={{ mode: breakMode, onModeChange: setBreakMode, onRunningChange: setResting, onComplete: (sec) => completeEye(sec === 45 ? t.desk.toastStretch : t.studio.toastEyeLogged, sec) }}
+            />
           )}
 
           {/* TAB 3: TIMELINE (wide left) | HYDRATION, CAFFEINE & 7-DAY STREAK (right) */}
@@ -611,6 +597,7 @@ export default function Studio() {
             justDrankKey={justDrankKey}
             busy={busy}
             onPour={quickWater}
+            soundEnabled={dash.settings.soundEnabled}
             timer={timer}
             taskTitle={focusTask?.title ?? null}
           />

@@ -12,7 +12,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Droplet, Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, Waves, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import { PRESETS, Soundscape } from "@/lib/soundscapes";
+import { pet } from "@/lib/audio";
+import { useSoundscape } from "@/lib/useSoundscape";
 import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
 import { fmtClock, type FocusTimer } from "../desk";
 import { BEHAVIOR_ACTIONS, PAIR_INFO, speciesName } from "../otti";
@@ -44,6 +45,8 @@ export type DreamWorldProps = {
   /** V11: the active species has a mate — both live in the Dream World. */
   paired: boolean;
   pairedSpecies: CompanionSpecies[];
+  /** settings.soundEnabled: gates the pet/pour SFX only (ambient audio has its own toggle). */
+  soundEnabled?: boolean;
 };
 
 export default function DreamWorld(p: DreamWorldProps) {
@@ -58,13 +61,15 @@ export default function DreamWorld(p: DreamWorldProps) {
   const [failed, setFailed] = useState(false);
   const [act, setAct] = useState<{ kind: DreamAction; key: number } | null>(null);
   const [cheer, setCheer] = useState(0);
-  const engine = useRef<Soundscape | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [preset, setPreset] = useState<(typeof SOUND_ORDER)[number]>("quietOcean");
+  const audio = useSoundscape();
   const { onClose } = p;
 
   const play = (kind: DreamAction) => setAct((a) => ({ kind, key: (a?.key ?? 0) + 1 }));
-  const onPet = useCallback(() => setAct((a) => ({ kind: "pet", key: (a?.key ?? 0) + 1 })), []);
+  const sfxOn = !!p.soundEnabled;
+  const onPet = useCallback(() => {
+    setAct((a) => ({ kind: "pet", key: (a?.key ?? 0) + 1 }));
+    if (sfxOn) pet();
+  }, [sfxOn]);
 
   // celebrate each pour that lands while we're inside
   const firstDrink = useRef(p.justDrankKey);
@@ -85,7 +90,6 @@ export default function DreamWorld(p: DreamWorldProps) {
       document.removeEventListener("fullscreenchange", onFs);
       document.body.style.overflow = prevOverflow;
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-      engine.current?.dispose();
     };
   }, [onClose]);
 
@@ -93,20 +97,10 @@ export default function DreamWorld(p: DreamWorldProps) {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     else document.documentElement.requestFullscreen?.().catch(() => {});
   };
-  const sound = async (on: boolean, which = preset) => {
-    engine.current ??= new Soundscape();
-    try {
-      await engine.current.setPlaying(on);
-      engine.current.setMix(PRESETS[which]);
-      setPlaying(on);
-    } catch {
-      /* audio unavailable */
-    }
-  };
+  // Shared store with Tab 2: same engine, same preset & volume, never two sources at once.
   const nextPreset = () => {
-    const n = SOUND_ORDER[(SOUND_ORDER.indexOf(preset) + 1) % SOUND_ORDER.length];
-    setPreset(n);
-    sound(true, n);
+    const i = audio.preset ? SOUND_ORDER.indexOf(audio.preset) : -1;
+    audio.applyPreset(SOUND_ORDER[(i + 1) % SOUND_ORDER.length]);
   };
 
   const tm = p.timer;
@@ -251,11 +245,14 @@ export default function DreamWorld(p: DreamWorldProps) {
                   <Droplet size={14} /> +250ml <span className="hidden sm:inline">{vi ? "Rót nước" : "Pour"}</span>
                 </button>
                 <span className="flex items-center rounded-full bg-black/10">
-                  <button type="button" onClick={() => sound(!playing)} aria-pressed={playing} aria-label={playing ? t.desk.mute : t.desk.play} className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-black/10">
-                    {playing ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                  <button type="button" disabled={!audio.supported} onClick={() => (audio.blocked ? audio.toggle(true) : audio.toggle())} aria-pressed={audio.playing} aria-label={audio.blocked ? t.desk.audioBlocked : audio.playing ? t.desk.mute : t.desk.play} title={audio.blocked ? t.desk.audioBlocked : undefined} className={`grid h-9 w-9 place-items-center rounded-full transition hover:bg-black/10 disabled:opacity-50 ${audio.blocked ? "animate-pulse" : ""}`}>
+                    {audio.playing && audio.volume > 0 ? <Volume2 size={15} /> : <VolumeX size={15} />}
                   </button>
-                  <button type="button" onClick={nextPreset} className="whitespace-nowrap rounded-full py-2 pl-1 pr-3 text-xs font-bold" title={vi ? "Đổi âm thanh" : "Switch soundscape"}>
-                    {t.desk.presets[preset]}
+                  {audio.playing && (
+                    <input type="range" min={0} max={100} value={audio.volume} onChange={(e) => audio.setVolume(Number(e.target.value))} aria-label={t.desk.masterVolume} title={`${t.desk.masterVolume} ${audio.volume}%`} className="hidden w-16 sm:block" />
+                  )}
+                  <button type="button" disabled={!audio.supported} onClick={nextPreset} className="whitespace-nowrap rounded-full py-2 pl-1 pr-3 text-xs font-bold disabled:opacity-50" title={vi ? "Đổi âm thanh" : "Switch soundscape"}>
+                    {audio.preset ? t.desk.presets[audio.preset] : t.desk.customMix}
                   </button>
                 </span>
                 {BEHAVIOR_ACTIONS.map((b) => (

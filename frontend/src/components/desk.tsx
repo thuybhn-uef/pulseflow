@@ -1,10 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Copy, Download, Droplet, Headphones, Pause, Play, Plus, RotateCcw, Target, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Check, Copy, Download, Droplet, Headphones, Pause, Play, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import { CHANNELS, PRESETS, Soundscape, type Mix } from "@/lib/soundscapes";
 import type { DailyTaskRecord, DashboardViewModel, SugarStatus } from "@/lib/types";
 import { FALLBACK_COMPANION, OttiSvg } from "./otti";
 import { Ring, caffeineTone } from "./ui";
@@ -340,82 +339,6 @@ export function TopTasksCard({
             </button>
           </form>
         )}
-      </div>
-    </div>
-  );
-}
-
-/* ---------------- Soundscapes mixer ---------------- */
-
-const CH_ICON: Record<(typeof CHANNELS)[number], string> = { ocean: "🌊", rain: "🌧", brown: "🟤", pad: "🎹" };
-
-export function SoundscapeMixer() {
-  const { t } = useLanguage();
-  const engine = useRef<Soundscape | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [mix, setMix] = useState<Mix>(PRESETS.deepCode);
-  useEffect(() => () => engine.current?.dispose(), []);
-  useEffect(() => engine.current?.setMix(mix), [mix]);
-
-  const toggle = async (on = !playing) => {
-    engine.current ??= new Soundscape();
-    try {
-      await engine.current.setPlaying(on);
-      engine.current.setMix(mix);
-      setPlaying(on);
-    } catch {
-      /* audio unavailable */
-    }
-  };
-  return (
-    <div className="glass rounded-[26px] p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-display text-lg font-semibold text-ink">🎧 {t.desk.soundTitle}</p>
-          <p className="text-xs text-ink-2">{t.desk.soundSub}</p>
-        </div>
-        <button
-          type="button"
-          aria-pressed={playing}
-          onClick={() => toggle()}
-          className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${playing ? "bg-sand-2 text-ink hover:bg-sand-2" : "bg-teal text-white hover:bg-teal-deep"}`}
-        >
-          {playing ? <><VolumeX size={15} /> {t.desk.mute}</> : <><Volume2 size={15} /> {t.desk.play}</>}
-        </button>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {(Object.keys(PRESETS) as Array<keyof typeof PRESETS>).map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => {
-              setMix(PRESETS[p]);
-              if (!playing) toggle(true);
-            }}
-            className="rounded-full bg-sand px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-sand-2"
-          >
-            {t.desk.presets[p]}
-          </button>
-        ))}
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {CHANNELS.map((ch) => (
-          <label key={ch} className="flex items-center gap-3 rounded-xl bg-sand px-3 py-2 text-xs text-ink-2">
-            <span className="w-32 shrink-0">
-              {CH_ICON[ch]} {t.desk.channels[ch]}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(mix[ch] * 100)}
-              onChange={(e) => setMix({ ...mix, [ch]: Number(e.target.value) / 100 })}
-              aria-label={t.desk.volumeAria(t.desk.channels[ch])}
-              className="w-full"
-            />
-            <span className="w-8 text-right tabular-nums text-muted">{Math.round(mix[ch] * 100)}</span>
-          </label>
-        ))}
       </div>
     </div>
   );
