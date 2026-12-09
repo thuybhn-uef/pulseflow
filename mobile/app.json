@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "OttiSip",
+    "slug": "ottisip",
+    "scheme": "ottisip",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EBF8FA"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ottisip.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSSupportsLiveActivities": true,
+        "NSSupportsLiveActivitiesFrequentUpdates": true,
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.ottisip.shared"]
+      }
+    },
+    "android": {
+      "package": "com.ottisip.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#EBF8FA"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["./plugins/withOttiSipWidgets.js", { "appGroupId": "group.com.ottisip.shared", "bundleIdentifier": "com.ottisip.app.OttiSipWidgets" }]
+    ],
+    "extra": {
+      "apiBaseUrl": "http://localhost:3001",
+      "appGroupId": "group.com.ottisip.shared",
+      "liveActivityKit": {
+        "island": "A",
+        "lockScreen": "glass",
+        "widget": "wave"
+      }
+    }
+  }
+}
