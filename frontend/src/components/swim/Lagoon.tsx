@@ -2,16 +2,19 @@
 
 /**
  * Full-bleed living water lagoon: habitat sky → back/mid waves + water body (caustics, fish, bubbles)
- * → seabed → swimming pets → translucent front water + front wave. The water level is a spring
- * driven by `useSwimEngine`, so every logged drink visibly raises it.
+ * → seabed → sand shore (left) + wooden dock (right) riding the waterline → Retina pet canvas
+ * → translucent front water + front wave → speech / splash / hearts overlay.
+ * The water level is a spring driven by `useSwimEngine`, so every logged drink visibly raises it.
  */
 import { useEffect, useRef, useState } from "react";
 import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
 import type { OttiDisplayMood } from "../companion/catalog";
 import { Backdrop, HABITAT_THEME, Seabed, SurfaceFloats, WaterLife } from "../companion/Tank";
+import { LivePetCanvas } from "./LivePetCanvas";
 import { Hearts, SpeechBubble, SplashBurst } from "./SwimFx";
-import { SwimPet } from "./SwimPet";
-import { useSwimEngine } from "./useSwimEngine";
+import { propWidth, useSwimEngine, type LagoonAction } from "./useSwimEngine";
+
+export type { LagoonAction };
 
 export type LagoonProps = {
   species: CompanionSpecies;
@@ -23,13 +26,15 @@ export type LagoonProps = {
   paired?: boolean;
   gulpKey?: number;
   celebrateKey?: number;
+  /** One-tap behaviour: pet · glide · backstroke · shore · dock (a new key replays it). */
+  action?: { kind: LagoonAction; key: number } | null;
   caution?: boolean;
   speech?: string | null;
   /** Tap / keyboard pet (the caller plays the SFX). */
   onPet?: () => void;
   petLabel?: string;
   ariaLabel?: string;
-  /** Pet size multiplier (1 ≈ 90 px long). */
+  /** Pet size multiplier (1 ≈ 104 px long). */
   scale?: number;
   className?: string;
   children?: React.ReactNode;
@@ -44,6 +49,7 @@ export function Lagoon({
   paired = false,
   gulpKey = 0,
   celebrateKey = 0,
+  action = null,
   caution = false,
   speech = null,
   onPet,
@@ -55,33 +61,34 @@ export function Lagoon({
 }: LagoonProps) {
   const box = useRef<HTMLDivElement>(null);
   const th = HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove;
-  const { refs, pose, splash, size, leaderAt } = useSwimEngine(box, { pct, mood, species, paired, gulpKey, celebrateKey, caution, scale });
+  const { refs, splash, size, leaderAt, hop } = useSwimEngine(box, { pct, mood, species, accessory, paired, gulpKey, celebrateKey, action, caution, scale });
   const [hearts, setHearts] = useState<{ key: number; x: number; y: number } | null>(null);
-  const [joy, setJoy] = useState(false);
-  useEffect(() => {
-    if (!joy) return;
-    const id = setTimeout(() => setJoy(false), 1300);
-    return () => clearTimeout(id);
-  }, [joy]);
 
   const pet = () => {
     const at = leaderAt();
     setHearts({ key: Date.now(), x: at.x, y: at.y - 20 * scale });
-    setJoy(true);
+    hop();
     onPet?.();
   };
+  const petRef = useRef(pet);
+  petRef.current = pet;
+  const petKey = action?.kind === "pet" ? action.key : 0;
+  useEffect(() => {
+    if (petKey) petRef.current();
+  }, [petKey]);
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const at = leaderAt();
-    if (Math.hypot(e.clientX - r.left - at.x, e.clientY - r.top - at.y) < 64 * scale) pet();
+    if (Math.hypot(e.clientX - r.left - at.x, e.clientY - r.top - at.y) < 60 * scale) pet();
   };
 
-  const paddle = mood === "zoomies" ? 0.55 : mood === "thirsty" || caution ? 1.3 : 0.9;
+  const propW = propWidth(size.w || 390);
   const band = (i: 0 | 1 | 2, fill: string, opacity = 1) => (
     <svg className="pointer-events-none absolute left-0 h-[30px] w-full" style={{ top: -14 }} viewBox={`0 0 ${Math.max(1, size.w)} 30`} preserveAspectRatio="none" aria-hidden>
       <path ref={refs.waves[i]} fill={fill} opacity={opacity} />
     </svg>
   );
+  const sandTop = `M0 14 Q${propW * 0.3} 8 ${propW * 0.55} 16 Q${propW * 0.8} 24 ${propW} 60`;
 
   return (
     <div ref={box} role="group" aria-label={ariaLabel} className={`relative isolate overflow-hidden ${className}`}>
@@ -108,23 +115,30 @@ export function Lagoon({
 
       <Seabed habitat={habitat} />
 
-      {size.w > 0 && (
-        <svg className="absolute inset-0 h-full w-full touch-manipulation" viewBox={`0 0 ${size.w} ${size.h}`} onPointerDown={onPointerDown} aria-hidden>
-          {paired && (
-            <g ref={refs.mate} transform={`translate(${size.w / 2 - 60} ${size.h * 0.7})`}>
-              <SwimPet species={species} mood={mood} pose={pose === "gulp" ? "swim" : pose} mate paddle={paddle} headRef={refs.mateHead} bubbles={false} />
-            </g>
-          )}
-          <g ref={refs.leader} transform={`translate(${size.w / 2} ${size.h * 0.7})`} className="cursor-pointer">
-            <SwimPet species={species} accessory={accessory} mood={mood} pose={pose} joy={joy} paddle={paddle} headRef={refs.leaderHead} />
-          </g>
-          <g ref={refs.label}>
-            <SpeechBubble text={speech} />
-          </g>
-          {splash && <SplashBurst key={splash.key} x={splash.x} y={splash.y} />}
-          {hearts && <Hearts key={hearts.key} x={hearts.x} y={hearts.y} />}
+      {/* cozy sand shore (left) + wooden jumping dock (right): their top edge rides the waterline */}
+      <div ref={refs.shore} className="pointer-events-none absolute left-0 top-0 will-change-transform" style={{ width: propW, transform: "translate3d(0,100%,0)" }}>
+        <svg className="absolute left-0 top-[-34px] h-[130px] w-full" viewBox={`0 0 ${propW} 130`} preserveAspectRatio="none" aria-hidden>
+          <path d={`${sandTop} V130 H0Z`} fill={th.sand[0]} />
+          <path d={`M0 30 Q${propW * 0.4} 24 ${propW * 0.75} 40 L${propW * 0.9} 130 H0Z`} fill={th.sand[1]} opacity="0.6" />
+          <path d={sandTop} fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="2" />
+          <circle cx={propW * 0.22} cy="19" r="2.4" fill="#F9A8B8" />
+          <circle cx={propW * 0.4} cy="17" r="1.6" fill="#fff" opacity="0.8" />
         </svg>
-      )}
+      </div>
+      <div ref={refs.dock} className="pointer-events-none absolute right-0 top-0 will-change-transform" style={{ width: propW, transform: "translate3d(0,100%,0)" }}>
+        <svg className="absolute left-0 top-[-34px] h-[140px] w-full" viewBox={`0 0 ${propW} 140`} aria-hidden>
+          {[0.12, 0.5, 0.88].map((f) => (
+            <rect key={f} x={propW * f - 4.5} y="10" width="9" height="130" rx="3" fill="#7A4E2D" />
+          ))}
+          <rect x="0" y="8" width={propW} height="10" rx="2.5" fill="#C8915A" stroke="#7A4E2D" strokeWidth="1.2" />
+          {Array.from({ length: Math.floor(propW / 20) }, (_, i) => (
+            <line key={i} x1={(i + 1) * 20} y1="9" x2={(i + 1) * 20} y2="17" stroke="#7A4E2D" strokeOpacity="0.55" />
+          ))}
+          <rect x="6" y="-3" width="8" height="15" rx="3" fill="#A86F42" stroke="#7A4E2D" />
+        </svg>
+      </div>
+
+      <LivePetCanvas canvasRef={refs.canvas} />
 
       {/* translucent front water: pets below the surface look genuinely submerged */}
       <div ref={refs.front} className="pointer-events-none absolute inset-x-0 top-0 h-full will-change-transform" style={{ transform: "translate3d(0,100%,0)" }}>
@@ -134,6 +148,16 @@ export function Lagoon({
           <SurfaceFloats habitat={habitat} />
         </div>
       </div>
+
+      {size.w > 0 && (
+        <svg className="absolute inset-0 h-full w-full cursor-pointer touch-manipulation" viewBox={`0 0 ${size.w} ${size.h}`} onPointerDown={onPointerDown} aria-hidden>
+          <g ref={refs.label}>
+            <SpeechBubble text={speech} />
+          </g>
+          {splash && <SplashBurst key={splash.key} x={splash.x} y={splash.y} big={splash.big} />}
+          {hearts && <Hearts key={hearts.key} x={hearts.x} y={hearts.y} />}
+        </svg>
+      )}
 
       {onPet && (
         <button type="button" onClick={pet} className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-10 focus:rounded-full focus:bg-white focus:px-3 focus:py-1 focus:text-xs">

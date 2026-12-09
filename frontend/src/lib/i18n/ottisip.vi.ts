@@ -29,6 +29,8 @@ export const ottisipVi: OttiSipDict = {
     goalReached: "Đạt mục tiêu rồi! 🎉",
     thirsty: "Cho mình ngụm nước nhé? 💧",
     lagoonAria: (name, pct) => `${name} đang bơi trong đầm nước đầy ${pct}%`,
+    actionsAria: "Chơi cùng thú cưng",
+    actions: { pet: "Vuốt ve", glide: "Lượn sóng", backstroke: "Bơi ngửa", shore: "Lên bờ cát", dock: "Nhảy cầu" },
   },
   cove: {
     shareTitle: "Thẻ chia sẻ",

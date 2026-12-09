@@ -3,14 +3,18 @@
 /** One-shot lagoon effects drawn in the pets' SVG (px coordinates): splash burst, ripple ring, hearts, speech bubble. */
 import { AnimatePresence, motion } from "framer-motion";
 
-const DROPS = Array.from({ length: 9 }, (_, i) => {
-  const a = -Math.PI / 2 + ((i - 4) / 4) * 1.15; // fan upwards
-  const v = 34 + ((i * 7) % 3) * 9;
-  return { dx: Math.cos(a) * v, dy: Math.sin(a) * v, r: 2.2 + (i % 3) * 0.9 };
-});
+const drops = (n: number, boost: number) =>
+  Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + ((i - (n - 1) / 2) / ((n - 1) / 2)) * 1.15; // fan upwards
+    const v = (34 + ((i * 7) % 3) * 9) * boost;
+    return { dx: Math.cos(a) * v, dy: Math.sin(a) * v, r: (2.2 + (i % 3) * 0.9) * Math.sqrt(boost) };
+  });
+const DROPS = drops(9, 1);
+const BIG_DROPS = drops(12, 1.45);
 
-/** Drink logged: droplets on ballistic arcs + an expanding ring where Otti breaks the surface. */
-export function SplashBurst({ x, y, color = "#E6FBF8" }: { x: number; y: number; color?: string }) {
+/** Droplets on ballistic arcs + expanding rings where the pet breaks the surface (`big`: 12-drop dock-leap burst). */
+export function SplashBurst({ x, y, big = false, color = "#E6FBF8" }: { x: number; y: number; big?: boolean; color?: string }) {
+  const fan = big ? BIG_DROPS : DROPS;
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">
       <motion.ellipse
@@ -20,7 +24,7 @@ export function SplashBurst({ x, y, color = "#E6FBF8" }: { x: number; y: number;
         stroke="#fff"
         strokeWidth="2"
         initial={{ scale: 0.4, opacity: 0.95 }}
-        animate={{ scale: 4.2, opacity: 0 }}
+        animate={{ scale: big ? 6.5 : 4.2, opacity: 0 }}
         transition={{ duration: 0.9, ease: "easeOut" }}
       />
       <motion.ellipse
@@ -33,7 +37,7 @@ export function SplashBurst({ x, y, color = "#E6FBF8" }: { x: number; y: number;
         animate={{ scale: 2.8, opacity: 0 }}
         transition={{ duration: 0.9, delay: 0.18, ease: "easeOut" }}
       />
-      {DROPS.map((d, i) => (
+      {fan.map((d, i) => (
         <motion.circle
           key={i}
           r={d.r}
