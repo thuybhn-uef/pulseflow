@@ -27,6 +27,7 @@ export const ottisipVi: OttiSipDict = {
     tapPet: (name) => `Vuốt ve ${name}`,
     slowDown: "Uống chậm lại chút nha 🫧",
     goalReached: "Đạt mục tiêu rồi! 🎉",
+    dryPrompt: "Rót nước đầy hồ cho mình đi bơi nha! 💧",
     thirsty: "Cho mình ngụm nước nhé? 💧",
     lagoonAria: (name, pct) => `${name} đang bơi trong đầm nước đầy ${pct}%`,
     actionsAria: "Chơi cùng thú cưng",

@@ -35,13 +35,34 @@ export type EngineInput = {
 };
 export type Splash = { key: number; x: number; y: number; big?: boolean };
 
-type Tag = "swim" | "glide" | "loop" | "dive" | "breach" | "rise" | "gulp" | "float" | "toShore" | "hopShore" | "shore" | "slide" | "toDock" | "hopDock" | "bounce" | "leap";
-type Step = { tag: Tag; to: Vec; dur: number; lift?: number; hop?: boolean; hold?: boolean; end?: () => void };
+type Tag =
+  | "swim"
+  | "glide"
+  | "loop"
+  | "dive"
+  | "breach"
+  | "rise"
+  | "gulp"
+  | "float"
+  | "toShore"
+  | "hopShore"
+  | "shore"
+  | "walkShore"
+  | "slide"
+  | "toDock"
+  | "hopDock"
+  | "bounce"
+  | "leap"
+  | "beachWalk"
+  | "beachSit";
+type Step = { tag: Tag; to: Vec; dur: number; lift?: number; hop?: boolean; hold?: boolean; walk?: boolean; end?: () => void };
 type Body = { x: number; y: number; vx: number; vy: number; face: number; turnT: number; pitch: number; hopT: number };
 
 const WAVE_TOP = 14; // the wave band svg sits 14 px above the water div's top edge
 const FAST: Tag[] = ["glide", "loop", "dive", "breach", "toDock", "leap", "slide"];
-const SIT: Tag[] = ["hopShore", "shore", "hopDock", "bounce"];
+const SIT: Tag[] = ["hopShore", "shore", "hopDock", "bounce", "beachSit"];
+const WALK: Tag[] = ["walkShore", "beachWalk"];
+const DRY_PCT = 20; // below 20% hydration the pool is too shallow: pet sits, waves & waddles on the beach
 /** Width of the sand shore (left) and the wooden dock (right). */
 export const propWidth = (w: number) => clamp(w * 0.24, 96, 220);
 const body = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, face: 1, turnT: 9, pitch: 0, hopT: 9 });
@@ -83,7 +104,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
   const frame = useRef<PetFrame>({ species: input.species, accessory: input.accessory, surface: 0, t: 0, pets: [newPetDraw(true), newPetDraw(false)], parts: [] });
 
   const S = useRef({
-    init: false, L: body(), M: body(), lvl: 0, lvlV: 0, steps: [] as Step[], stepT: 0, from: { x: 0, y: 0 } as Vec, ctrl: { x: 0, y: 0 } as Vec,
+    init: false, wasDry: input.pct < DRY_PCT, L: body(), M: body(), lvl: 0, lvlV: 0, steps: [] as Step[], stepT: 0, from: { x: 0, y: 0 } as Vec, ctrl: { x: 0, y: 0 } as Vec,
     phase: 0, A: 0.34, B: 0.8, period: 11, loops: 0, energy: 1, splashN: 0, splashT: 0, prevY: 0, mPrevY: 0,
     gulpKey: input.gulpKey, celebrateKey: input.celebrateKey, actKey: input.action?.key ?? 0,
     mateLeap: null as null | { from: Vec; to: Vec; t: number; lift: number },
@@ -114,13 +135,18 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     const sc = p.scale;
 
     // --- water level + waves ---
+    const dry = p.pct < DRY_PCT;
     const target = levelY(h, p.pct);
+    const { w: pw, h: ph } = petBox(p.species, sc, "swim");
+    const shoreBox = petBox(p.species, sc, "shore");
+    const beachY = h - shoreBox.h * 0.45 - 10;
     if (!s.init) {
       s.lvl = target;
+      s.wasDry = dry;
       L.x = w * 0.5;
-      L.y = Math.min(h - 50, target + 60);
-      M.x = L.x - 60;
-      M.y = L.y + 14;
+      L.y = dry ? beachY : Math.min(h - 50, target + 60);
+      M.x = L.x - 66;
+      M.y = dry ? beachY + 4 : L.y + 14;
       s.init = true;
     }
     [s.lvl, s.lvlV] = springStep(s.lvl, s.lvlV, target, rawDt, 30, 10);
@@ -131,15 +157,15 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
 
     // --- swim zone & props (shore top 20 px, dock deck 26 px above the waterline) ---
     const surface = s.lvl;
-    const { w: pw, h: ph } = petBox(p.species, sc);
     const top = surface + ph * 0.32;
     const floor = Math.max(top + 8, h - ph * 0.55 - 8);
-    const margin = pw * 0.5 + 6;
+    const margin = Math.max(pw, shoreBox.w) * 0.5 + 8;
     const propW = propWidth(w);
-    const sitY = (deck: number) => Math.max(ph * 0.5 + 4, surface - deck - ph * 0.4);
-    const shoreSit = { x: Math.max(propW * 0.45, pw * 0.5 + 4), y: sitY(20) };
-    const dockSit = { x: Math.min(w - propW * 0.5, w - pw * 0.5 - 4), y: sitY(26) };
-    const forcedFloat = p.mood === "resting" || (p.mood === "hydrated" && !p.caution);
+    const sitY = (deck: number) => Math.max(shoreBox.h * 0.5 + 4, surface - deck - shoreBox.h * 0.44);
+    const shoreSit = { x: Math.max(propW * 0.32, shoreBox.w * 0.5 + 4), y: sitY(20) };
+    const shoreWalkEnd = { x: Math.min(propW * 0.72, Math.max(shoreSit.x + 36, propW - shoreBox.w * 0.35)), y: sitY(20) };
+    const dockSit = { x: Math.min(w - propW * 0.5, w - shoreBox.w * 0.5 - 4), y: sitY(26) };
+    const forcedFloat = !dry && (p.mood === "resting" || (p.mood === "hydrated" && !p.caution));
     const inX = (x: number) => clamp(x, margin, w - margin);
     const go = (...steps: Step[]) => {
       s.steps = steps;
@@ -154,6 +180,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       setSplash({ key: ++s.splashN, x, y, big });
     };
     const start = (kind: LagoonAction) => {
+      if (dry) return;
       if (kind === "glide") {
         const dir = L.x + L.face * w * 0.3 < w - margin && L.x + L.face * w * 0.3 > margin ? L.face : -L.face;
         const to = { x: inX(L.x + dir * w * 0.3), y: clamp(lerp(top, floor, 0.35 + R() * 0.4), top, floor) };
@@ -161,16 +188,18 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       } else if (kind === "backstroke") {
         go({ tag: "rise", to: { x: inX(L.x), y: surface + ph * 0.15 }, dur: 1 }, { tag: "float", to: { x: inX(L.x), y: 0 }, dur: 8 + R() * 4, hold: true });
       } else if (kind === "shore") {
-        const to = { x: shoreSit.x + pw * 0.45, y: surface + ph * 0.25 };
+        const to = { x: shoreWalkEnd.x + pw * 0.4, y: surface + ph * 0.25 };
         go(
           { tag: "toShore", to, dur: clamp(Math.abs(L.x - to.x) / 220, 0.8, 2.2), lift: 16 },
-          { tag: "hopShore", to: shoreSit, dur: 0.45, lift: 30 * sc, hop: true },
-          { tag: "shore", to: shoreSit, dur: 6 + R() * 2, hold: true },
-          { tag: "slide", to: { x: inX(shoreSit.x + pw * 1.1), y: surface + ph * 0.6 }, dur: 0.9, lift: 8 },
+          { tag: "hopShore", to: shoreSit, dur: 0.45, lift: 32 * sc, hop: true },
+          { tag: "shore", to: shoreSit, dur: 2.8 + R() * 1.2, hold: true },
+          { tag: "walkShore", to: shoreWalkEnd, dur: 1.9, walk: true },
+          { tag: "shore", to: shoreWalkEnd, dur: 2.0, hold: true },
+          { tag: "slide", to: { x: inX(shoreWalkEnd.x + pw * 1.05), y: clamp(surface + ph * 0.6, top, floor) }, dur: 0.85, lift: 24 * sc, hop: true },
         );
       } else if (kind === "dock") {
         const to = { x: dockSit.x - pw * 0.45, y: surface + ph * 0.25 };
-        const leapTo = { x: inX(dockSit.x - Math.max(w * 0.36, pw * 1.3)), y: surface + ph * 0.7 };
+        const leapTo = { x: inX(dockSit.x - Math.max(w * 0.36, pw * 1.3)), y: clamp(surface + ph * 0.7, top, floor) };
         go(
           { tag: "toDock", to, dur: clamp(Math.abs(L.x - to.x) / 360, 0.6, 1.6), lift: 10 },
           { tag: "hopDock", to: dockSit, dur: 0.35, lift: 28 * sc, hop: true },
@@ -180,18 +209,45 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       }
     };
 
-    // --- events (drink → gulp, one-tap actions, goal → loop-de-loop) ---
+    // --- dry ↔ swimmable transition ---
+    if (dry && !s.wasDry) {
+      s.steps = [];
+      s.mateLeap = null;
+    } else if (!dry && s.wasDry) {
+      // Water just filled past 20%: leap joyfully from the beach into the pool!
+      const diveTo = { x: inX(L.x + L.face * Math.min(w * 0.22, 110)), y: clamp(target + ph * 0.58, target + ph * 0.32, Math.max(target + ph * 0.38, h - ph * 0.55 - 8)) };
+      go({
+        tag: "leap",
+        to: diveTo,
+        dur: 0.9,
+        lift: 74 * sc,
+        hop: true,
+        end: () => {
+          doSplash(diveTo.x, target, true);
+          emit(frame.current, "spark", diveTo.x, target - 18, 12);
+          if (p.paired) s.mateLeap = { from: { x: M.x, y: M.y }, to: { x: inX(diveTo.x - L.face * pw * 0.65), y: diveTo.y }, t: -0.2, lift: 64 * sc };
+        },
+      });
+    }
+    s.wasDry = dry;
+
+    // --- events (drink → gulp or happy beach hop, one-tap actions, goal → loop-de-loop) ---
     const act = p.action;
     if (p.gulpKey !== s.gulpKey) {
       s.gulpKey = p.gulpKey;
-      const to = { x: inX(L.x + L.face * 40), y: surface + ph * 0.2 };
-      go({ tag: "rise", to, dur: 1, lift: 10, end: () => doSplash(to.x, surface) }, { tag: "gulp", to, dur: 1.5, hold: true });
+      if (dry) {
+        L.hopT = 0;
+        emit(frame.current, "spark", L.x, L.y - 24 * sc, 10);
+      } else if (s.steps[0]?.tag !== "leap") {
+        const to = { x: inX(L.x + L.face * 40), y: surface + ph * 0.2 };
+        go({ tag: "rise", to, dur: 1, lift: 10, end: () => doSplash(to.x, surface) }, { tag: "gulp", to, dur: 1.5, hold: true });
+      }
     } else if (act && act.key !== s.actKey) {
       s.actKey = act.key;
       if (act.kind !== "pet") start(act.kind);
     } else if (p.celebrateKey !== s.celebrateKey) {
       s.celebrateKey = p.celebrateKey;
-      if (!slow && !p.caution) go({ tag: "loop", to: { x: L.x, y: L.y }, dur: 1.5 });
+      if (!dry && !slow && !p.caution) go({ tag: "loop", to: { x: L.x, y: L.y }, dur: 1.5 });
     }
 
     // --- leader ---
@@ -212,10 +268,23 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         L.y = cy + Math.cos(a) * rr;
         L.pitch = -a;
       } else if (cur.hold) {
-        const q = cur.tag === "float" ? { x: clamp(cur.to.x + Math.sin(t * 0.25) * w * 0.05, margin, w - margin), y: surface + ph * 0.12 } : cur.tag === "shore" ? shoreSit : cur.tag === "bounce" ? { x: dockSit.x, y: dockSit.y - Math.abs(Math.sin(s.stepT * 9)) * 10 * sc } : { x: cur.to.x, y: surface + ph * 0.2 + Math.sin(s.stepT * 12) * 1.5 };
+        const q =
+          cur.tag === "float"
+            ? { x: clamp(cur.to.x + Math.sin(t * 0.25) * w * 0.05, margin, w - margin), y: surface + ph * 0.12 }
+            : cur.tag === "shore"
+              ? { x: cur.to.x, y: sitY(20) }
+              : cur.tag === "beachSit"
+                ? { x: clamp(cur.to.x, margin, w - margin), y: beachY }
+                : cur.tag === "bounce"
+                  ? { x: dockSit.x, y: dockSit.y - Math.abs(Math.sin(s.stepT * 9)) * 10 * sc }
+                  : { x: cur.to.x, y: surface + ph * 0.2 + Math.sin(s.stepT * 12) * 1.5 };
         L.x += (q.x - L.x) * Math.min(1, dt * 8);
         L.y += (q.y - L.y) * Math.min(1, dt * 8);
         if (cur.tag === "float" && forcedFloat && u >= 1) s.stepT = 0;
+      } else if (cur.walk) {
+        const yTarget = cur.tag === "beachWalk" ? beachY : sitY(20);
+        L.x = lerp(s.from.x, cur.to.x, easeInOut(u));
+        L.y += (yTarget - L.y) * Math.min(1, dt * 10);
       } else if (cur.hop) {
         L.x = lerp(s.from.x, cur.to.x, u);
         L.y = lerp(s.from.y, cur.to.y, u) - 4 * (cur.lift ?? 0) * u * (1 - u);
@@ -226,7 +295,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       }
       L.vx = (L.x - ox) / Math.max(dt, 1e-3);
       L.vy = (L.y - oy) / Math.max(dt, 1e-3);
-      wantFace = cur.tag === "shore" || cur.tag === "hopDock" ? 1 : cur.tag === "bounce" || cur.tag === "leap" ? -1 : 0;
+      wantFace = cur.tag === "shore" || cur.tag === "hopDock" ? 1 : cur.tag === "bounce" ? -1 : cur.tag === "leap" ? Math.sign(cur.to.x - s.from.x) || -1 : 0;
       if (u >= 1) {
         cur.end?.();
         s.steps.shift();
@@ -236,6 +305,14 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         if (nx) s.ctrl = arcControl(s.from, nx.to, nx.lift ?? 0);
         if (cur.tag === "loop") L.pitch = 0;
       }
+    } else if (dry) {
+      // Dry-beach loop: sit & wave hello, then waddle happily left ↔ right across the golden sand!
+      const tx = inX(w * (0.18 + R() * 0.64));
+      const farEnough = Math.abs(tx - L.x) > 65 ? tx : inX(L.x + (L.x > w * 0.5 ? -1 : 1) * Math.min(w * 0.32, 160));
+      go(
+        { tag: "beachSit", to: { x: inX(L.x), y: beachY }, dur: 3.4 + R() * 1.8, hold: true },
+        { tag: "beachWalk", to: { x: farEnough, y: beachY }, dur: clamp(Math.abs(farEnough - L.x) / 62, 1.4, 3.8), walk: true },
+      );
     } else {
       // cruise: figure-8; mood sets the tempo, thirst & caution keep it low and slow
       const tempo = p.caution ? 0.55 : p.mood === "thirsty" ? 0.7 : p.mood === "zoomies" ? 1.5 : p.mood === "overcaffeinated" ? 1.3 : 1;
@@ -267,24 +344,25 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     if (!wantFace && !(cur && (cur.tag === "loop" || cur.hold)) && Math.abs(L.vx) > 14) wantFace = Math.sign(L.vx);
     steer(L, wantFace);
     const tag = s.steps[0]?.tag;
+    const lPose: PetPose = tag === "float" ? "float" : tag && WALK.includes(tag) ? "walk" : tag && SIT.includes(tag) ? "shore" : dry ? "shore" : "swim";
     if (tag !== "loop") {
       const lim = tag === "leap" || tag === "dive" || tag === "breach" ? 1.1 : 0.6;
-      const want = cur?.hold ? 0 : clamp(Math.atan2(L.vy, Math.abs(L.vx) + 18), -lim, lim);
+      const want = cur?.hold || lPose === "shore" || lPose === "walk" ? 0 : clamp(Math.atan2(L.vy, Math.abs(L.vx) + 18), -lim, lim);
       L.pitch = Math.atan2(Math.sin(L.pitch), Math.cos(L.pitch));
       L.pitch += (want - L.pitch) * Math.min(1, dt * 6);
     }
-    // water entry / breach splash (big one after the dock leap)
+    // water entry / breach splash (big one after the dock leap or dry-to-swim jump)
     s.splashT += rawDt;
-    if ((s.prevY - surface) * (L.y - surface) < 0 && Math.abs(L.vy) > 90 && s.splashT > 0.4 && tag !== "rise" && tag !== "breach") {
+    if (!dry && (s.prevY - surface) * (L.y - surface) < 0 && Math.abs(L.vy) > 90 && s.splashT > 0.4 && tag !== "rise" && tag !== "breach") {
       doSplash(L.x, surface, tag === "leap");
     }
     s.prevY = L.y;
-    const lPose: PetPose = tag === "float" ? "float" : tag && SIT.includes(tag) ? "shore" : "swim";
     const [mDraw, lDraw] = frame.current.pets;
-    fill(lDraw, L, lPose, sc, L.y > surface + 4, !!tag && FAST.includes(tag), tag === "loop");
-    refs.label.current?.setAttribute("transform", `translate(${clamp(L.x, 96, w - 96).toFixed(1)} ${Math.max(40, L.y - ph * 0.62).toFixed(1)})`);
+    const headH = lPose === "shore" || lPose === "walk" ? shoreBox.h : ph;
+    fill(lDraw, L, lPose, sc, !dry && L.y > surface + 4, !dry && !!tag && FAST.includes(tag), tag === "loop");
+    refs.label.current?.setAttribute("transform", `translate(${clamp(L.x, 96, w - 96).toFixed(1)} ${Math.max(40, L.y - headH * 0.62).toFixed(1)})`);
 
-    // --- pair mate: follows behind; floats beside, sits on the dock and takes the next jump ---
+    // --- pair mate: walks & sits beside on the dry beach, or swims/floats/leaps together in the lagoon ---
     mDraw.on = p.paired;
     if (p.paired) {
       M.turnT += rawDt;
@@ -298,28 +376,34 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         const ny = lerp(ml.from.y, ml.to.y, u) - 4 * ml.lift * u * (1 - u);
         [M.vx, M.vy, M.x, M.y] = [(nx - M.x) / Math.max(dt, 1e-3), (ny - M.y) / Math.max(dt, 1e-3), nx, ny];
         mPose = ml.t < 0 ? "shore" : "swim";
-        mFace = -1;
+        mFace = Math.sign(ml.to.x - ml.from.x) || -1;
         if (u >= 1) s.mateLeap = null;
+      } else if (dry) {
+        const mt = { x: clamp(L.x - L.face * shoreBox.w * 0.95, margin, w - margin), y: beachY + 4 };
+        [M.x, M.vx] = springStep(M.x, M.vx, mt.x, dt, 10, 6);
+        [M.y, M.vy] = springStep(M.y, M.vy, mt.y, dt, 16, 7.5);
+        mPose = Math.abs(M.vx) > 14 ? "walk" : "shore";
+        mFace = Math.abs(M.vx) > 14 ? Math.sign(M.vx) : L.face;
       } else {
         const onDock = tag === "hopDock" || tag === "bounce" || tag === "leap";
-        const floatBy = tag === "float" || tag === "shore" || tag === "hopShore";
+        const floatBy = tag === "float" || tag === "shore" || tag === "hopShore" || tag === "walkShore";
         const k = onDock ? 40 : 9;
         const mt = onDock
           ? { x: Math.min(w - pw * 0.42, dockSit.x + pw * 0.4), y: dockSit.y + ph * 0.08 }
           : floatBy
-            ? { x: tag === "float" ? clamp(L.x - L.face * pw * 0.8, margin, w - margin) : shoreSit.x + pw * 0.85, y: surface + ph * 0.12 }
+            ? { x: tag === "float" ? clamp(L.x - L.face * pw * 0.8, margin, w - margin) : shoreWalkEnd.x + pw * 0.85, y: surface + ph * 0.12 }
             : { x: clamp(L.x - L.face * pw * 0.85, -pw * 0.2, w + pw * 0.2), y: clamp(L.y + ph * 0.2, top, floor + 6) };
         [M.x, M.vx] = springStep(M.x, M.vx, mt.x, dt, k, 2 * Math.sqrt(k) * 0.9);
         [M.y, M.vy] = springStep(M.y, M.vy, mt.y, dt, k, 2 * Math.sqrt(k) * 0.9);
         mPose = onDock && Math.hypot(M.x - mt.x, M.y - mt.y) < 20 ? "shore" : floatBy && Math.abs(M.y - mt.y) < 16 ? "float" : "swim";
-        mFace = onDock ? -1 : tag === "shore" || tag === "hopShore" ? -1 : tag === "float" ? L.face : Math.abs(M.vx) > 14 ? Math.sign(M.vx) : 0;
+        mFace = onDock ? -1 : tag === "shore" || tag === "hopShore" || tag === "walkShore" ? -1 : tag === "float" ? L.face : Math.abs(M.vx) > 14 ? Math.sign(M.vx) : 0;
       }
       steer(M, mFace);
       const mWant = mPose === "swim" ? clamp(Math.atan2(M.vy, Math.abs(M.vx) + 18), -0.9, 0.9) : 0;
       M.pitch += (mWant - M.pitch) * Math.min(1, dt * 5);
-      if ((s.mPrevY - surface) * (M.y - surface) < 0 && M.vy > 120) doSplash(M.x, surface, !!ml);
+      if (!dry && (s.mPrevY - surface) * (M.y - surface) < 0 && M.vy > 120) doSplash(M.x, surface, !!ml);
       s.mPrevY = M.y;
-      fill(mDraw, M, mPose, sc, M.y > surface + 4, !!ml || (!!tag && FAST.includes(tag)), false);
+      fill(mDraw, M, mPose, sc, !dry && M.y > surface + 4, !dry && (!!ml || (!!tag && FAST.includes(tag))), false);
     }
 
     const f = frame.current;

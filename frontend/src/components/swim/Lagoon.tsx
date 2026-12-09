@@ -7,6 +7,7 @@
  * The water level is a spring driven by `useSwimEngine`, so every logged drink visibly raises it.
  */
 import { useEffect, useRef, useState } from "react";
+import { levelY } from "@/lib/ottisip/swim-math";
 import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
 import type { OttiDisplayMood } from "../companion/catalog";
 import { Backdrop, HABITAT_THEME, Seabed, SurfaceFloats, WaterLife } from "../companion/Tank";
@@ -89,6 +90,8 @@ export function Lagoon({
     </svg>
   );
   const sandTop = `M0 14 Q${propW * 0.3} 8 ${propW * 0.55} 16 Q${propW * 0.8} 24 ${propW} 60`;
+  const deepEnough = pct >= 20;
+  const darkSky = habitat === "aurora_lagoon";
 
   return (
     <div ref={box} role="group" aria-label={ariaLabel} className={`relative isolate overflow-hidden ${className}`}>
@@ -115,8 +118,12 @@ export function Lagoon({
 
       <Seabed habitat={habitat} />
 
-      {/* cozy sand shore (left) + wooden jumping dock (right): their top edge rides the waterline */}
-      <div ref={refs.shore} className="pointer-events-none absolute left-0 top-0 will-change-transform" style={{ width: propW, transform: "translate3d(0,100%,0)" }}>
+      {/* cozy sand shore (left) + wooden jumping dock (right): appear smoothly once water reaches 20% */}
+      <div
+        ref={refs.shore}
+        className={`pointer-events-none absolute left-0 top-0 transition-opacity duration-500 will-change-transform ${deepEnough ? "opacity-100" : "opacity-0"}`}
+        style={{ width: propW, transform: "translate3d(0,100%,0)" }}
+      >
         <svg className="absolute left-0 top-[-34px] h-[130px] w-full" viewBox={`0 0 ${propW} 130`} preserveAspectRatio="none" aria-hidden>
           <path d={`${sandTop} V130 H0Z`} fill={th.sand[0]} />
           <path d={`M0 30 Q${propW * 0.4} 24 ${propW * 0.75} 40 L${propW * 0.9} 130 H0Z`} fill={th.sand[1]} opacity="0.6" />
@@ -125,7 +132,11 @@ export function Lagoon({
           <circle cx={propW * 0.4} cy="17" r="1.6" fill="#fff" opacity="0.8" />
         </svg>
       </div>
-      <div ref={refs.dock} className="pointer-events-none absolute right-0 top-0 will-change-transform" style={{ width: propW, transform: "translate3d(0,100%,0)" }}>
+      <div
+        ref={refs.dock}
+        className={`pointer-events-none absolute right-0 top-0 transition-opacity duration-500 will-change-transform ${deepEnough ? "opacity-100" : "opacity-0"}`}
+        style={{ width: propW, transform: "translate3d(0,100%,0)" }}
+      >
         <svg className="absolute left-0 top-[-34px] h-[140px] w-full" viewBox={`0 0 ${propW} 140`} aria-hidden>
           {[0.12, 0.5, 0.88].map((f) => (
             <rect key={f} x={propW * f - 4.5} y="10" width="9" height="130" rx="3" fill="#7A4E2D" />
@@ -137,6 +148,25 @@ export function Lagoon({
           <rect x="6" y="-3" width="8" height="15" rx="3" fill="#A86F42" stroke="#7A4E2D" />
         </svg>
       </div>
+
+      {/* subtle Waterllama-style glass fill gauge ticks along the right edge */}
+      {size.h >= 240 && (
+        <div className="pointer-events-none absolute inset-y-0 right-2.5 z-[2] sm:right-4" aria-hidden>
+          {[25, 50, 75, 100].map((mark) => {
+            const reached = pct >= mark;
+            return (
+              <div
+                key={mark}
+                className="absolute right-0 flex -translate-y-1/2 items-center gap-1.5 transition-opacity duration-300"
+                style={{ top: `${levelY(100, mark).toFixed(1)}%`, opacity: reached ? 0.85 : 0.36 }}
+              >
+                <span className={`text-[10px] font-bold tabular-nums ${darkSky ? "text-white" : reached ? "text-[#0B5563]" : "text-[#10343B]"}`}>{mark}%</span>
+                <span className={`h-[1.5px] rounded-full ${reached ? "w-3.5 bg-[#0E8A9D]" : darkSky ? "w-2.5 bg-white/60" : "w-2.5 bg-[#10343B]/45"}`} />
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <LivePetCanvas canvasRef={refs.canvas} />
 

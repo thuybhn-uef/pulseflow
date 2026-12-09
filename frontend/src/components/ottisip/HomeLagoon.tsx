@@ -43,7 +43,7 @@ export function HomeLagoon({
   const pct = Math.max(0, Math.round(hyd.percent));
   // Safety first: under caution there is no "hydrated" celebration mood, Otti just swims slow and low.
   const mood: OttiDisplayMood = caution ? "chill" : c.mood === "chill" && pct < 30 ? "thirsty" : c.mood;
-  const speech = caution ? h.slowDown : pct >= 100 ? h.goalReached : mood === "thirsty" ? h.thirsty : null;
+  const speech = caution ? h.slowDown : pct >= 100 ? h.goalReached : pct < 20 ? h.dryPrompt : mood === "thirsty" ? h.thirsty : null;
   const name = speciesName(species);
   const paired = c.pairedSpecies?.includes(species) ?? false;
   const mate = c.pairCatalog?.find((x) => x.species === species)?.mateName ?? PAIR_INFO[species].mate;

@@ -10,7 +10,7 @@
 import { useEffect, type RefObject } from "react";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 
-export type PetPose = "swim" | "float" | "shore";
+export type PetPose = "swim" | "float" | "shore" | "walk";
 export type PetDraw = {
   on: boolean; mate: boolean; x: number; y: number; face: number; sx: number; rot: number; pose: PetPose;
   scale: number; speed: number; under: boolean; wake: boolean; swirl: boolean; phase: number;
@@ -29,9 +29,9 @@ const PROFILE: Record<CompanionSpecies, { amp: number; freq: number; speed: numb
   penguin: { amp: 8.5, freq: 4.2, speed: 7.0 },
   capybara: { amp: 6.5, freq: 4.0, speed: 4.6 },
 };
-const RATIO: Record<string, number> = { sea_otter: 243 / 400, axolotl: 229 / 400, seal: 281 / 400, penguin: 301 / 400, capybara: 283 / 400, float: 321 / 520 };
+const RATIO: Record<string, number> = { sea_otter: 243 / 400, axolotl: 229 / 400, seal: 281 / 400, penguin: 301 / 400, capybara: 283 / 400, float: 321 / 520, shore: 399 / 340 };
 /** Head centre as a fraction of the drawn box, from its centre (pet faces +x). */
-const HEAD: Record<string, [number, number]> = { sea_otter: [0.25, -0.2], axolotl: [0.3, -0.12], seal: [0.28, -0.18], penguin: [0.24, -0.24], capybara: [0.27, -0.2], float: [0.27, -0.22] };
+const HEAD: Record<string, [number, number]> = { sea_otter: [0.25, -0.2], axolotl: [0.3, -0.12], seal: [0.28, -0.18], penguin: [0.24, -0.24], capybara: [0.27, -0.2], float: [0.27, -0.22], shore: [0.04, -0.27] };
 
 const cache = new Map<string, HTMLImageElement>();
 function sprite(src: string): HTMLImageElement | undefined {
@@ -44,13 +44,19 @@ function sprite(src: string): HTMLImageElement | undefined {
   }
   return img;
 }
-const isFloatArt = (sp: CompanionSpecies, float: boolean) => float && sp === "sea_otter";
-const srcOf = (sp: CompanionSpecies, float: boolean) => (isFloatArt(sp, float) ? "/pets/sea_otter-float.webp" : `/pets/${sp}-sheet.webp`);
+const isFloatArt = (sp: CompanionSpecies, pose: PetPose) => pose === "float" && sp === "sea_otter";
+const isShoreArt = (sp: CompanionSpecies, pose: PetPose) => (pose === "shore" || pose === "walk") && sp === "sea_otter";
+const srcOf = (sp: CompanionSpecies, pose: PetPose) =>
+  isFloatArt(sp, pose) ? "/pets/sea_otter-float.webp" : isShoreArt(sp, pose) ? "/pets/sea_otter-shore-sheet.webp" : `/pets/${sp}-sheet.webp`;
 
 /** Drawn size of a pet (CSS px). */
-export function petBox(species: CompanionSpecies, scale: number, float = false) {
+export function petBox(species: CompanionSpecies, scale: number, pose: PetPose = "swim") {
+  if (isShoreArt(species, pose)) {
+    const w = PET_W * 0.72 * scale;
+    return { w, h: w * RATIO.shore * 1.04 };
+  }
   const w = PET_W * scale;
-  return { w, h: w * (RATIO[isFloatArt(species, float) ? "float" : species] ?? 0.65) * PLUMP };
+  return { w, h: w * (RATIO[isFloatArt(species, pose) ? "float" : species] ?? 0.65) * PLUMP };
 }
 
 export const newPetDraw = (mate: boolean): PetDraw => ({
@@ -104,17 +110,29 @@ function overlay(b: CanvasRenderingContext2D, id: string, hx: number, hy: number
 
 function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: number, dt: number) {
   const float = d.pose === "float";
-  const img = sprite(srcOf(f.species, float));
+  const land = d.pose === "shore" || d.pose === "walk";
+  const shoreArt = isShoreArt(f.species, d.pose);
+  const img = sprite(srcOf(f.species, d.pose));
   if (!img?.complete || !img.naturalWidth) return;
   const sc = d.scale * (d.mate ? 0.84 : 1);
-  const { w: W, h: H } = petBox(f.species, sc, float);
+  const { w: W, h: H } = petBox(f.species, sc, d.pose);
   const prof = PROFILE[f.species] ?? PROFILE.sea_otter;
-  const effort = d.pose === "shore" ? 0.6 : float ? 0.35 : Math.min(1.6, 0.55 + d.speed / 160);
+  const effort = land ? 0.55 : float ? 0.35 : Math.min(1.6, 0.55 + d.speed / 160);
   d.phase += dt * prof.speed * effort;
-  const amp = d.pose === "shore" ? 0 : prof.amp * sc * 0.38 * (float ? 0.25 : 1);
-  const s = W / 120; // accessory design units
-  const isSheet = !isFloatArt(f.species, float);
-  const frameIdx = !isSheet ? 0 : d.pose === "shore" ? (Math.sin(f.t * 0.9) > 0.88 ? 2 : 0) : Math.floor(d.phase * 0.95) % 4;
+  const amp = land ? 0 : prof.amp * sc * 0.38 * (float ? 0.25 : 1);
+  const s = (shoreArt ? PET_W * sc : W) / 120; // accessory design units
+  const isSheet = !isFloatArt(f.species, d.pose);
+  const frameIdx = !isSheet
+    ? 0
+    : shoreArt
+      ? d.pose === "walk"
+        ? Math.floor(f.t * 4.4 + (d.mate ? 1 : 0)) % 2 === 0 ? 2 : 3
+        : (f.t + (d.mate ? 1.8 : 0)) % 4.0 > 2.4 ? 1 : 0
+      : d.pose === "walk"
+        ? Math.floor(f.t * 5.2 + (d.mate ? 2 : 0)) % 4
+        : d.pose === "shore"
+          ? (f.t + (d.mate ? 1.5 : 0)) % 4.2 > 3.5 ? 2 : 0
+          : Math.floor(d.phase * 0.95) % 4;
 
   // --- body into an offscreen buffer: mesh strips → accessories → sunlit rim shimmer ---
   const pad = Math.ceil(amp + 30 * s);
@@ -128,30 +146,34 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   b.clearRect(0, 0, bw, bh);
   b.translate(bw / 2, bh / 2);
   b.imageSmoothingQuality = "high";
-  if (f.accessory === "boba_float" && !d.mate) {
+  if (f.accessory === "boba_float" && !d.mate && !land) {
     b.beginPath();
     b.ellipse(-2 * s, (float ? 14 : 10) * s, 52 * s, 15 * s, 0, 0, Math.PI * 2);
     b.strokeStyle = "rgba(244,165,174,0.94)";
     b.lineWidth = 7 * s;
     b.stroke();
   }
-  const breath = d.pose === "shore" ? 1 + 0.035 * Math.sin(f.t * 2.2 + d.phase * 0.1) : 1 + (float ? 0.02 : 0.04) * Math.sin(d.phase);
+  const breath = land ? 1 + 0.028 * Math.sin(f.t * 2.4 + (d.mate ? 1.4 : 0)) : 1 + (float ? 0.02 : 0.04) * Math.sin(d.phase);
   b.save();
   b.translate(0, (-H * (breath - 1)) / 2); // breathe from the belly/feet, not the centre
   b.scale(1, breath);
   const [frameW, ih] = [isSheet ? img.naturalWidth / 4 : img.naturalWidth, img.naturalHeight];
   const frameX = frameIdx * frameW;
-  const [sw, dw] = [frameW / N, W / N];
-  for (let i = 0; i < N; i++) {
-    const u = 1 - (i + 0.5) / N; // the art faces +x: rightmost strip = nose
-    const dy = amp * Math.pow(u, 1.65) * Math.sin(u * prof.freq - d.phase);
-    const sx0 = frameX + i * sw;
-    const sW = Math.min(sw + (OVERLAP * sw) / dw, frameX + frameW - sx0);
-    b.drawImage(img, sx0, 0, sW, ih, -W / 2 + i * dw, -H / 2 + dy, (sW * dw) / sw, H);
+  if (amp === 0) {
+    b.drawImage(img, frameX, 0, frameW, ih, -W / 2, -H / 2, W, H);
+  } else {
+    const [sw, dw] = [frameW / N, W / N];
+    for (let i = 0; i < N; i++) {
+      const u = 1 - (i + 0.5) / N; // the art faces +x: rightmost strip = nose
+      const dy = amp * Math.pow(u, 1.65) * Math.sin(u * prof.freq - d.phase);
+      const sx0 = frameX + i * sw;
+      const sW = Math.min(sw + (OVERLAP * sw) / dw, frameX + frameW - sx0);
+      b.drawImage(img, sx0, 0, sW, ih, -W / 2 + i * dw, -H / 2 + dy, (sW * dw) / sw, H);
+    }
   }
   b.restore();
-  const [hx, hy] = HEAD[isFloatArt(f.species, float) ? "float" : f.species] ?? HEAD.sea_otter;
-  if (d.mate) overlay(b, "sakura", W * (hx + 0.08), H * (hy - 0.2), s);
+  const [hx, hy] = HEAD[shoreArt ? "shore" : isFloatArt(f.species, d.pose) ? "float" : f.species] ?? HEAD.sea_otter;
+  if (d.mate) overlay(b, "sakura", W * (hx + 0.08), H * (hy - 0.16), s);
   else if (f.accessory !== "none" && f.accessory !== "boba_float") overlay(b, f.accessory, W * hx, H * hy, s);
   b.globalCompositeOperation = "source-atop";
   const g = b.createLinearGradient(0, -H / 2, 0, 0);
@@ -162,13 +184,13 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   b.fillRect(-bw / 2, -bh / 2, bw, bh);
   b.globalCompositeOperation = "source-over";
 
-  // --- soft elliptical contact / depth shadow (on the sand or deck when sitting) ---
-  const shadowA = d.pose === "shore" ? 0.24 : d.under ? 0.14 : 0;
+  // --- soft elliptical contact / depth shadow (on the sand or deck when on land) ---
+  const shadowA = land ? 0.24 : d.under ? 0.14 : 0;
   if (shadowA) {
     ctx.save();
-    ctx.translate(d.x, d.y + H * (d.pose === "shore" ? 0.46 : 0.62));
-    ctx.scale(1, 0.2);
-    const r = W * 0.42;
+    ctx.translate(d.x, d.y + H * (land ? 0.45 : 0.62));
+    ctx.scale(1, 0.22);
+    const r = W * (shoreArt ? 0.46 : 0.42);
     const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
     sg.addColorStop(0, `rgba(10,45,55,${shadowA})`);
     sg.addColorStop(1, "rgba(10,45,55,0)");
@@ -178,9 +200,12 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   }
 
   // --- place: rotate with heading, mirror by face (|sx| ≥ 0.9 → never paper-thin) ---
+  const walkStep = d.pose === "walk" ? Math.sin(f.t * 8.8 + (d.mate ? 1.6 : 0)) : 0;
+  const bobY = d.pose === "walk" ? -Math.abs(walkStep) * (shoreArt ? 5 : 6) * sc : d.pose === "swim" ? Math.sin(d.phase * 2) * 2.5 : 0;
+  const landTilt = d.pose === "walk" ? walkStep * (shoreArt ? 0.065 : 0.08) : shoreArt && frameIdx === 1 ? Math.sin(f.t * 8.5) * 0.04 : 0;
   ctx.save();
-  ctx.translate(d.x, d.y + (d.pose === "swim" ? Math.sin(d.phase * 2) * 2.5 : 0));
-  ctx.rotate(d.rot + (float ? Math.sin(f.t * 1.6 + d.phase) * 0.07 - (isFloatArt(f.species, true) ? 0 : 0.14 * d.face) : 0));
+  ctx.translate(d.x, d.y + bobY);
+  ctx.rotate(d.rot + landTilt + (float ? Math.sin(f.t * 1.6 + d.phase) * 0.07 - (isFloatArt(f.species, "float") ? 0 : 0.14 * d.face) : 0));
   ctx.scale(d.face * Math.max(0.88, d.sx), 1);
   if (d.wake && d.under && d.speed > 60) {
     const k = Math.min(1, (d.speed - 60) / 120);
@@ -246,8 +271,9 @@ export function drawPets(c: HTMLCanvasElement | null, f: PetFrame, dt: number) {
 /** HiDPI canvas (dpr ≤ 2) sized by ResizeObserver; preloads every sprite into the module cache. */
 export function LivePetCanvas({ canvasRef }: { canvasRef: RefObject<HTMLCanvasElement | null> }) {
   useEffect(() => {
-    (Object.keys(PROFILE) as CompanionSpecies[]).forEach((sp) => sprite(srcOf(sp, false)));
-    sprite(srcOf("sea_otter", true));
+    (Object.keys(PROFILE) as CompanionSpecies[]).forEach((sp) => sprite(srcOf(sp, "swim")));
+    sprite(srcOf("sea_otter", "float"));
+    sprite(srcOf("sea_otter", "shore"));
     const c = canvasRef.current;
     if (!c) return;
     const ro = new ResizeObserver(([e]) => {

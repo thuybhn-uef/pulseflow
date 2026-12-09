@@ -25,6 +25,7 @@ export const ottisipEn = {
     tapPet: (name: string) => `Pet ${name}`,
     slowDown: "Slow down a little 🫧",
     goalReached: "Goal reached! 🎉",
+    dryPrompt: "Pour water to fill my pool so I can swim! 💧",
     thirsty: "A sip, please? 💧",
     lagoonAria: (name: string, pct: number) => `${name} swimming in a lagoon that is ${pct}% full`,
     actionsAria: "Play with your pet",
