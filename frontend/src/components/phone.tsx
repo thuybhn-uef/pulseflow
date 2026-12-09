@@ -308,7 +308,7 @@ export function SquareWidget({ live, onQuickLog, busy, ottiMood }: { live: LiveA
         </svg>
       </motion.div>
       <div className="relative z-10 flex items-center justify-between text-[10px] font-semibold text-teal-ink">
-        <span className="flex items-center gap-1"><Droplet size={11} /> PulseFlow</span>
+        <span className="flex items-center gap-1"><Droplet size={11} /> OttiSip</span>
         <OttiAvatar mood={otti.mood} accessory={otti.accessory} size={30} ring="rgb(165 243 252 / 0.6)" />
       </div>
       <p className="relative z-10 -mt-1 font-display text-2xl font-bold leading-tight tabular-nums">{w.hydrationPct}%</p>

@@ -58,7 +58,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       credentials: "include",
     });
   } catch {
-    throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${base || window.location.origin}`);
+    throw new BffError("NETWORK_ERROR", `Cannot reach the OttiSip BFF at ${base || window.location.origin}`);
   }
   let body: Envelope<T> | null = null;
   try {
@@ -130,7 +130,7 @@ export const bff = {
   exportAccountData: async (): Promise<Record<string, unknown>> => {
     const base = resolveBffBase();
     const res = await fetch(`${base}/bff/v1/auth/export`, { cache: "no-store", credentials: "include" }).catch(() => {
-      throw new BffError("NETWORK_ERROR", `Cannot reach the PulseFlow BFF at ${base || window.location.origin}`);
+      throw new BffError("NETWORK_ERROR", `Cannot reach the OttiSip BFF at ${base || window.location.origin}`);
     });
     const body = (await res.json().catch(() => null)) as (Partial<Envelope<Record<string, unknown>>> & Record<string, unknown>) | null;
     if (!res.ok || !body || body.ok === false) {

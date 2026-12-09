@@ -25,7 +25,7 @@ export const SAMPLE_LIVE: LiveActivityViewModel = {
     minimal: { hydrationPct: 62, accentColor: "#22D3EE", statusIcon: "drop" },
     compact: { leadingText: "62%", trailingText: "14m", progress: 0.62, accentColor: "#22D3EE" },
     expanded: {
-      title: "PulseFlow Rhythm",
+      title: "OttiSip Rhythm",
       energyScore: 78,
       energyState: "Steady Rhythm",
       effectiveHydrationMl: 1480,

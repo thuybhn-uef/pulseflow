@@ -12,7 +12,7 @@ const DOCS: Record<"privacy" | "terms", Record<Lang, Doc>> = {
   privacy: {
     vi: {
       title: "Chính sách quyền riêng tư",
-      intro: "PulseFlow chỉ thu thập những gì cần để giữ nhịp làm việc và uống nước của bạn đồng bộ giữa các thiết bị. Không hơn.",
+      intro: "OttiSip chỉ thu thập những gì cần để giữ nhịp làm việc và uống nước của bạn đồng bộ giữa các thiết bị. Không hơn.",
       sections: [
         {
           h: "Chúng tôi thu thập gì",
@@ -46,7 +46,7 @@ const DOCS: Record<"privacy" | "terms", Record<Lang, Doc>> = {
     },
     en: {
       title: "Privacy Policy",
-      intro: "PulseFlow collects only what it needs to keep your desk and hydration rhythm in sync across your devices. Nothing more.",
+      intro: "OttiSip collects only what it needs to keep your desk and hydration rhythm in sync across your devices. Nothing more.",
       sections: [
         {
           h: "What we collect",
@@ -82,20 +82,20 @@ const DOCS: Record<"privacy" | "terms", Record<Lang, Doc>> = {
   terms: {
     vi: {
       title: "Điều khoản sử dụng",
-      intro: "PulseFlow là người bạn đồng hành giữ nhịp bàn làm việc và uống nước một cách bình tĩnh — không phải thiết bị y tế, cũng không phải trò chơi thi uống nước.",
+      intro: "OttiSip là người bạn đồng hành giữ nhịp bàn làm việc và uống nước một cách bình tĩnh — không phải thiết bị y tế, cũng không phải trò chơi thi uống nước.",
       sections: [
         {
-          h: "Sứ mệnh của PulseFlow",
+          h: "Sứ mệnh của OttiSip",
           p: [
             "Giúp bạn uống đủ nước, dùng caffeine có chừng mực, nghỉ mắt và tập trung theo nhịp nhẹ nhàng mỗi ngày.",
-            "PulseFlow không chẩn đoán, điều trị hay phòng ngừa bất kỳ bệnh nào và không thay thế lời khuyên của chuyên gia y tế.",
+            "OttiSip không chẩn đoán, điều trị hay phòng ngừa bất kỳ bệnh nào và không thay thế lời khuyên của chuyên gia y tế.",
           ],
         },
         {
           h: "Uống nước an toàn",
           p: [
             "Đa số người trưởng thành cần khoảng 1.500–2.500 ml nước mỗi ngày; nhu cầu thực tế thay đổi theo cơ thể, thời tiết và vận động.",
-            "Tránh uống quá 1.000 ml trong một giờ và tránh uống dư nước trong ngày — uống quá nhiều có thể làm loãng điện giải (hạ natri máu). PulseFlow sẽ nhắc bạn giãn nhịp và tạm dừng thưởng khi bạn uống quá nhanh hoặc quá nhiều.",
+            "Tránh uống quá 1.000 ml trong một giờ và tránh uống dư nước trong ngày — uống quá nhiều có thể làm loãng điện giải (hạ natri máu). OttiSip sẽ nhắc bạn giãn nhịp và tạm dừng thưởng khi bạn uống quá nhanh hoặc quá nhiều.",
           ],
         },
         {
@@ -115,20 +115,20 @@ const DOCS: Record<"privacy" | "terms", Record<Lang, Doc>> = {
     },
     en: {
       title: "Terms of Use",
-      intro: "PulseFlow is a calm desk rhythm and hydration companion — not a medical device and not a competitive drinking game.",
+      intro: "OttiSip is a calm desk rhythm and hydration companion — not a medical device and not a competitive drinking game.",
       sections: [
         {
           h: "Our mission",
           p: [
             "Help you drink enough water, keep caffeine in check, rest your eyes and focus in a gentle daily rhythm.",
-            "PulseFlow does not diagnose, treat or prevent any condition and does not replace advice from a healthcare professional.",
+            "OttiSip does not diagnose, treat or prevent any condition and does not replace advice from a healthcare professional.",
           ],
         },
         {
           h: "Safe hydration",
           p: [
             "Most adults need roughly 1,500–2,500 ml of water a day; your actual needs vary with your body, the weather and activity.",
-            "Avoid drinking more than 1,000 ml in an hour and avoid overhydrating over the day — too much water can dilute electrolytes (hyponatremia). PulseFlow nudges you to slow down and pauses rewards when you drink too fast or too much.",
+            "Avoid drinking more than 1,000 ml in an hour and avoid overhydrating over the day — too much water can dilute electrolytes (hyponatremia). OttiSip nudges you to slow down and pauses rewards when you drink too fast or too much.",
           ],
         },
         {
@@ -182,7 +182,7 @@ export function LegalPage({ doc }: { doc: "privacy" | "terms" }) {
             {DOCS[doc === "privacy" ? "terms" : "privacy"][lang].title}
           </Link>
           <span aria-hidden>·</span>
-          <span>PulseFlow</span>
+          <span>OttiSip</span>
         </footer>
       </div>
     </main>

@@ -1,10 +1,12 @@
 /** English dictionary (source of the Dict shape). */
 import type { AccessoryId, CaffeineStatus, DrinkType, SugarStatus } from "../types";
+import { ottisipEn } from "./ottisip.en";
 
 type MoodKey = "chill" | "hydrated" | "zoomies" | "overcaffeinated" | "resting" | "focusing" | "thirsty";
 
 export const en = {
   langLabel: "Language",
+  os: ottisipEn,
   modes: { minimal: "Minimal", compact: "Compact", expanded: "Expanded" },
   caffeine: { optimal: "On track", moderate: "Moderate", caution: "Caution" } as Record<CaffeineStatus, string>,
   drinks: {
@@ -44,8 +46,8 @@ export const en = {
     h1a: "Third coffee at 4pm?",
     h1b: "Your 11pm self noticed.",
     body:
-      "PulseFlow estimates your hydration, the caffeine likely still in your system, and the screen breaks your eyes keep asking for. Otti the sea otter keeps you company, and your desktop tab and notifications nudge you right on time.",
-    cta: "Open PulseFlow",
+      "OttiSip estimates your hydration, the caffeine likely still in your system, and the screen breaks your eyes keep asking for. Otti the sea otter keeps you company, and your desktop tab and notifications nudge you right on time.",
+    cta: "Open OttiSip",
     try: "Try the Live Activity",
     f1: "12 free drinks, Vietnamese + global",
     f2: "Honest 3.5–7h half-life range",
@@ -72,9 +74,9 @@ export const en = {
     eyebrow: "Three pillars, one score",
     title: "Water, caffeine, eyes. Measured properly.",
     hydT: "Not every cup counts the same",
-    hydD: "Each drink carries an estimated hydration factor. PulseFlow logs the volume and a hydration-equivalent estimate, never a lab measurement.",
+    hydD: "Each drink carries an estimated hydration factor. OttiSip logs the volume and a hydration-equivalent estimate, never a lab measurement.",
     cafT: "Half of that latte is still awake at 7pm",
-    cafD: "Caffeine fades with a half-life of roughly 3.5–7 hours depending on the person. PulseFlow estimates what's left now and at bedtime, and suggests a cutoff time.",
+    cafD: "Caffeine fades with a half-life of roughly 3.5–7 hours depending on the person. OttiSip estimates what's left now and at bedtime, and suggests a cutoff time.",
     sleepSafe: "50mg reference line",
     curveAria: "Illustrative caffeine decay curve from 200mg to 38mg over 12 hours",
     curveTimes: ["2pm", "4pm", "6pm", "8pm", "10pm", "12am", "2am"],
@@ -125,7 +127,7 @@ export const en = {
     ],
   },
   faq: { eyebrow: "FAQ", title: "Questions worth asking" },
-  footer: { note: "PulseFlow is a wellness habit tool, not medical advice.", open: "Open the app →", privacy: "Privacy Policy", terms: "Terms of Use" },
+  footer: { note: "OttiSip is a wellness habit tool, not medical advice.", open: "Open the app →", privacy: "Privacy Policy", terms: "Terms of Use" },
 
   safety: {
     guide: "Min 1,500 ml · Ideal 2,000–2,500 ml/day",
@@ -148,7 +150,7 @@ export const en = {
     countdown: (m: number) => `Eye break · ${m}m`,
     quickWater: "+250ml Water",
     screens: { app: "Dynamic Island", lock: "Lock Screen", home: "Widget" },
-    anyApp: "Any app — PulseFlow keeps pulsing above it",
+    anyApp: "Any app — OttiSip keeps pulsing above it",
     hydration: "Hydration",
     caffeineActive: "Caffeine (est.)",
     eyeBreakIn: "Eye break in",
@@ -159,12 +161,12 @@ export const en = {
     phoneTab: "iPhone Studio",
     openSettings: "Open settings",
     syncing: "Syncing your rhythm…",
-    cantReach: "Can't reach the PulseFlow BFF",
-    networkError: (url: string) => `Cannot reach the PulseFlow BFF at ${url}`,
+    cantReach: "Can't reach the OttiSip BFF",
+    networkError: (url: string) => `Cannot reach the OttiSip BFF at ${url}`,
     unknownError: "Unknown error",
     somethingWrong: "Something went wrong",
     rateLimited: "Slow down a moment and try again.",
-    serverHint: "The PulseFlow server isn't responding right now. Check your connection and try again in a moment.",
+    serverHint: "The OttiSip server isn't responding right now. Check your connection and try again in a moment.",
     retry: "Retry",
     backHome: "Back home",
     energy: "Rhythm",
@@ -288,8 +290,8 @@ export const en = {
     pause: "Pause (meeting)",
     paused: "Paused",
     resume: "Resume",
-    tabPaused: "⏸ Paused · Otti · PulseFlow",
-    tabDue: "👀 Eye break! · Otti · PulseFlow",
+    tabPaused: "⏸ Paused · Otti · OttiSip",
+    tabDue: "👀 Eye break! · Otti · OttiSip",
     notifTitle: "Time for a 20s eye break 👀",
     notifBody: "Look ~6 m away for 20 seconds. Otti will float with you.",
     test: "Test",
@@ -378,11 +380,11 @@ export const en = {
     download: "Download PNG",
     close: "Close",
     shareText: (o: { date: string; focus: number; done: number; total: number; hyd: number; caff: string; sugar: string; shells: number }) =>
-      `🦦 My workday with Otti · ${o.date}\n🎯 Focus: ${o.focus} min\n✅ Top-3: ${o.done}/${o.total} done\n💧 Hydration: ${o.hyd}%\n☕ Caffeine: ${o.caff}\n🍬 Sugar: ${o.sugar}\n🐚 ${o.shells} shells\n— PulseFlow`,
+      `🦦 My workday with Otti · ${o.date}\n🎯 Focus: ${o.focus} min\n✅ Top-3: ${o.done}/${o.total} done\n💧 Hydration: ${o.hyd}%\n☕ Caffeine: ${o.caff}\n🍬 Sugar: ${o.sugar}\n🐚 ${o.shells} shells\n— OttiSip`,
     landingEyebrow: "New · Desk Focus Companion",
     landingTitle: "Your desk, in flow.",
     landingSub:
-      "PulseFlow now sits beside your work: a focus timer with Otti in headphones, your Top 3 for today, and calm soundscapes generated live in the browser.",
+      "OttiSip now sits beside your work: a focus timer with Otti in headphones, your Top 3 for today, and calm soundscapes generated live in the browser.",
     landingCards: [
       { t: "Deep-Work Focus", d: "15, 25 or 50 minutes. Otti puts on dev headphones, your tab title and Dynamic Island count down, and a gentle break nudge follows." },
       { t: "Today's Top 3", d: "Three tasks, no endless lists. Link one to your focus session and earn shells when it's done." },
@@ -442,7 +444,7 @@ export const en = {
     goalHigh: "Above 3,500 ml/day is a lot — only aim this high on medical advice or heavy sweating days.",
     exportData: "Download my data (JSON)",
     exporting: "Preparing…",
-    exportDone: "Your data was downloaded as pulseflow-data.json",
+    exportDone: "Your data was downloaded as ottisip-data.json",
   },
 };
 

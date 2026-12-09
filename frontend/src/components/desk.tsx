@@ -434,7 +434,7 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
     const font = "system-ui, -apple-system, 'Segoe UI', sans-serif";
     g.fillStyle = "#0B6D7C";
     g.font = `700 32px ${font}`;
-    g.fillText("PulseFlow · Otti", 72, 110);
+    g.fillText("OttiSip · Otti", 72, 110);
     g.fillStyle = "#1F2421";
     g.font = `800 72px ${font}`;
     wrap(g, t.desk.shareTitle, 72, 210, 560, 84);
@@ -473,7 +473,7 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
     g.fillText(`🐚 ${c.shells} · ${t.otti.level(c.level)}`, 72, H - 60);
 
     const a = document.createElement("a");
-    a.download = `pulseflow-otti-${new Date().toISOString().slice(0, 10)}.png`;
+    a.download = `ottisip-otti-${new Date().toISOString().slice(0, 10)}.png`;
     a.href = cv.toDataURL("image/png");
     a.click();
   };
@@ -497,7 +497,7 @@ export function ShareCardModal({ open, onClose, dash }: { open: boolean; onClose
               <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-teal-soft" />
               <div className="relative flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-ink">PulseFlow · Otti</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-ink">OttiSip · Otti</p>
                   <p className="mt-1 font-display text-2xl font-extrabold leading-tight text-ink">{t.desk.shareTitle}</p>
                   <p className="mt-1 text-xs capitalize text-ink/70">{date}</p>
                 </div>

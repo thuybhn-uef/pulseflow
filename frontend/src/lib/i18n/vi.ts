@@ -1,8 +1,10 @@
 /** Vietnamese dictionary (default language). */
 import type { Dict } from "./en";
+import { ottisipVi } from "./ottisip.vi";
 
 export const vi: Dict = {
   langLabel: "Ngôn ngữ",
+  os: ottisipVi,
   modes: { minimal: "Tối giản", compact: "Thu gọn", expanded: "Mở rộng" },
   caffeine: { optimal: "Ổn định", moderate: "Vừa phải", caution: "Cần chú ý" },
   drinks: {
@@ -29,7 +31,7 @@ export const vi: Dict = {
     "No Data Yet": "Chưa đủ dữ liệu",
     "Caffeine Caution": "Cảnh báo caffeine",
     // Live Activity / dashboard copy
-    "PulseFlow Rhythm": "Nhịp PulseFlow",
+    "OttiSip Rhythm": "Nhịp OttiSip",
     "+250ml Water": "+250ml nước",
     Now: "Bây giờ",
     "Find your workday rhythm.": "Tìm lại nhịp làm việc của bạn.",
@@ -51,8 +53,8 @@ export const vi: Dict = {
     "This is an interactive web demo of Dynamic Island, Lock Screen and widget surfaces. It does not install an iOS activity.":
       "Đây là bản demo web tương tác, mô phỏng Dynamic Island, màn hình khóa và widget. Nó không cài Live Activity nào lên iPhone của bạn.",
     "How is caffeine estimated?": "Caffeine được ước tính như thế nào?",
-    "PulseFlow uses a five-hour half-life model. Estimates vary by person and are not medical advice.":
-      "PulseFlow dùng mô hình chu kỳ bán thải 5 giờ. Kết quả khác nhau tùy cơ địa mỗi người và không phải lời khuyên y khoa.",
+    "OttiSip uses a five-hour half-life model. Estimates vary by person and are not medical advice.":
+      "OttiSip dùng mô hình chu kỳ bán thải 5 giờ. Kết quả khác nhau tùy cơ địa mỗi người và không phải lời khuyên y khoa.",
     "What counts toward hydration?": "Những gì được tính vào lượng nước?",
     "Each drink contributes its volume multiplied by its hydration factor. Your dashboard shows both raw volume and effective hydration.":
       "Mỗi đồ uống được tính bằng thể tích nhân với hệ số bù nước của nó. Dashboard hiển thị cả thể tích đã uống lẫn lượng nước cơ thể thực sự hấp thụ.",
@@ -61,17 +63,17 @@ export const vi: Dict = {
       "Nhật ký và cài đặt demo được lưu trong SQLite cục bộ. Nút Đặt lại hôm nay chỉ xóa nhật ký của hôm nay, giữ nguyên cài đặt và lịch sử.",
     // FAQ (offline fallback)
     "Why not just count glasses of water?": "Sao không chỉ đếm số ly nước cho xong?",
-    "Because a double espresso and a glass of electrolyte mix don't hydrate you the same way. PulseFlow weighs each drink by its hydration factor and tracks what your body actually keeps.":
-      "Vì một ly espresso đúp và một ly nước điện giải không bù nước cho bạn như nhau. PulseFlow tính từng đồ uống theo hệ số bù nước và theo dõi lượng nước cơ thể thực sự giữ lại.",
+    "Because a double espresso and a glass of electrolyte mix don't hydrate you the same way. OttiSip weighs each drink by its hydration factor and tracks what your body actually keeps.":
+      "Vì một ly espresso đúp và một ly nước điện giải không bù nước cho bạn như nhau. OttiSip tính từng đồ uống theo hệ số bù nước và theo dõi lượng nước cơ thể thực sự giữ lại.",
     "How is the caffeine number calculated?": "Con số caffeine được tính thế nào?",
-    "Every caffeinated drink decays with a 5-hour half-life. PulseFlow adds up what's still active right now and projects how much will be left at your bedtime.":
-      "Mọi đồ uống có caffeine đều giảm dần với chu kỳ bán thải 5 giờ. PulseFlow cộng dồn lượng caffeine còn hoạt động lúc này và dự báo lượng còn lại khi bạn đi ngủ.",
+    "Every caffeinated drink decays with a 5-hour half-life. OttiSip adds up what's still active right now and projects how much will be left at your bedtime.":
+      "Mọi đồ uống có caffeine đều giảm dần với chu kỳ bán thải 5 giờ. OttiSip cộng dồn lượng caffeine còn hoạt động lúc này và dự báo lượng còn lại khi bạn đi ngủ.",
     "What is the 20-20-20 rule?": "Quy tắc 20-20-20 là gì?",
-    "Every 20 minutes, look at something about 20 feet (6 m) away for 20 seconds. PulseFlow counts down the cycle and nudges you from the Dynamic Island.":
-      "Cứ 20 phút, hãy nhìn một vật cách khoảng 6 mét (20 feet) trong 20 giây. PulseFlow đếm ngược từng chu kỳ và nhắc bạn ngay trên Dynamic Island.",
+    "Every 20 minutes, look at something about 20 feet (6 m) away for 20 seconds. OttiSip counts down the cycle and nudges you from the Dynamic Island.":
+      "Cứ 20 phút, hãy nhìn một vật cách khoảng 6 mét (20 feet) trong 20 giây. OttiSip đếm ngược từng chu kỳ và nhắc bạn ngay trên Dynamic Island.",
     "Is this medical advice?": "Đây có phải lời khuyên y khoa không?",
-    "No. PulseFlow is a wellness habit tool. Talk to a doctor about caffeine sensitivity, eye strain or hydration needs tied to a health condition.":
-      "Không. PulseFlow là công cụ giúp xây dựng thói quen lành mạnh. Hãy hỏi ý kiến bác sĩ nếu bạn nhạy cảm với caffeine, hay bị mỏi mắt hoặc có nhu cầu bù nước liên quan đến bệnh lý.",
+    "No. OttiSip is a wellness habit tool. Talk to a doctor about caffeine sensitivity, eye strain or hydration needs tied to a health condition.":
+      "Không. OttiSip là công cụ giúp xây dựng thói quen lành mạnh. Hãy hỏi ý kiến bác sĩ nếu bạn nhạy cảm với caffeine, hay bị mỏi mắt hoặc có nhu cầu bù nước liên quan đến bệnh lý.",
   },
   min: (n) => `${n}p`,
 
@@ -93,8 +95,8 @@ export const vi: Dict = {
     h1a: "Ly cà phê thứ ba lúc 4 giờ chiều?",
     h1b: "11 giờ đêm vẫn tỉnh như sáo.",
     body:
-      "PulseFlow ước tính lượng nước bạn bù, lượng caffeine có thể vẫn còn trong người và những lần nghỉ mắt mà đôi mắt bạn cứ đòi mãi. Bé rái cá Otti bầu bạn cùng bạn, còn tab trình duyệt và thông báo nhắc đúng lúc.",
-    cta: "Mở PulseFlow",
+      "OttiSip ước tính lượng nước bạn bù, lượng caffeine có thể vẫn còn trong người và những lần nghỉ mắt mà đôi mắt bạn cứ đòi mãi. Bé rái cá Otti bầu bạn cùng bạn, còn tab trình duyệt và thông báo nhắc đúng lúc.",
+    cta: "Mở OttiSip",
     try: "Trải nghiệm Live Activity",
     f1: "12 món miễn phí, món Việt + quốc tế",
     f2: "Dải bán thải trung thực 3,5–7 giờ",
@@ -121,9 +123,9 @@ export const vi: Dict = {
     eyebrow: "Ba trụ cột, một điểm số",
     title: "Nước, caffeine, đôi mắt. Đo cho đúng.",
     hydT: "Không phải ly nào cũng như nhau",
-    hydD: "Mỗi loại đồ uống có một hệ số bù nước ước tính. PulseFlow ghi lại thể tích và lượng quy đổi bù nước ước tính, không phải số đo phòng thí nghiệm.",
+    hydD: "Mỗi loại đồ uống có một hệ số bù nước ước tính. OttiSip ghi lại thể tích và lượng quy đổi bù nước ước tính, không phải số đo phòng thí nghiệm.",
     cafT: "7 giờ tối, nửa ly latte vẫn còn thức",
-    cafD: "Caffeine giảm dần với chu kỳ bán thải khoảng 3,5–7 giờ tùy cơ địa. PulseFlow ước tính lượng còn lại lúc này, lúc đi ngủ và gợi ý giờ nên ngừng caffeine.",
+    cafD: "Caffeine giảm dần với chu kỳ bán thải khoảng 3,5–7 giờ tùy cơ địa. OttiSip ước tính lượng còn lại lúc này, lúc đi ngủ và gợi ý giờ nên ngừng caffeine.",
     sleepSafe: "mốc tham chiếu 50mg",
     curveAria: "Minh họa đường giảm caffeine từ 200mg xuống 38mg trong 12 giờ",
     curveTimes: ["14h", "16h", "18h", "20h", "22h", "0h", "2h"],
@@ -174,7 +176,7 @@ export const vi: Dict = {
     ],
   },
   faq: { eyebrow: "Hỏi đáp", title: "Những câu hỏi đáng hỏi" },
-  footer: { note: "PulseFlow là công cụ xây dựng thói quen lành mạnh, không phải lời khuyên y khoa.", open: "Mở ứng dụng →", privacy: "Chính sách quyền riêng tư", terms: "Điều khoản sử dụng" },
+  footer: { note: "OttiSip là công cụ xây dựng thói quen lành mạnh, không phải lời khuyên y khoa.", open: "Mở ứng dụng →", privacy: "Chính sách quyền riêng tư", terms: "Điều khoản sử dụng" },
 
   safety: {
     guide: "Tối thiểu 1.500 ml · Lý tưởng 2.000–2.500 ml/ngày",
@@ -197,7 +199,7 @@ export const vi: Dict = {
     countdown: (m) => `Nghỉ mắt · ${m}p`,
     quickWater: "+250ml nước",
     screens: { app: "Dynamic Island", lock: "Màn hình khóa", home: "Widget" },
-    anyApp: "Mở app nào cũng được, PulseFlow vẫn giữ nhịp ở phía trên",
+    anyApp: "Mở app nào cũng được, OttiSip vẫn giữ nhịp ở phía trên",
     hydration: "Nước",
     caffeineActive: "Caffeine (ước tính)",
     eyeBreakIn: "Nghỉ mắt sau",
@@ -208,12 +210,12 @@ export const vi: Dict = {
     phoneTab: "iPhone Studio",
     openSettings: "Mở cài đặt",
     syncing: "Đang đồng bộ nhịp của bạn…",
-    cantReach: "Không kết nối được PulseFlow BFF",
-    networkError: (url) => `Không kết nối được PulseFlow BFF tại ${url}`,
+    cantReach: "Không kết nối được OttiSip BFF",
+    networkError: (url) => `Không kết nối được OttiSip BFF tại ${url}`,
     unknownError: "Lỗi không xác định",
     somethingWrong: "Đã có lỗi xảy ra",
     rateLimited: "Bạn thao tác hơi nhanh — chờ vài giây rồi thử lại nhé.",
-    serverHint: "Máy chủ PulseFlow tạm thời chưa phản hồi. Kiểm tra kết nối rồi thử lại sau giây lát nhé.",
+    serverHint: "Máy chủ OttiSip tạm thời chưa phản hồi. Kiểm tra kết nối rồi thử lại sau giây lát nhé.",
     retry: "Thử lại",
     backHome: "Về trang chủ",
     energy: "Nhịp",
@@ -337,8 +339,8 @@ export const vi: Dict = {
     pause: "Tạm dừng (họp)",
     paused: "Đang tạm dừng",
     resume: "Tiếp tục",
-    tabPaused: "⏸ Tạm dừng · Otti · PulseFlow",
-    tabDue: "👀 Nghỉ mắt! · Otti · PulseFlow",
+    tabPaused: "⏸ Tạm dừng · Otti · OttiSip",
+    tabDue: "👀 Nghỉ mắt! · Otti · OttiSip",
     notifTitle: "Đến giờ nghỉ mắt 20 giây 👀",
     notifBody: "Nhìn xa khoảng 6 mét trong 20 giây. Otti thả trôi cùng bạn.",
     test: "Thử",
@@ -427,11 +429,11 @@ export const vi: Dict = {
     download: "Tải PNG",
     close: "Đóng",
     shareText: (o) =>
-      `🦦 Ngày làm việc cùng Otti · ${o.date}\n🎯 Tập trung: ${o.focus} phút\n✅ Top 3: xong ${o.done}/${o.total}\n💧 Nước: ${o.hyd}%\n☕ Caffeine: ${o.caff}\n🍬 Đường: ${o.sugar}\n🐚 ${o.shells} vỏ sò\n— PulseFlow`,
+      `🦦 Ngày làm việc cùng Otti · ${o.date}\n🎯 Tập trung: ${o.focus} phút\n✅ Top 3: xong ${o.done}/${o.total}\n💧 Nước: ${o.hyd}%\n☕ Caffeine: ${o.caff}\n🍬 Đường: ${o.sugar}\n🐚 ${o.shells} vỏ sò\n— OttiSip`,
     landingEyebrow: "Mới · Bạn đồng hành bàn làm việc",
     landingTitle: "Bàn làm việc, vào nhịp.",
     landingSub:
-      "PulseFlow giờ ngồi cạnh công việc của bạn: hẹn giờ tập trung với Otti đeo tai nghe, Top 3 việc hôm nay và âm thanh nền tạo trực tiếp trong trình duyệt.",
+      "OttiSip giờ ngồi cạnh công việc của bạn: hẹn giờ tập trung với Otti đeo tai nghe, Top 3 việc hôm nay và âm thanh nền tạo trực tiếp trong trình duyệt.",
     landingCards: [
       { t: "Tập trung sâu", d: "15, 25 hoặc 50 phút. Otti đeo tai nghe dev, tiêu đề tab và Dynamic Island đếm ngược, xong phiên có lời nhắc nghỉ nhẹ nhàng." },
       { t: "Top 3 việc hôm nay", d: "Ba việc thôi, không danh sách dài vô tận. Gắn một việc vào phiên tập trung và nhận vỏ sò khi xong." },
@@ -491,6 +493,6 @@ export const vi: Dict = {
     goalHigh: "Trên 3.500 ml/ngày là khá nhiều — chỉ đặt cao vậy khi có chỉ định y tế hoặc ngày ra nhiều mồ hôi.",
     exportData: "Tải dữ liệu cá nhân (JSON)",
     exporting: "Đang chuẩn bị…",
-    exportDone: "Đã tải dữ liệu về máy (pulseflow-data.json)",
+    exportDone: "Đã tải dữ liệu về máy (ottisip-data.json)",
   },
 };

@@ -33,7 +33,7 @@ type HabitatTheme = {
   caustics: boolean;
 };
 
-const HABITAT_THEME: Record<HabitatId, HabitatTheme> = {
+export const HABITAT_THEME: Record<HabitatId, HabitatTheme> = {
   sunlit_cove: {
     sky: "linear-gradient(180deg, #EEF7F8 0%, #D8EEF1 100%)",
     water: "linear-gradient(180deg, rgba(86,194,209,0.82) 0%, rgba(42,163,181,0.88) 55%, rgba(30,138,153,0.95) 100%)",
@@ -146,7 +146,7 @@ function Fish({ body, fin, stripe, top, dur, delay, size }: FishSpec) {
 }
 
 /** Sky-side scenery behind the water. */
-function Backdrop({ habitat }: { habitat: HabitatId }) {
+export function Backdrop({ habitat }: { habitat: HabitatId }) {
   const th = HABITAT_THEME[habitat];
   if (habitat === "aurora_lagoon")
     return (
@@ -252,7 +252,7 @@ function Anemone({ left, color }: { left: string; color: string }) {
   );
 }
 
-function Seabed({ habitat }: { habitat: HabitatId }) {
+export function Seabed({ habitat }: { habitat: HabitatId }) {
   const th = HABITAT_THEME[habitat];
   return (
     <>
@@ -297,7 +297,7 @@ function Seabed({ habitat }: { habitat: HabitatId }) {
 }
 
 /** Things floating ON the surface (drawn in the foreground water layer). */
-function SurfaceFloats({ habitat }: { habitat: HabitatId }) {
+export function SurfaceFloats({ habitat }: { habitat: HabitatId }) {
   if (habitat === "onsen_bamboo")
     return (
       <>
@@ -336,13 +336,59 @@ function SurfaceFloats({ habitat }: { habitat: HabitatId }) {
   return null;
 }
 
+/** Life inside the water body: caustic light, fish and rising bubbles (glowing motes in the aurora lagoon). */
+export function WaterLife({ habitat }: { habitat: HabitatId }) {
+  const th = HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove;
+  const glow = habitat === "aurora_lagoon";
+  return (
+    <>
+      {th.caustics && (
+        <>
+          <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(100deg,transparent_0_44px,rgb(255_255_255/0.07)_44px_64px)]" />
+          {CAUSTICS.map((c) => (
+            <span
+              key={c.left + c.top}
+              className="caustic pointer-events-none absolute h-[3px] rounded-full bg-white/50 blur-[0.5px]"
+              style={{ top: c.top, left: c.left, width: c.w, animationDelay: `${c.delay}s` }}
+            />
+          ))}
+        </>
+      )}
+      {th.fish.map((f) => (
+        <Fish key={f.top} {...f} />
+      ))}
+      {BUBBLES.map((b, i) =>
+        glow ? (
+          <span
+            key={i}
+            className="habitat-glow pointer-events-none absolute bottom-0 rounded-full"
+            style={{
+              left: `${b.left}%`,
+              width: b.size - 1,
+              height: b.size - 1,
+              animationDelay: `${-b.delay}s`,
+              background: i % 2 ? "#7CF5E3" : "#C4B5FD",
+              boxShadow: `0 0 8px 2px ${i % 2 ? "rgba(124,245,227,0.7)" : "rgba(196,181,253,0.7)"}`,
+            }}
+          />
+        ) : (
+          <span
+            key={i}
+            className="otti-bubble pointer-events-none absolute bottom-0 rounded-full border border-white/80 bg-white/30"
+            style={{ left: `${b.left}%`, width: b.size, height: b.size, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s` }}
+          />
+        ),
+      )}
+    </>
+  );
+}
+
 /**
  * The whole tank minus the pet: sky, water body, wildlife, seabed, then `children`
  * (the pet) and finally a translucent foreground water layer drawn OVER the pet.
  */
 export function TankScene({ habitat, level, children }: { habitat: HabitatId; level: number; children?: React.ReactNode }) {
   const th = HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove;
-  const glow = habitat === "aurora_lagoon";
   const spring = { type: "spring", stiffness: 35, damping: 14 } as const;
   return (
     <>
@@ -357,43 +403,7 @@ export function TankScene({ habitat, level, children }: { habitat: HabitatId; le
             <path d="M0 8 Q 12.5 0 25 8 T 50 8 T 75 8 T 100 8 T 125 8 T 150 8 T 175 8 T 200 8 V16 H0Z" fill={w.c} />
           </svg>
         ))}
-        {th.caustics && (
-          <>
-            <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(100deg,transparent_0_44px,rgb(255_255_255/0.07)_44px_64px)]" />
-            {CAUSTICS.map((c) => (
-              <span
-                key={c.left + c.top}
-                className="caustic pointer-events-none absolute h-[3px] rounded-full bg-white/50 blur-[0.5px]"
-                style={{ top: c.top, left: c.left, width: c.w, animationDelay: `${c.delay}s` }}
-              />
-            ))}
-          </>
-        )}
-        {th.fish.map((f) => (
-          <Fish key={f.top} {...f} />
-        ))}
-        {BUBBLES.map((b, i) =>
-          glow ? (
-            <span
-              key={i}
-              className="habitat-glow pointer-events-none absolute bottom-0 rounded-full"
-              style={{
-                left: `${b.left}%`,
-                width: b.size - 1,
-                height: b.size - 1,
-                animationDelay: `${-b.delay}s`,
-                background: i % 2 ? "#7CF5E3" : "#C4B5FD",
-                boxShadow: `0 0 8px 2px ${i % 2 ? "rgba(124,245,227,0.7)" : "rgba(196,181,253,0.7)"}`,
-              }}
-            />
-          ) : (
-            <span
-              key={i}
-              className="otti-bubble pointer-events-none absolute bottom-0 rounded-full border border-white/80 bg-white/30"
-              style={{ left: `${b.left}%`, width: b.size, height: b.size, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s` }}
-            />
-          ),
-        )}
+        <WaterLife habitat={habitat} />
       </motion.div>
       <Seabed habitat={habitat} />
       {children}

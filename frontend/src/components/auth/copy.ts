@@ -11,7 +11,7 @@ export const PNAME: Record<AuthProvider, string> = { password: "Email", google: 
 
 const TEXT = {
   vi: {
-    saveTitle: (n: number) => (n > 0 ? `Lưu Otti & ${n} vỏ sò` : "Tạo tài khoản PulseFlow"),
+    saveTitle: (n: number) => (n > 0 ? `Lưu Otti & ${n} vỏ sò` : "Tạo tài khoản OttiSip"),
     loginTitle: "Chào mừng trở lại",
     saveSub: "Đồng bộ Otti và nhịp làm việc của bạn trên mọi thiết bị.",
     loginSub: "Đăng nhập để tiếp tục chăm Otti và giữ nhịp hôm nay.",

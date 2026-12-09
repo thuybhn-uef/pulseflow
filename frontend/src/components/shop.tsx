@@ -4,7 +4,8 @@ import { Check, Eye, Heart, Lock, PawPrint, Shell, Sparkles, Store, Waves } from
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { AccessoryId, CompanionSpecies, CompanionViewModel, HabitatId, PairCatalogItem, ShopCatalogItem } from "@/lib/types";
-import { HABITAT_INFO, HABITAT_ORDER, HabitatPreview, OttiAquarium, OttiSvg, PAIR_INFO, SPECIES_INFO, SPECIES_ORDER, ShellWardrobe } from "./otti";
+import { HABITAT_INFO, HABITAT_ORDER, HabitatPreview, OttiSvg, PAIR_INFO, SPECIES_INFO, SPECIES_ORDER, ShellWardrobe } from "./otti";
+import { Lagoon } from "./swim/Lagoon";
 
 type SubTab = "pets" | "habitats" | "accessories";
 export type ShopAction = "unlock" | "equip";
@@ -132,14 +133,13 @@ export function CoveShop({
 
       {/* live try-on tank */}
       <div className="mt-3">
-        <OttiAquarium
+        <Lagoon
           mood="chill"
           accessory={companion.equippedAccessory}
           species={preview.species}
           habitat={preview.habitat}
-          waterPct={70}
-          height={210}
-          actions={false}
+          pct={70}
+          className="h-[210px] rounded-3xl"
           paired={pairedTank}
           speech={
             pairedTank
