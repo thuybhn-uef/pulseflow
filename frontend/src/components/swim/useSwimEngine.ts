@@ -13,7 +13,7 @@ import { arcControl, bezier, clamp, easeInOut, figure8, lerp, levelY, rng, sprin
 import { useCalmMotion, useRafLoop } from "@/lib/ottisip/useRafLoop";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 import type { OttiDisplayMood } from "../companion/catalog";
-import { drawPets, emit, newPetDraw, petBox, type PetDraw, type PetFrame, type PetPose } from "./LivePetCanvas";
+import { drawPets, emit, emitSplash, newPetDraw, petBox, type PetDraw, type PetFrame, type PetPose } from "./LivePetCanvas";
 
 export type LagoonAction = "pet" | "glide" | "backstroke" | "shore" | "dock";
 export type EngineInput = {
@@ -67,19 +67,20 @@ const DRY_PCT = 20; // below 20% hydration the pool is too shallow: pet sits, wa
 export const propWidth = (w: number) => clamp(w * 0.24, 96, 220);
 const body = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, face: 1, turnT: 9, pitch: 0, hopT: 9 });
 
-/** Flip direction at the apex (never squash through 0): restart the 140 ms plush bounce. */
+/** Flip direction cleanly with anti-chatter cooldown and a smooth 220 ms banked turn bounce. */
 function steer(o: Body, want: number) {
-  if (want && want !== o.face) {
+  if (want && want !== o.face && o.turnT > 0.28) {
     o.face = want;
     o.turnT = 0;
   }
 }
 function fill(d: PetDraw, o: Body, pose: PetPose, scale: number, under: boolean, wake: boolean, swirl: boolean) {
-  const k = Math.min(1, o.turnT / 0.14);
+  const k = Math.min(1, o.turnT / 0.22);
+  const smoothK = k * k * (3 - 2 * k);
   d.x = o.x;
-  d.y = o.y + Math.sin(Math.PI * Math.min(1, o.turnT / 0.32)) * 5 * scale - (o.hopT < 0.55 ? Math.sin((Math.PI * o.hopT) / 0.55) * 24 * scale : 0);
+  d.y = o.y + Math.sin(Math.PI * Math.min(1, o.turnT / 0.36)) * 4 * scale - (o.hopT < 0.5 ? Math.sin((Math.PI * o.hopT) / 0.5) * 22 * scale : 0);
   d.face = o.face;
-  d.sx = 0.9 + 0.1 * (1 - (1 - k) * (1 - k));
+  d.sx = 0.87 + 0.13 * smoothK;
   d.rot = o.pitch * o.face;
   Object.assign(d, { pose, scale, under, wake, swirl, speed: Math.hypot(o.vx, o.vy) });
 }
@@ -90,7 +91,6 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
   const calm = useCalmMotion();
   const size = useRef({ w: 0, h: 0 });
   const [measured, setMeasured] = useState({ w: 0, h: 0 });
-  const [splash, setSplash] = useState<Splash | null>(null);
 
   const refs = {
     canvas: useRef<HTMLCanvasElement>(null),
@@ -104,8 +104,8 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
   const frame = useRef<PetFrame>({ species: input.species, accessory: input.accessory, surface: 0, t: 0, pets: [newPetDraw(true), newPetDraw(false)], parts: [] });
 
   const S = useRef({
-    init: false, wasDry: input.pct < DRY_PCT, L: body(), M: body(), lvl: 0, lvlV: 0, steps: [] as Step[], stepT: 0, from: { x: 0, y: 0 } as Vec, ctrl: { x: 0, y: 0 } as Vec,
-    phase: 0, A: 0.34, B: 0.8, period: 11, loops: 0, energy: 1, splashN: 0, splashT: 0, prevY: 0, mPrevY: 0,
+    init: false, wasDry: input.pct < DRY_PCT, L: body(), M: body(), lvl: 0, lvlV: 0, lastLvl: -999, steps: [] as Step[], stepT: 0, from: { x: 0, y: 0 } as Vec, ctrl: { x: 0, y: 0 } as Vec,
+    phase: 0, A: 0.36, B: 0.78, period: 8.8, loops: 0, energy: 1, splashT: 0, prevY: 0, mPrevY: 0,
     gulpKey: input.gulpKey, celebrateKey: input.celebrateKey, actKey: input.action?.key ?? 0,
     mateLeap: null as null | { from: Vec; to: Vec; t: number; lift: number },
     rand: rng(Math.floor(Math.random() * 1e9)),
@@ -149,11 +149,14 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       M.y = dry ? beachY + 4 : L.y + 14;
       s.init = true;
     }
-    [s.lvl, s.lvlV] = springStep(s.lvl, s.lvlV, target, rawDt, 30, 10);
-    s.energy += (1 - s.energy) * Math.min(1, rawDt * 1.6);
-    const lv = `translate3d(0, ${s.lvl.toFixed(1)}px, 0)`;
-    for (const r of [refs.back, refs.front, refs.shore, refs.dock]) if (r.current) r.current.style.transform = lv;
-    refs.waves.forEach((r, i) => r.current?.setAttribute("d", wavePath(w, WAVE_TOP, 30, t, i as 0 | 1 | 2, s.energy)));
+    [s.lvl, s.lvlV] = springStep(s.lvl, s.lvlV, target, rawDt, 65, 13);
+    s.energy += (1 - s.energy) * Math.min(1, rawDt * 2.0);
+    if (Math.abs(s.lvl - s.lastLvl) > 0.12) {
+      s.lastLvl = s.lvl;
+      const lv = `translate3d(0, ${s.lvl.toFixed(1)}px, 0)`;
+      for (const r of [refs.back, refs.front, refs.shore, refs.dock]) if (r.current) r.current.style.transform = lv;
+    }
+    refs.waves.forEach((r, i) => r.current?.setAttribute("d", wavePath(w, WAVE_TOP, 30, t, i as 0 | 1 | 2, s.energy, 14)));
 
     // --- swim zone & props (shore top 20 px, dock deck 26 px above the waterline) ---
     const surface = s.lvl;
@@ -176,8 +179,8 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     };
     const doSplash = (x: number, y: number, big = false) => {
       s.splashT = 0;
-      if (!slow) s.energy = big ? 2.8 : Math.max(s.energy, 2.2);
-      setSplash({ key: ++s.splashN, x, y, big });
+      if (!slow) s.energy = big ? 2.6 : Math.max(s.energy, 2.0);
+      emitSplash(frame.current, x, y, big);
     };
     const start = (kind: LagoonAction) => {
       if (dry) return;
@@ -314,8 +317,8 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         { tag: "beachWalk", to: { x: farEnough, y: beachY }, dur: clamp(Math.abs(farEnough - L.x) / 62, 1.4, 3.8), walk: true },
       );
     } else {
-      // cruise: figure-8; mood sets the tempo, thirst & caution keep it low and slow
-      const tempo = p.caution ? 0.55 : p.mood === "thirsty" ? 0.7 : p.mood === "zoomies" ? 1.5 : p.mood === "overcaffeinated" ? 1.3 : 1;
+      // cruise: smooth figure-8 with responsive spring pursuit so Otti arcs fluidly through the water
+      const tempo = p.caution ? 0.6 : p.mood === "thirsty" ? 0.78 : p.mood === "zoomies" ? 1.45 : p.mood === "overcaffeinated" ? 1.25 : 1.08;
       const prev = s.phase;
       s.phase += (dt * tempo * 2 * Math.PI) / s.period;
       const zoneH = floor - top;
@@ -323,13 +326,13 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       const cy = capy ? top + 4 : p.caution || p.mood === "thirsty" ? floor - zoneH * 0.25 : (top + floor) / 2;
       const B = capy ? 4 : (zoneH / 2) * (p.caution ? 0.3 : s.B);
       const q = figure8(s.phase, w / 2, cy, Math.max(10, Math.min(w * s.A, w / 2 - margin)), B);
-      [L.x, L.vx] = springStep(L.x, L.vx, q.x, dt, 14, 6.7);
-      [L.y, L.vy] = springStep(L.y, L.vy, clamp(q.y, top, floor), dt, 14, 6.7);
+      [L.x, L.vx] = springStep(L.x, L.vx, q.x, dt, 22, 8.2);
+      [L.y, L.vy] = springStep(L.y, L.vy, clamp(q.y, top, floor), dt, 22, 8.2);
       if (Math.floor(s.phase / (2 * Math.PI)) !== Math.floor(prev / (2 * Math.PI))) {
         s.loops++;
-        s.A = 0.26 + R() * 0.14;
+        s.A = 0.28 + R() * 0.14;
         s.B = 0.6 + R() * 0.35;
-        s.period = 9 + R() * 5;
+        s.period = 7.5 + R() * 3.5;
       }
       if (forcedFloat) start("backstroke");
       else if (!p.caution && R() < dt / 4.5) {
@@ -341,15 +344,15 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         else start("shore");
       }
     }
-    if (!wantFace && !(cur && (cur.tag === "loop" || cur.hold)) && Math.abs(L.vx) > 14) wantFace = Math.sign(L.vx);
+    if (!wantFace && !(cur && (cur.tag === "loop" || cur.hold)) && Math.abs(L.vx) > 24) wantFace = Math.sign(L.vx);
     steer(L, wantFace);
     const tag = s.steps[0]?.tag;
     const lPose: PetPose = tag === "float" ? "float" : tag && WALK.includes(tag) ? "walk" : tag && SIT.includes(tag) ? "shore" : dry ? "shore" : "swim";
     if (tag !== "loop") {
-      const lim = tag === "leap" || tag === "dive" || tag === "breach" ? 1.1 : 0.6;
-      const want = cur?.hold || lPose === "shore" || lPose === "walk" ? 0 : clamp(Math.atan2(L.vy, Math.abs(L.vx) + 18), -lim, lim);
+      const lim = tag === "leap" || tag === "dive" || tag === "breach" ? 0.95 : 0.48;
+      const want = cur?.hold || lPose === "shore" || lPose === "walk" ? 0 : clamp(Math.atan2(L.vy, Math.abs(L.vx) + 32), -lim, lim);
       L.pitch = Math.atan2(Math.sin(L.pitch), Math.cos(L.pitch));
-      L.pitch += (want - L.pitch) * Math.min(1, dt * 6);
+      L.pitch += (want - L.pitch) * Math.min(1, dt * 8);
     }
     // water entry / breach splash (big one after the dock leap or dry-to-swim jump)
     s.splashT += rawDt;
@@ -419,5 +422,5 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     L.hopT = 0;
     emit(frame.current, "spark", L.x, L.y - 20 * inRef.current.scale, 10);
   };
-  return { refs, splash, size: measured, leaderAt, hop };
+  return { refs, size: measured, leaderAt, hop };
 }

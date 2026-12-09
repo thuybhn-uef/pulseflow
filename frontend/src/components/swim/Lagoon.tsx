@@ -12,7 +12,7 @@ import type { AccessoryId, CompanionSpecies, HabitatId } from "@/lib/types";
 import type { OttiDisplayMood } from "../companion/catalog";
 import { Backdrop, HABITAT_THEME, Seabed, SurfaceFloats, WaterLife } from "../companion/Tank";
 import { LivePetCanvas } from "./LivePetCanvas";
-import { Hearts, SpeechBubble, SplashBurst } from "./SwimFx";
+import { Hearts, SpeechBubble } from "./SwimFx";
 import { propWidth, useSwimEngine, type LagoonAction } from "./useSwimEngine";
 
 export type { LagoonAction };
@@ -62,7 +62,7 @@ export function Lagoon({
 }: LagoonProps) {
   const box = useRef<HTMLDivElement>(null);
   const th = HABITAT_THEME[habitat] ?? HABITAT_THEME.sunlit_cove;
-  const { refs, splash, size, leaderAt, hop } = useSwimEngine(box, { pct, mood, species, accessory, paired, gulpKey, celebrateKey, action, caution, scale });
+  const { refs, size, leaderAt, hop } = useSwimEngine(box, { pct, mood, species, accessory, paired, gulpKey, celebrateKey, action, caution, scale });
   const [hearts, setHearts] = useState<{ key: number; x: number; y: number } | null>(null);
 
   const pet = () => {
@@ -109,7 +109,7 @@ export function Lagoon({
               <span
                 key={left}
                 className="caustic absolute h-24 w-40 rounded-full"
-                style={{ left: `${left - 10}%`, top: `${8 + i * 14}%`, background: "radial-gradient(closest-side, rgba(255,255,255,0.28), transparent)", mixBlendMode: "screen", animationDelay: `${-i * 2.3}s` }}
+                style={{ left: `${left - 10}%`, top: `${8 + i * 14}%`, background: "radial-gradient(closest-side, rgba(255,255,255,0.22), transparent)", animationDelay: `${-i * 2.3}s` }}
               />
             ))}
           <WaterLife habitat={habitat} />
@@ -184,7 +184,6 @@ export function Lagoon({
           <g ref={refs.label}>
             <SpeechBubble text={speech} />
           </g>
-          {splash && <SplashBurst key={splash.key} x={splash.x} y={splash.y} big={splash.big} />}
           {hearts && <Hearts key={hearts.key} x={hearts.x} y={hearts.y} />}
         </svg>
       )}

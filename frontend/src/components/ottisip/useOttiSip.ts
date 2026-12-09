@@ -161,20 +161,46 @@ export function useOttiSip() {
 
   const shellsNote = (n?: number) => (n ? t.otti.shellsEarned(n) : "");
   const logDrink = async (type: DrinkType, ml: number, mg?: number, sugarG?: number, loggedAt?: string) => {
+    if (busy) return null;
+    const prevDash = dash;
     const before = dash?.hydration.percent ?? 0;
+
+    // Instant 0 ms optimistic update so water rises, Otti leaps/gulps, and pour SFX plays immediately without waiting for network!
+    if (dash) {
+      const cat = dash.drinkCatalog?.find((c) => c.type === type);
+      const factor = cat?.hydrationFactor ?? (type === "electrolyte" ? 1.05 : type === "water" ? 1 : 0.85);
+      const addEff = Math.round(ml * factor);
+      const nextEff = dash.hydration.effectiveHydrationMl + addEff;
+      const nextRaw = dash.hydration.rawVolumeMl + ml;
+      const nextPct = Math.round((nextEff / Math.max(1, dash.hydration.goalMl)) * 100);
+      setDash({
+        ...dash,
+        hydration: {
+          ...dash.hydration,
+          effectiveHydrationMl: nextEff,
+          rawVolumeMl: nextRaw,
+          percent: nextPct,
+          remainingMl: Math.max(0, dash.hydration.goalMl - nextEff),
+        },
+      });
+    }
+    setJustDrankKey((k) => k + 1);
+    if (sound) pour();
+
     const r = await run(
       () => bff.logIntake(type, ml, mg, sugarG, loggedAt),
       (x) => t.studio.toastLogged(x.intake.volumeMl, drink(x.intake.drinkType, x.intake.label)) + shellsNote(x.shellsEarned),
     );
     if (r) {
-      setJustDrankKey((k) => k + 1);
-      if (sound) pour();
       // One celebration when the goal is first crossed, never while the safety tiers pause rewards.
       const h = r.dashboard.hydration;
       if (before < 100 && h.percent >= 100 && hydrationSafety(h).status === "ok") {
         setCelebrateKey((k) => k + 1);
-        if (sound) setTimeout(chime, 900);
+        if (sound) setTimeout(chime, 700);
       }
+    } else if (prevDash) {
+      // Roll back optimistic state if the server rejected the write.
+      setDash(prevDash);
     }
     return r;
   };
