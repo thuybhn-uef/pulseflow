@@ -2,10 +2,10 @@
 export const ottisipEn = {
   tagline: "Sip with Otti, your water buddy",
   nav: {
-    home: "Lagoon",
+    home: "Otti",
     history: "History",
-    cove: "Cove",
-    studio: "Island Studio",
+    cove: "Shop",
+    studio: "Dynamic Island",
     studioAria: "Open the Dynamic Island & Live Activity studio",
     settings: "Settings",
     back: "Back to the app",

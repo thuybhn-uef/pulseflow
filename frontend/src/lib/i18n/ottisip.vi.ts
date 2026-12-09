@@ -4,10 +4,10 @@ import type { OttiSipDict } from "./ottisip.en";
 export const ottisipVi: OttiSipDict = {
   tagline: "Uống nước cùng Otti",
   nav: {
-    home: "Đầm nước",
+    home: "Otti",
     history: "Lịch sử",
-    cove: "Vịnh",
-    studio: "Studio Đảo",
+    cove: "Cửa hàng",
+    studio: "Dynamic Island",
     studioAria: "Mở studio Dynamic Island & Live Activity",
     settings: "Cài đặt",
     back: "Quay lại ứng dụng",
