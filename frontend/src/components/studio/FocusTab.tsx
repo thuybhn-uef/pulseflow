@@ -59,13 +59,13 @@ export function FocusTab({
   const [tasksOpen, setTasksOpen] = useState(!timer.active);
 
   // Session starts: fold the Top 3 away and (on phones) bring the tank + clock into view.
+  // Session ends/resets: reopen the Top 3.
   const wasActive = useRef(timer.active);
   useEffect(() => {
-    const started = timer.active && !wasActive.current;
+    if (timer.active === wasActive.current) return;
     wasActive.current = timer.active;
-    if (!started) return;
-    setTasksOpen(false);
-    if (!isLg) document.getElementById("focus-stage")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTasksOpen(!timer.active);
+    if (timer.active && !isLg) document.getElementById("focus-stage")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [timer.active, isLg]);
 
   return (
@@ -85,21 +85,31 @@ export function FocusTab({
             onOpenDream={onOpenDream}
           />
         </div>
-        <details open={tasksOpen} onToggle={(e) => setTasksOpen(e.currentTarget.open)} className="group order-4 min-w-0">
-          <summary className="glass mb-3 flex cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        <div className="order-4 min-w-0">
+          <button
+            type="button"
+            aria-expanded={tasksOpen}
+            aria-controls="focus-top-tasks"
+            onClick={() => setTasksOpen((v) => !v)}
+            className="glass flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-ink"
+          >
             <span className="truncate">🎯 {t.desk.tasksSummary(done, Math.max(3, list.length))}</span>
-            <span aria-hidden className="shrink-0 text-xs text-teal-ink transition group-open:rotate-180">▾</span>
-          </summary>
-          <TopTasksCard
-            tasks={list}
-            selectedId={focusTask?.id ?? null}
-            onSelect={tasks.onSelect}
-            onAdd={tasks.onAdd}
-            onToggle={tasks.onToggle}
-            onDelete={tasks.onDelete}
-            busy={busy}
-          />
-        </details>
+            <span aria-hidden className={`shrink-0 text-xs text-teal-ink transition ${tasksOpen ? "rotate-180" : ""}`}>▾</span>
+          </button>
+          {tasksOpen && (
+            <div id="focus-top-tasks" className="mt-3">
+              <TopTasksCard
+                tasks={list}
+                selectedId={focusTask?.id ?? null}
+                onSelect={tasks.onSelect}
+                onAdd={tasks.onAdd}
+                onToggle={tasks.onToggle}
+                onDelete={tasks.onDelete}
+                busy={busy}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
