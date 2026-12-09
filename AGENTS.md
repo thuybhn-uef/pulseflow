@@ -6,21 +6,25 @@ Tệp này là quy tắc chung bắt buộc cho **mọi AI agent** làm việc t
 
 Để tránh xung đột khi chạy song song trên nhiều Git Worktree qua Orca, mỗi AI chỉ chỉnh sửa trong phạm vi được giao (trừ khi Coordinator chỉ định ngoại lệ trong `spec` của Task):
 
-| Agent | Vai trò | Thư mục sở hữu | Không tự ý sửa |
+| Agent | Vai trò chính | Thư mục sở hữu | Không tự ý sửa |
 |---|---|---|---|
-| **Antigravity** (`antigravity` / Coordinator) | Nhạc trưởng, Kiến trúc sư, Tích hợp & QA trình duyệt | `docs/`, `AGENTS.md`, `CLAUDE.md`, `.agents/`, file cấu hình gốc, nhánh tích hợp (`main`) | Không viết đè nhánh đang chạy của worker |
-| **Claude Code** (`claude`) | Frontend & UI/UX Engineer | `frontend/`, `src/components/`, `src/app/`, `src/styles/` | `backend/`, `prisma/`, `tests/backend/` |
-| **ChatGPT / Codex** (`codex`) | Backend, Logic, Database, Tests & Cross-Reviewer | `backend/`, `src/server/`, `src/api/`, `prisma/`, `tests/` | `frontend/`, `src/styles/` |
+| **Claude Code** (`claude`) | **Lập Kế hoạch kiến trúc & nghiệp vụ (Planner)**, Frontend/UI/3D & Kiểm tra nghiệp vụ chéo | `frontend/`, bản kế hoạch trong `docs/plans/` (khi được giao) | `backend/`, `prisma/`, `tests/backend/` |
+| **ChatGPT / Codex** (`codex`) | Backend, Logic, Database, Tests & Kiểm tra nghiệp vụ chéo | `backend/`, `src/server/`, `src/api/`, `prisma/`, `tests/` | `frontend/`, `src/styles/` |
+| **Antigravity** (`antigravity` / Coordinator) | Điều phối Orca, chốt `API_CONTRACT.md`, tích hợp, chạy build/QA & Kiểm tra nghiệp vụ chéo | `docs/`, `AGENTS.md`, `CLAUDE.md`, `.agents/`, file cấu hình gốc, nhánh tích hợp (`main`) | Không viết đè nhánh đang chạy của worker |
 
-## 2. Quy tắc Contract-First (Nguồn sự thật duy nhất)
+## 2. Quy trình 3 Vòng Bắt buộc (Claude Lên Kế Hoạch → Code → Thay Phiên Ra Nghiệp Vụ Kiểm Tra)
 
-1. Luôn đọc `docs/SPEC.md` và `docs/API_CONTRACT.md` trước khi viết code.
-2. **Không tự ý đổi URL endpoint, tên trường JSON, hoặc mã lỗi** ngoài `docs/API_CONTRACT.md`.
-3. Nếu phát hiện thiếu trường dữ liệu hoặc cần thay đổi hợp đồng API, **dừng và hỏi Coordinator** qua lệnh Orca:
-   ```text
-   orca orchestration ask ...
-   ```
-   (hoặc ghi chú rõ trong báo cáo khi không ở chế độ supervised).
+1. **Vòng 1 — Claude Lên Kế hoạch (Planning First):**
+   - Trước khi viết code cho tính năng/phiên bản mới, **Claude Code** lập kế hoạch rõ ràng: mục tiêu nghiệp vụ, thay đổi dữ liệu/API, danh sách tệp cần sửa (`≤ 450` dòng/tệp), edge-case và tiêu chí nghiệm thu.
+   - Coordinator chốt kế hoạch thành hợp đồng duy nhất trong `docs/API_CONTRACT.md` & `docs/SPEC.md`.
+2. **Vòng 2 — Thực thi Code (Contract-First Execution):**
+   - Các AI triển khai code theo đúng kế hoạch & `docs/API_CONTRACT.md` trên worktree độc lập (**Codex** làm `backend/` + `tests/`, **Claude** hoặc **Antigravity** theo phân công phần còn lại).
+   - **Không tự ý đổi URL endpoint, tên trường JSON, hoặc mã lỗi** ngoài `docs/API_CONTRACT.md`. Nếu cần đổi hợp đồng, dừng và hỏi Coordinator qua `orca orchestration ask ...`.
+3. **Vòng 3 — Thay Phiên Đưa Ra Nghiệp Vụ Kiểm Tra Chéo (Rotating Business Audit):**
+   - **Không để AI tự code rồi tự chấm đậu.** Sau khi code xong, các AI **thay phiên nhau** đóng vai người ra đề nghiệp vụ kiểm tra chéo (Business Auditor):
+     - Code của **Codex** → **Claude** (và/hoặc **Antigravity**) đưa ra kịch bản nghiệp vụ thực tế, tình huống biên, lỗi bảo mật/dữ liệu để kiểm chứng.
+     - Code của **Claude / Frontend** → **Codex** đưa ra kịch bản nghiệp vụ, kiểm tra lệch `API_CONTRACT.md`, trạng thái biên & viết test xác minh; **Antigravity** kiểm tra tích hợp end-to-end & build production.
+   - Mọi lỗi phát hiện trong vòng kiểm tra nghiệp vụ chéo phải được sửa dứt điểm và xác minh lại trước khi chốt bản phát hành.
 
 ## 3. Quy tắc Git & Worktree trên Orca
 

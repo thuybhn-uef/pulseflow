@@ -14,21 +14,18 @@ Use this runbook whenever the user wants **Antigravity + Claude Code + Codex (Ch
 
 ## Role Assignment
 
-- **Antigravity (Coordinator / Architect / QA):** Owns `docs/SPEC.md`, `docs/API_CONTRACT.md`, `AGENTS.md`, `CLAUDE.md`, Orca Run lifecycle, merging branches, and real-browser E2E verification.
-- **Claude Code (`--agent claude`):** Owns `frontend/` (UI/UX, components, animations, client integration).
-- **Codex / ChatGPT (`--agent codex`):** Owns `backend/` and `tests/` (APIs, database, business logic, automated tests, and cross-reviewing Claude's diff).
+- **Claude Code (`--agent claude`):** **Lead Planner (Phase 1)** — designs the feature plan, data/API proposal, modular file split, and business acceptance cases before coding starts; also owns `frontend/` implementation and participates in rotating business-logic audits.
+- **Codex / ChatGPT (`--agent codex`):** Owns `backend/` and `tests/` (APIs, database, business logic, automated tests) and participates in rotating business-logic audits (producing edge-case scenarios & contract tests against UI/other workers' code).
+- **Antigravity (Coordinator / Integrator / QA):** Finalizes `docs/API_CONTRACT.md` & `docs/SPEC.md` from Claude's plan, orchestrates Orca Runs, merges branches, runs production builds/tests, participates in rotating business-logic audits, and verifies flows end-to-end.
 
-## 4-Phase Supervised Workflow
+## 4-Phase Supervised Workflow (Plan → Code → Rotating Business Audit → Ship)
 
-### Phase 1: Contract & Run Setup
+### Phase 1: Claude Planning & Contract Lock
 1. Verify Orca runtime is ready:
    `orca status --json`
-2. Ensure `docs/SPEC.md` and `docs/API_CONTRACT.md` define clear acceptance criteria, endpoints, and schemas, and are committed to the base branch so every worktree inherits them.
-3. Find the target repo & base worktree via `orca repo list --json` and `orca worktree list --repo id:<repo_id> --json`.
-4. When running from outside an Orca terminal (such as Antigravity Desktop), create a dedicated coordinator handle on the base worktree first:
-   `orca terminal create --worktree "id:<base_worktree_id>" --title "antigravity-coordinator" --json`
-5. Create an orchestration Run bound to that coordinator handle:
-   `orca orchestration run-create --from <coord_handle> --objective "<clear goal>" --json`
+2. Dispatch a read-only planning task to `--agent claude` first so **Claude authors the implementation plan** (business goals, schema/API deltas, modular file map `<= 450` lines/file, risks, and business verification scenarios).
+3. Review Claude's plan with the user (when high-impact), then lock the agreed contract into `docs/API_CONTRACT.md` (and `docs/SPEC.md`) and commit/push to `origin/main` so all worktrees inherit it.
+4. Ensure a dedicated coordinator handle exists on the base worktree (`orca terminal create ...`) and create an orchestration Run (`orca orchestration run-create --from <coord_handle> --objective "<goal>" --json`).
 
 ### Phase 2: Parallel Execution (Wave 1)
 Launch independent workers in isolated worktrees using `<run_id>` and `--from <coord_handle>` from Phase 1:
@@ -49,10 +46,12 @@ orca orchestration check --run <run_id> --terminal <coord_handle> --wait --types
 - Acknowledge each processed delivery with `orca orchestration check --run <run_id> --terminal <coord_handle> --ack <delivery_id> --json`.
 - If a high-impact product/cost decision arises, pause and ask the user.
 
-### Phase 3: Cross-Review & Integration QA (Wave 2)
-1. Optionally dispatch a short review task to `--agent codex` (reviewing Claude's branch diff for security/edge-cases/contract drift).
-2. Merge both worker branches into the integration branch, resolve any conflicts against `docs/API_CONTRACT.md`, run build/tests, and verify UI flows in a real browser.
-3. If bugs are found, send targeted fix tasks back to the owning worker.
+### Phase 3: Rotating Business-Logic Audit & Integration QA (Wave 2 — Mandatory)
+1. **No AI self-certifies its own code.** Rotate business-scenario audits across agents before shipping:
+   - Dispatch `--agent claude` (or Antigravity) to generate real-world business scenarios, edge-cases, and security/data checks against **Codex's** backend branch.
+   - Dispatch `--agent codex` to generate business edge-case & API contract checks against **Claude's** frontend branch.
+2. Send any bugs/gaps discovered during the rotating audit back to the owning worker to fix and re-verify.
+3. Merge verified branches into `main`, run full backend tests + production frontend build, and verify flows end-to-end.
 
 ### Phase 4: Cleanup & Final Report
 1. Release settled worker terminals:
