@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Studio from "@/components/studio";
+import OttiSipApp from "@/components/ottisip/OttiSipApp";
 
 export const metadata: Metadata = { title: "OttiSip — Sip with Otti" };
 
 export default function AppPage() {
-  return <Studio />;
+  return <OttiSipApp />;
 }

@@ -27,17 +27,12 @@ export function springStep(x: number, v: number, target: number, dt: number, k =
   return [x + nv * dt, nv];
 }
 
-/** Turn `angle` toward `target` by at most `maxStep` radians (shortest way). */
-export function turnToward(angle: number, target: number, maxStep: number): number {
-  let d = target - angle;
-  while (d > Math.PI) d -= 2 * Math.PI;
-  while (d < -Math.PI) d += 2 * Math.PI;
-  return angle + clamp(d, -maxStep, maxStep);
-}
-
-/** Water surface y (px from the top) for a fill percentage; 4..100% maps to 86% of the height, so the brim never overflows. */
+/**
+ * Water surface y (px from the top) for a fill percentage. 0% still leaves a shallow 16% pool so the pet can swim;
+ * 100% fills to 92% of the height and anything above stops at the brim (no overflow that rewards over-drinking).
+ */
 export function levelY(height: number, pct: number): number {
-  return height * (1 - (clamp(pct, 4, 100) / 100) * 0.86);
+  return height * (1 - (0.16 + 0.76 * (clamp(pct, 0, 100) / 100)));
 }
 
 export type WaveLayer = 0 | 1 | 2;

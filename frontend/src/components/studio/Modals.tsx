@@ -145,7 +145,6 @@ type SettingsCopy = ReturnType<typeof useLanguage>["t"]["settings"];
 const NUMERIC: Array<{ key: keyof UserSettings; label: keyof SettingsCopy; min: number; max: number; step: number; unit: "ml" | "mg" | "min" }> = [
   { key: "dailyWaterGoalMl", label: "goal", min: 500, max: 6000, step: 100, unit: "ml" },
   { key: "caffeineLimitMg", label: "cafLimit", min: 50, max: 600, step: 10, unit: "mg" },
-  { key: "eyeBreakIntervalMin", label: "eyeCycle", min: 5, max: 60, step: 1, unit: "min" },
   { key: "reminderIntervalMin", label: "reminder", min: 15, max: 180, step: 5, unit: "min" },
 ];
 

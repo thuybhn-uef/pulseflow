@@ -212,7 +212,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     const wantPitch = floating ? 0 : s.mode === "gulp" ? -0.42 : clamp(Math.atan2(s.vy, Math.abs(s.vx) + 18), -0.6, 0.6);
     s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * 6);
     place(refs.leader.current, refs.leaderHead.current, s.x, s.y, s.pitch, s.face, s.faceS, p.scale);
-    refs.label.current?.setAttribute("transform", `translate(${s.x.toFixed(1)} ${(s.y - 44 * p.scale).toFixed(1)})`);
+    refs.label.current?.setAttribute("transform", `translate(${clamp(s.x, 96, w - 96).toFixed(1)} ${Math.max(40, s.y - 44 * p.scale).toFixed(1)})`);
 
     // --- pair mate: trails behind and a little below, lazier spring = natural follow ---
     if (p.paired) {
