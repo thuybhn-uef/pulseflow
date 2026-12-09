@@ -128,7 +128,7 @@ export default function LiveStudio() {
 
   return (
     <div className="min-h-dvh bg-[linear-gradient(180deg,#E6FBF8_0%,#F5EFE4_60%)]">
-      <header className="sticky top-0 z-40 border-b border-[#10343B]/8 bg-[#E6FBF8]/85 backdrop-blur-xl">
+      <header data-studio-controls className="sticky top-0 z-40 border-b border-[#10343B]/8 bg-[#E6FBF8]/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:px-6">
           <Link href="/app" className="flex min-w-0 items-center gap-2 text-[#10343B]" aria-label={t.os.nav.back}>
             <ArrowLeft size={17} className="shrink-0" />
@@ -153,7 +153,7 @@ export default function LiveStudio() {
           {surface === "island" && <p className="mt-3 text-center text-[12px] text-[#10343B]/60">{s.holdHint}</p>}
         </div>
 
-        <div className="min-w-0 space-y-4">
+        <div data-studio-controls className="min-w-0 space-y-4">
           <section className={panel}>
             <p className={label}>{s.surface}</p>
             <Segmented title={s.surface} value={surface} onChange={setSurface} options={SURFACES.map((id) => ({ id, label: id }))} name={(id) => s.surfaces[id]} />

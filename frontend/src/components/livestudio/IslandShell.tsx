@@ -50,7 +50,12 @@ export function IslandShell({
   // Tap outside an expanded island collapses it back to compact (iOS behaviour).
   useEffect(() => {
     if (state !== "expanded" || !onStateChange) return;
-    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onStateChange("compact");
+    // Studio controls (drinks, pet, designs) stay usable while expanded; only taps on the phone screen collapse.
+    const down = (e: PointerEvent) => {
+      const el = e.target as Element;
+      if (ref.current?.contains(el) || el.closest?.("[data-studio-controls]")) return;
+      onStateChange("compact");
+    };
     const key = (e: KeyboardEvent) => e.key === "Escape" && onStateChange("compact");
     document.addEventListener("pointerdown", down);
     document.addEventListener("keydown", key);
