@@ -69,6 +69,49 @@ const isShoreArt = (sp: CompanionSpecies, pose: PetPose) => (pose === "shore" ||
 const srcOf = (sp: CompanionSpecies, pose: PetPose) =>
   isFloatArt(sp, pose) ? "/pets/sea_otter-float.webp" : isShoreArt(sp, pose) ? "/pets/sea_otter-shore-sheet.webp" : `/pets/${sp}-swim.webp`;
 
+/** Articulated 60 FPS limb parts for Otti (zero ghosting, zero rubber warp — real paddling arms & kicking feet!). */
+type RigPart = { src: string; px: number; py: number; deg: (ph: number, t: number, mate: boolean) => number };
+const SWIM_RIG: { behind: RigPart[]; body: string; front: RigPart[] } = {
+  behind: [
+    { src: "/pets/rig/otti-swim-tail.webp", px: 135 / 520, py: 175 / 337, deg: (ph) => Math.sin(ph - 0.6) * 13 },
+    { src: "/pets/rig/otti-swim-foot-b.webp", px: 195 / 520, py: 276 / 337, deg: (ph) => Math.sin(ph + Math.PI) * 19 },
+    { src: "/pets/rig/otti-swim-foot-f.webp", px: 114 / 520, py: 244 / 337, deg: (ph) => Math.sin(ph) * 20 },
+    { src: "/pets/rig/otti-swim-paw-b.webp", px: 424 / 520, py: 246 / 337, deg: (ph) => Math.sin(ph + Math.PI + 0.35) * 21 },
+  ],
+  body: "/pets/rig/otti-swim-body.webp",
+  front: [{ src: "/pets/rig/otti-swim-paw-f.webp", px: 326 / 520, py: 232 / 337, deg: (ph) => Math.sin(ph + 0.35) * 23 }],
+};
+const FLOAT_RIG: { behind: RigPart[]; body: string; front: RigPart[] } = {
+  behind: [{ src: "/pets/rig/otti-float-tail.webp", px: 128 / 520, py: 255 / 321, deg: (_ph, t, m) => Math.sin(t * 3.8 + (m ? 1.5 : 0)) * 8 }],
+  body: "/pets/rig/otti-float-body.webp",
+  front: [
+    { src: "/pets/rig/otti-float-foot-t.webp", px: 136 / 520, py: 176 / 321, deg: (_ph, t, m) => Math.sin(t * 7.8 + (m ? 1.6 : 0)) * 18 },
+    { src: "/pets/rig/otti-float-foot-b.webp", px: 158 / 520, py: 246 / 321, deg: (_ph, t, m) => Math.sin(t * 7.8 + Math.PI + (m ? 1.6 : 0)) * 20 },
+  ],
+};
+
+function rigReady(rig: typeof SWIM_RIG): boolean {
+  const bImg = sprite(rig.body);
+  if (!bImg?.complete || !bImg.naturalWidth) return false;
+  for (const p of [...rig.behind, ...rig.front]) {
+    const im = sprite(p.src);
+    if (!im?.complete || !im.naturalWidth) return false;
+  }
+  return true;
+}
+
+function drawRigPart(ctx: CanvasRenderingContext2D, p: RigPart, W: number, H: number, ph: number, t: number, mate: boolean) {
+  const im = sprite(p.src);
+  if (!im) return;
+  const ax = -W / 2 + p.px * W;
+  const ay = -H / 2 + p.py * H;
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate((p.deg(ph, t, mate) * Math.PI) / 180);
+  ctx.drawImage(im, -ax - W / 2, -ay - H / 2, W, H);
+  ctx.restore();
+}
+
 /** Drawn size of a pet (CSS px). */
 export function petBox(species: CompanionSpecies, scale: number, pose: PetPose = "swim") {
   if (isShoreArt(species, pose)) {
@@ -265,20 +308,25 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   b.translate(0, (-H * (breath - 1)) / 2);
   b.scale(surge, breath);
   const ih = img.naturalHeight;
-  if (amp <= 0.1) {
+  const useRig = f.species === "sea_otter" && !land ? (float ? (rigReady(FLOAT_RIG) ? FLOAT_RIG : null) : rigReady(SWIM_RIG) ? SWIM_RIG : null) : null;
+  if (useRig) {
+    // True 60 FPS articulated bone rig: back limbs → crisp solid body → front limbs!
+    const bodyImg = sprite(useRig.body)!;
+    for (const part of useRig.behind) drawRigPart(b, part, W, H, d.phase, f.t, d.mate);
+    b.drawImage(bodyImg, -W / 2, -H / 2, W, H);
+    for (const part of useRig.front) drawRigPart(b, part, W, H, d.phase, f.t, d.mate);
+  } else if (amp <= 0.1) {
     b.drawImage(img, frameX, 0, srcFrameW, ih, -W / 2, -H / 2, W, H);
   } else {
     const sw = srcFrameW / N;
     const dw = W / N;
     for (let i = 0; i < N; i++) {
-      const u = 1 - (i + 0.5) / N; // head/torso u=0..0.72 stays 100% solid & crisp!
+      const u = 1 - (i + 0.5) / N;
       let dy = 0;
       if (float) {
-        // Belly-up: head, belly & shell stay 100% solid; only hind paws/tail tip (u > 0.72) tap playfully
         const footZone = Math.max(0, (u - 0.72) / 0.28);
         dy = amp * footZone * footZone * Math.sin(f.t * 8.5 + (d.mate ? 1.6 : 0));
       } else {
-        // Swimming: head & chubby torso stay solid; only tail tip (u > 0.74) wags cleanly
         const tailZone = Math.max(0, (u - 0.74) / 0.26);
         dy = amp * tailZone * tailZone * Math.sin(u * prof.freq - d.phase);
       }
@@ -454,6 +502,10 @@ export function LivePetCanvas({ canvasRef }: { canvasRef: RefObject<HTMLCanvasEl
     (Object.keys(PROFILE) as CompanionSpecies[]).forEach((sp) => sprite(srcOf(sp, "swim")));
     sprite(srcOf("sea_otter", "float"));
     sprite(srcOf("sea_otter", "shore"));
+    for (const rig of [SWIM_RIG, FLOAT_RIG]) {
+      sprite(rig.body);
+      for (const p of [...rig.behind, ...rig.front]) sprite(p.src);
+    }
     const c = canvasRef.current;
     if (!c) return;
     const ro = new ResizeObserver(([e]) => {

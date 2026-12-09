@@ -144,7 +144,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     const target = levelY(h, p.pct);
     const { w: pw, h: ph } = petBox(p.species, sc, "swim");
     const shoreBox = petBox(p.species, sc, "shore");
-    const beachY = h - shoreBox.h * 0.45 - 10;
+    const beachY = h - shoreBox.h * 0.43 - 4;
     if (!s.init) {
       s.lvl = target;
       s.wasDry = dry;
@@ -170,9 +170,9 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     const margin = Math.max(pw, shoreBox.w) * 0.5 + 8;
     const propW = propWidth(w);
     const sitY = (deck: number) => Math.max(shoreBox.h * 0.5 + 4, surface - deck - shoreBox.h * 0.44);
-    const shoreSit = { x: Math.max(propW * 0.32, shoreBox.w * 0.5 + 4), y: sitY(20) };
-    const shoreWalkEnd = { x: Math.min(propW * 0.72, Math.max(shoreSit.x + 36, propW - shoreBox.w * 0.35)), y: sitY(20) };
-    const dockSit = { x: Math.min(w - propW * 0.5, w - shoreBox.w * 0.5 - 4), y: sitY(26) };
+    const shoreSit = { x: Math.max(propW * 0.32, shoreBox.w * 0.5 + 4), y: sitY(4) };
+    const shoreWalkEnd = { x: Math.min(propW * 0.66, Math.max(shoreSit.x + 30, propW - shoreBox.w * 0.4)), y: sitY(2) };
+    const dockSit = { x: Math.min(w - propW * 0.5, w - shoreBox.w * 0.5 - 4), y: sitY(16) };
     const forcedFloat = !dry && (p.mood === "resting" || (p.mood === "hydrated" && !p.caution));
     const inX = (x: number) => clamp(x, margin, w - margin);
     const go = (...steps: Step[]) => {
@@ -284,7 +284,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
             : cur.tag === "peek"
               ? { x: cur.to.x, y: surface + Math.sin(s.stepT * 4.5) * 3 }
               : cur.tag === "shore"
-                ? { x: cur.to.x, y: sitY(20) }
+                ? { x: cur.to.x, y: sitY(4) }
                 : cur.tag === "beachSit"
                   ? { x: clamp(cur.to.x, margin, w - margin), y: beachY }
                   : cur.tag === "bounce"
@@ -298,10 +298,10 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         L.x = lerp(s.from.x, cur.to.x, eu);
         if (cur.tag === "hopShore" || cur.tag === "hopDock") {
           // Smoothly climb up the slope from the waterline onto the sandbank or wooden deck
-          const yEnd = cur.tag === "hopDock" ? sitY(26) : sitY(20);
+          const yEnd = cur.tag === "hopDock" ? sitY(16) : sitY(4);
           L.y = lerp(s.from.y, yEnd, eu);
         } else {
-          const yTarget = cur.tag === "beachWalk" ? beachY : sitY(20);
+          const yTarget = cur.tag === "beachWalk" ? beachY : sitY(4);
           L.y += (yTarget - L.y) * Math.min(1, dt * 10);
         }
       } else if (cur.hop) {

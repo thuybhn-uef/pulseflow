@@ -118,15 +118,15 @@ export function Lagoon({
 
       <Seabed habitat={habitat} />
 
-      {/* cozy sand shore (left) + wooden jumping dock (right): appear smoothly once water reaches 20% */}
+      {/* cozy sand shore (left) + wooden jumping dock (right): extend deep to seabed so they never look cut off */}
       <div
         ref={refs.shore}
         className={`pointer-events-none absolute left-0 top-0 transition-opacity duration-500 will-change-transform ${deepEnough ? "opacity-100" : "opacity-0"}`}
         style={{ width: propW, transform: "translate3d(0,100%,0)" }}
       >
-        <svg className="absolute left-0 top-[-34px] h-[130px] w-full" viewBox={`0 0 ${propW} 130`} preserveAspectRatio="none" aria-hidden>
-          <path d={`${sandTop} V130 H0Z`} fill={th.sand[0]} />
-          <path d={`M0 30 Q${propW * 0.4} 24 ${propW * 0.75} 40 L${propW * 0.9} 130 H0Z`} fill={th.sand[1]} opacity="0.6" />
+        <svg className="absolute left-0 top-[-34px] h-[640px] w-full" viewBox={`0 0 ${propW} 640`} preserveAspectRatio="none" aria-hidden>
+          <path d={`${sandTop} V640 H0Z`} fill={th.sand[0]} />
+          <path d={`M0 30 Q${propW * 0.4} 24 ${propW * 0.75} 40 L${propW * 0.92} 640 H0Z`} fill={th.sand[1]} opacity="0.6" />
           <path d={sandTop} fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="2" />
           <circle cx={propW * 0.22} cy="19" r="2.4" fill="#F9A8B8" />
           <circle cx={propW * 0.4} cy="17" r="1.6" fill="#fff" opacity="0.8" />
@@ -137,9 +137,9 @@ export function Lagoon({
         className={`pointer-events-none absolute right-0 top-0 transition-opacity duration-500 will-change-transform ${deepEnough ? "opacity-100" : "opacity-0"}`}
         style={{ width: propW, transform: "translate3d(0,100%,0)" }}
       >
-        <svg className="absolute left-0 top-[-34px] h-[140px] w-full" viewBox={`0 0 ${propW} 140`} aria-hidden>
+        <svg className="absolute left-0 top-[-34px] h-[640px] w-full" viewBox={`0 0 ${propW} 640`} aria-hidden>
           {[0.12, 0.5, 0.88].map((f) => (
-            <rect key={f} x={propW * f - 4.5} y="10" width="9" height="130" rx="3" fill="#7A4E2D" />
+            <rect key={f} x={propW * f - 4.5} y="10" width="9" height="630" rx="3" fill="#7A4E2D" />
           ))}
           <rect x="0" y="8" width={propW} height="10" rx="2.5" fill="#C8915A" stroke="#7A4E2D" strokeWidth="1.2" />
           {Array.from({ length: Math.floor(propW / 20) }, (_, i) => (
