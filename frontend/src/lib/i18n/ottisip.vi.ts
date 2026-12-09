@@ -80,6 +80,8 @@ export const ottisipVi: OttiSipDict = {
     streak: (d) => `Chuỗi ${d} ngày`,
     goal: "Mục tiêu",
     sipWithOtti: "Uống cùng Otti",
+    minShort: (n) => `${n}p`,
+    litre: "L",
     holdHint: "Chạm để đổi · nhấn giữ để mở rộng",
     pacing: "Uống hơi nhanh: nghỉ chút nhé",
     over: "Hôm nay vậy là đủ rồi",

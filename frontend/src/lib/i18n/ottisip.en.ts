@@ -78,6 +78,8 @@ export const ottisipEn = {
     streak: (d: number) => `${d}-day streak`,
     goal: "Goal",
     sipWithOtti: "Sip with Otti",
+    minShort: (n: number) => `${n}m`,
+    litre: "L",
     holdHint: "Tap to cycle · press & hold to expand",
     pacing: "Drinking fast: pause a little",
     over: "That's plenty for today",
