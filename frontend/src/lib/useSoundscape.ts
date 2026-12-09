@@ -19,6 +19,7 @@ const SERVER: SoundState = { playing: false, volume: DEFAULT_VOLUME, mix: PRESET
 let state = SERVER;
 let hydrated = false;
 let engine: Soundscape | null = null;
+let toggleSeq = 0;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const subs = new Set<() => void>();
 
@@ -59,7 +60,11 @@ function hydrate() {
   // iOS interruptions (calls, Siri), Bluetooth switches, tab coming back: recover or flag "tap to resume".
   onAudioChange(() => {
     if (!state.playing) return;
-    if (contextState() === "running") return state.blocked && set({ blocked: false });
+    if (contextState() === "running") {
+      engine?.onResumed();
+      if (state.blocked) set({ blocked: false });
+      return;
+    }
     if (document.visibilityState !== "visible") return;
     ensureRunning().then((ok) => state.playing && state.blocked === ok && set({ blocked: !ok }));
   });
@@ -95,9 +100,15 @@ export const soundActions = {
   /** Call directly from a click/tap handler: the AudioContext resume must stay inside the gesture. */
   toggle(on = !state.playing) {
     if (!state.supported) return;
-    const ready = getEngine().setPlaying(on);
-    set({ playing: on, blocked: false });
+    const seq = ++toggleSeq;
+    const e = getEngine();
+    // Persisted 0% volume would make Play / preset clicks look broken (slider hidden on mobile Dream HUD).
+    const volume = on && state.volume === 0 ? DEFAULT_VOLUME : state.volume;
+    if (volume !== state.volume) e.setVolume(volume);
+    const ready = e.setPlaying(on);
+    set({ playing: on, blocked: false, ...(volume !== state.volume && { volume }) });
     ready.then((ok) => {
+      if (seq !== toggleSeq) return; // a newer toggle owns the state
       if (on && !ok && state.playing) {
         set({ blocked: true });
         armUnlock();

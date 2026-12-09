@@ -57,6 +57,7 @@ export function OttiHero({
         justDrankKey={justDrankKey}
         onExpand={onOpenDream}
         paired={c.pairedSpecies?.includes(c.species) ?? false}
+        soundEnabled={dash.settings.soundEnabled}
       />
 
       {/* 1-tap pours + any other drink, above the fold */}

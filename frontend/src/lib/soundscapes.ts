@@ -344,6 +344,8 @@ export class Soundscape {
       this.setVolume(this.volume);
       this.playGain.gain.linearRampToValueAtTime(1, now + 0.55);
       this.startSchedulers();
+      // A fresh/suspended context makes the first playChord() bail; play it as soon as audio runs.
+      ready.then((ok) => ok && this.onResumed()).catch(() => {});
       return ready;
     }
     this.stopSchedulers();
@@ -353,6 +355,11 @@ export class Soundscape {
       if (!this.playing) this.ctx?.suspend().catch(() => {});
     }, IDLE_SUSPEND_MS);
     return Promise.resolve(true);
+  }
+
+  /** Context just (re)started while playing (unlock, iOS interruption end): start the pad right away. */
+  onResumed() {
+    if (this.playing) this.playChord();
   }
 
   /** Output level after the master chain (what reaches the speakers). */

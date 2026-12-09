@@ -63,7 +63,7 @@ export function SoundscapeMixer() {
       </div>
 
       <label className="mt-4 flex items-center gap-3 rounded-xl bg-sand-2 px-3 py-2.5 text-xs font-semibold text-ink">
-        <span className="flex w-32 shrink-0 items-center gap-1.5">
+        <span className="flex w-28 shrink-0 items-center gap-1.5 sm:w-32">
           {s.volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />} {t.desk.masterVolume}
         </span>
         <input
@@ -73,7 +73,8 @@ export function SoundscapeMixer() {
           value={s.volume}
           onChange={(e) => s.setVolume(Number(e.target.value))}
           aria-label={t.desk.masterVolume}
-          className="w-full"
+          disabled={!s.supported}
+          className="min-w-0 flex-1 disabled:opacity-50"
         />
         <span className="w-9 text-right tabular-nums">{s.volume}%</span>
       </label>
@@ -81,7 +82,7 @@ export function SoundscapeMixer() {
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {CHANNELS.map((ch) => (
           <label key={ch} className="flex items-center gap-3 rounded-xl bg-sand px-3 py-2 text-xs text-ink-2">
-            <span className="w-32 shrink-0">
+            <span className="w-28 shrink-0 sm:w-32">
               {CH_ICON[ch]} {t.desk.channels[ch]}
             </span>
             <input
@@ -91,7 +92,8 @@ export function SoundscapeMixer() {
               value={Math.round(s.mix[ch] * 100)}
               onChange={(e) => s.setMix({ ...s.mix, [ch]: Number(e.target.value) / 100 })}
               aria-label={t.desk.volumeAria(t.desk.channels[ch])}
-              className="w-full"
+              disabled={!s.supported}
+              className="min-w-0 flex-1 disabled:opacity-50"
             />
             <span className="w-8 text-right tabular-nums text-muted">{Math.round(s.mix[ch] * 100)}</span>
           </label>
