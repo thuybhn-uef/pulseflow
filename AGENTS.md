@@ -1,6 +1,15 @@
-# AGENTS.md — Luật Phân Vai Team 3 AI (Antigravity + Claude Code + Codex) qua Orca
+# AGENTS.md — Luật Phân Vai Team 3 AI cho OttiSip (Antigravity + Claude Code + Codex) qua Orca
 
-Tệp này là quy tắc chung bắt buộc cho **mọi AI agent** làm việc trong dự án `earn money`.
+Tệp này là quy tắc chung bắt buộc cho **mọi AI agent** làm việc trong dự án **OttiSip** (`D:\earn money`, đổi tên từ PulseFlow) — ứng dụng theo dõi uống nước tối giản chuẩn **Brownie / Waterllama** & **Apple Live Activities HIG**, với linh vật dẫn đầu là bé rái cá biển **Otti** cùng 4 người bạn nước (**Loti**, **Mochi**, **Pino**, **Capi**).
+
+## 0. Kiến trúc 3 Bước (theo chuẩn video Jason Lee `ncQUil5c2Gw` & Apple HIG)
+- **Bước 1 (`frontend/` — Web App + Studio Apple HIG):**
+  - Thiết kế Logo **OttiSip** dễ nhận diện ngay (giọt nước + bé rái cá Otti cười tươi) & giao diện ứng dụng tối giản 100% tập trung vào **Uống nước + 5 Thú cưng bơi nghệ thuật 2D mượt mà + Sóng nước dâng thật**.
+  - Xây **Live Activity & Dynamic Island Studio** trên khung **iPhone 18** tại `/studio` (và liên kết từ `/app`) gồm **3 biến thể A / B / C** (Minimal, Compact, Expanded), **3 kiểu Lock Screen** (gồm Liquid Glass / Frosted) và **3 kiểu Square Widget** (gồm Sóng nước dâng), có nút giả lập `+Uống nước / +Cà phê / Đặt lại` để người dùng chọn mẫu ưng nhất trước khi build sang iPhone.
+- **Bước 2 (`mobile/` — App iPhone thật với Expo React Native + Swift WidgetKit/ActivityKit):**
+  - Dựng ứng dụng iOS thật bằng **React Native (Expo) + TypeScript** và **Swift (SwiftUI + ActivityKit + WidgetKit)** cho mẫu người dùng đã chọn ở Bước 1, nối thẳng về `backend/` hiện có, sẵn sàng chạy **EAS Development Build**.
+- **Bước 3 (`frontend/` — Animated Showcase Landing Page + Copywriting):**
+  - Trang giới thiệu `/` lấy trọn hoạt ảnh bơi, sóng nước, Dynamic Island, Lock Screen & Widget từ app, viết lại toàn bộ lời chào hướng lợi ích người dùng + đánh giá + FAQ mở mượt.
 
 ## 1. Phân vai & Quyền sở hữu thư mục (Strict Ownership)
 
@@ -8,9 +17,9 @@ Tệp này là quy tắc chung bắt buộc cho **mọi AI agent** làm việc t
 
 | Agent | Vai trò chính | Thư mục sở hữu | Không tự ý sửa |
 |---|---|---|---|
-| **Claude Code** (`claude`) | **Lập Kế hoạch kiến trúc & nghiệp vụ (Planner)**, Frontend/UI/3D & Kiểm tra nghiệp vụ chéo | `frontend/`, bản kế hoạch trong `docs/plans/` (khi được giao) | `backend/`, `prisma/`, `tests/backend/` |
-| **ChatGPT / Codex** (`codex`) | Backend, Logic, Database, Tests & Kiểm tra nghiệp vụ chéo | `backend/`, `src/server/`, `src/api/`, `prisma/`, `tests/` | `frontend/`, `src/styles/` |
-| **Antigravity** (`antigravity` / Coordinator) | Điều phối Orca, chốt `API_CONTRACT.md`, tích hợp, chạy build/QA & Kiểm tra nghiệp vụ chéo | `docs/`, `AGENTS.md`, `CLAUDE.md`, `.agents/`, file cấu hình gốc, nhánh tích hợp (`main`) | Không viết đè nhánh đang chạy của worker |
+| **Claude Code** (`claude`) | **Lập Kế hoạch kiến trúc & thẩm mỹ (Planner)**, Frontend/UI/Animation/Logo, Mobile UI & Swift WidgetKit, Kiểm tra nghiệp vụ chéo | `frontend/`, `mobile/`, bản kế hoạch trong `docs/plans/` (khi được giao) | `backend/`, `tests/` |
+| **ChatGPT / Codex** (`codex`) | Backend BFF, Logic Hydration/Safety, Database, Tests & Kiểm tra nghiệp vụ chéo | `backend/`, `tests/` | `frontend/`, `mobile/` |
+| **Antigravity** (`antigravity` / Coordinator) | Điều phối Orca, chốt `docs/plans/` & `API_CONTRACT.md`, tích hợp, chạy build/QA & Kiểm tra nghiệp vụ chéo | `docs/`, `AGENTS.md`, `CLAUDE.md`, `.agents/`, file cấu hình gốc, nhánh tích hợp (`main`) | Không viết đè nhánh đang chạy của worker |
 
 ## 2. Quy trình 3 Vòng Bắt buộc (Claude Lên Kế Hoạch → Code → Thay Phiên Ra Nghiệp Vụ Kiểm Tra)
 
