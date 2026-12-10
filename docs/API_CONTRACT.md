@@ -308,10 +308,10 @@ export interface ProgressionViewModel {
 ### 7.1. Danh mục Thú cưng (`CompanionSpecies`) & Hồ nước (`HabitatId`)
 - **5 Loài thú cưng (`CompanionSpecies`):**
   1. `sea_otter` — Otti Rái cá biển (`0 🐚`, mặc định đã mở)
-  2. `capybara` — Capi Chuột lang nước (`45 🐚`)
-  3. `axolotl` — Loti Kỳ nhông nước hồng (`60 🐚`)
-  4. `seal` — Mochi Hải cẩu tròn (`75 🐚`)
-  5. `penguin` — Pino Chim cánh cụt nhỏ (`90 🐚`)
+  2. `capybara` — Capi Chuột lang nước (`60 🐚`)
+  3. `axolotl` — Loti Kỳ nhông nước hồng (`75 🐚`)
+  4. `seal` — Mochi Hải cẩu tròn (`90 🐚`)
+  5. `penguin` — Pino Chim cánh cụt nhỏ (`110 🐚`)
 - **5 Chủ đề Hồ nước (`HabitatId`):**
   1. `sunlit_cove` — Vịnh nắng trong (`0 🐚`, mặc định đã mở)
   2. `onsen_bamboo` — Suối nước nóng Onsen (`50 🐚`)

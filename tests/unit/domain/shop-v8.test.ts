@@ -15,7 +15,7 @@ describe('V8 pure companion shop', () => {
     const view = OttiCompanion.view(state, 'optimal', 0, 250, [], new Date());
     expect(view).toMatchObject({ species: 'sea_otter', unlockedSpecies: ['sea_otter'], activeHabitat: 'sunlit_cove', unlockedHabitats: ['sunlit_cove'] });
     expect(view.speciesCatalog.map(item => [item.id, item.costShells])).toEqual([
-      ['sea_otter', 0], ['capybara', 45], ['axolotl', 60], ['seal', 75], ['penguin', 90],
+      ['sea_otter', 0], ['capybara', 60], ['axolotl', 75], ['seal', 90], ['penguin', 110],
     ]);
     expect(view.habitatCatalog.map(item => [item.id, item.costShells])).toEqual([
       ['sunlit_cove', 0], ['onsen_bamboo', 50], ['coral_reef', 65], ['koi_pond', 80], ['aurora_lagoon', 100],
@@ -61,7 +61,7 @@ describe('V8 pure companion shop', () => {
   });
 
   it('re-equips owned species and habitats even when no shells remain', () => {
-    let state = { ...OttiCompanion.initial(), shells: 95 };
+    let state = { ...OttiCompanion.initial(), shells: 110 };
     for (const [category, itemId] of [['species', 'capybara'], ['habitat', 'onsen_bamboo']] as const) {
       state = OttiCompanion.applyShopAction(state, { category, action: 'unlock', itemId });
     }

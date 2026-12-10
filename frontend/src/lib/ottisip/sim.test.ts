@@ -71,3 +71,35 @@ test("seedFromLive reads the snapshot and counts the trailing streak", () => {
   assert.equal(s.nextSipMin, 12);
   assert.equal(litres(1650), "1.7");
 });
+
+test("stairs climbs in monotonic eased steps that pause between pulls", async () => {
+  // @ts-expect-error -- Node's ESM loader needs the .ts extension.
+  const { stairs } = await import("./swim-math.ts");
+  assert.equal(stairs(0, 4), 0);
+  assert.equal(stairs(1, 4), 1);
+  assert.equal(stairs(0.5, 4), 0.5);
+  let prev = -1;
+  for (let i = 0; i <= 100; i++) {
+    const v = stairs(i / 100, 4);
+    assert.ok(v >= prev - 1e-9);
+    prev = v;
+  }
+  // near each step boundary the motion nearly stops (a pause), mid-step it moves fast
+  assert.ok(stairs(0.255, 4) - stairs(0.245, 4) < stairs(0.13, 4) - stairs(0.12, 4));
+});
+
+test("Otti's lines escalate with pace and rotate instead of repeating", async () => {
+  // @ts-expect-error -- Node's ESM loader needs the .ts extension.
+  const { ottiLine, tierOf } = await import("./ottiLines.ts");
+  const base = { pct: 50, effectiveMl: 1100, goalMl: 2200, lastHourMl: 0, status: "ok" as const };
+  assert.equal(tierOf({ ...base, lastHourMl: 500 }), "steady"); // 2 glasses in an hour is fine
+  assert.equal(tierOf({ ...base, lastHourMl: 1250, status: "pacing_fast" }), "fast");
+  assert.equal(tierOf({ ...base, lastHourMl: 1750, status: "pacing_fast" }), "fastHard");
+  assert.equal(tierOf({ ...base, status: "overhydration_high" }), "over"); // safety beats everything
+  assert.equal(tierOf({ ...base, pct: 10 }), "dry");
+  assert.equal(tierOf({ ...base, pct: 100 }), "goal");
+  const fast = { ...base, lastHourMl: 1250, status: "pacing_fast" as const };
+  const seen = new Set([0, 1, 2, 3, 4].map((s) => ottiLine(fast, "vi", s)));
+  assert.ok(seen.size >= 4, "several different sentences");
+  assert.match(ottiLine({ ...base, lastHourMl: 500 }, "vi", 0)!, /2 ly/);
+});

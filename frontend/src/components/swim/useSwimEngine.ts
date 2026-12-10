@@ -9,7 +9,7 @@
  * plus a slight U-turn dip; the sprite is never interpolated through a thin sliver.
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { arcControl, bezier, clamp, easeInOut, figure8, lerp, levelY, rng, springStep, wavePath, type Vec } from "@/lib/ottisip/swim-math";
+import { arcControl, bezier, clamp, easeInOut, figure8, lerp, levelY, rng, springStep, stairs, wavePath, type Vec } from "@/lib/ottisip/swim-math";
 import { useCalmMotion, useRafLoop } from "@/lib/ottisip/useRafLoop";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 import type { OttiDisplayMood } from "../companion/catalog";
@@ -200,9 +200,9 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         go(
           { tag: "toShore", to: edge, dur: clamp(Math.abs(L.x - edge.x) / 210, 0.7, 2.0), lift: 10 },
           // Climb & waddle smoothly up the sandy slope instead of catapulting through the air!
-          { tag: "hopShore", to: shoreSit, dur: 1.05, walk: true },
+          { tag: "hopShore", to: shoreSit, dur: 2.8, walk: true },
           { tag: "shore", to: shoreSit, dur: 2.6 + R() * 1.1, hold: true },
-          { tag: "walkShore", to: shoreWalkEnd, dur: 1.8, walk: true },
+          { tag: "walkShore", to: shoreWalkEnd, dur: 2.6, walk: true },
           { tag: "shore", to: shoreWalkEnd, dur: 1.6, hold: true },
           { tag: "slide", to: { x: inX(shoreWalkEnd.x + pw * 0.95), y: clamp(surface + ph * 0.55, top, floor) }, dur: 0.9, lift: 6 },
         );
@@ -212,7 +212,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         go(
           { tag: "toDock", to: edge, dur: clamp(Math.abs(L.x - edge.x) / 280, 0.6, 1.6), lift: 8 },
           // Climb steadily up onto the pier edge before bouncing and leaping off!
-          { tag: "hopDock", to: dockSit, dur: 0.85, walk: true },
+          { tag: "hopDock", to: dockSit, dur: 2.6, walk: true },
           { tag: "bounce", to: dockSit, dur: 0.75, hold: true },
           { tag: "leap", to: leapTo, dur: 0.95, lift: 66 * sc, hop: true, end: () => p.paired && (s.mateLeap = { from: { x: M.x, y: M.y }, to: { x: inX(leapTo.x + pw * 0.5), y: leapTo.y }, t: -0.25, lift: 56 * sc }) },
         );
@@ -294,10 +294,12 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         L.y += (q.y - L.y) * Math.min(1, dt * 8);
         if (cur.tag === "float" && forcedFloat && u >= 1) s.stepT = 0;
       } else if (cur.walk) {
-        const eu = easeInOut(u);
+        const climbing = cur.tag === "hopShore" || cur.tag === "hopDock";
+        // Climbing = 4 deliberate paw-over-paw steps (pause, pull up, pause…), not one smooth slide
+        const eu = climbing ? stairs(u, 4) : easeInOut(u);
         L.x = lerp(s.from.x, cur.to.x, eu);
-        if (cur.tag === "hopShore" || cur.tag === "hopDock") {
-          // Smoothly climb up the slope from the waterline onto the sandbank or wooden deck
+        if (climbing) {
+          // Crawl up the slope from the waterline onto the sandbank or wooden deck
           const yEnd = cur.tag === "hopDock" ? sitY(16) : sitY(4);
           L.y = lerp(s.from.y, yEnd, eu);
         } else {
@@ -385,10 +387,11 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     if (!wantFace && !(cur && (cur.tag === "loop" || cur.hold)) && Math.abs(L.vx) > 24) wantFace = Math.sign(L.vx);
     steer(L, wantFace);
     const tag = s.steps[0]?.tag;
-    const lPose: PetPose = tag === "float" ? "float" : tag && WALK.includes(tag) ? "walk" : tag && SIT.includes(tag) ? "shore" : dry ? "shore" : "swim";
+    const lPose: PetPose =
+      tag === "float" ? "float" : tag === "hopShore" || tag === "hopDock" ? "climb" : tag && WALK.includes(tag) ? "walk" : tag && SIT.includes(tag) ? "shore" : dry ? "shore" : "swim";
     if (tag !== "loop") {
       const lim = tag === "leap" || tag === "dive" || tag === "breach" ? 0.95 : 0.48;
-      const want = cur?.hold || lPose === "shore" || lPose === "walk" ? 0 : clamp(Math.atan2(L.vy, Math.abs(L.vx) + 32), -lim, lim);
+      const want = lPose === "climb" ? -0.24 : cur?.hold || lPose === "shore" || lPose === "walk" ? 0 : clamp(Math.atan2(L.vy, Math.abs(L.vx) + 32), -lim, lim);
       L.pitch = Math.atan2(Math.sin(L.pitch), Math.cos(L.pitch));
       L.pitch += (want - L.pitch) * Math.min(1, dt * 8);
     }

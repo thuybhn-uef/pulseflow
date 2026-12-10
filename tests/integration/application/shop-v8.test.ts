@@ -28,7 +28,7 @@ describe('V8 shop transactions and persistence', () => {
 
   it('keeps state unchanged after rejected purchases and isolates accounts', () => {
     const useCase = new ManageCompanionShop(repository, new SqliteUnitOfWork(db));
-    repository.save('member', { ...OttiCompanion.initial(), shells: 95 });
+    repository.save('member', { ...OttiCompanion.initial(), shells: 110 });
     useCase.execute('member', { category: 'species', action: 'unlock', itemId: 'capybara' });
     useCase.execute('member', { category: 'habitat', action: 'unlock', itemId: 'onsen_bamboo' });
     const before = repository.get('member');
@@ -43,7 +43,7 @@ describe('V8 shop transactions and persistence', () => {
     let disk = openDatabase(path);
     try {
       const companions = new SqliteCompanionRepository(disk);
-      companions.save('member', { ...OttiCompanion.initial(), shells: 95 });
+      companions.save('member', { ...OttiCompanion.initial(), shells: 110 });
       const shop = new ManageCompanionShop(companions, new SqliteUnitOfWork(disk));
       shop.execute('member', { category: 'species', action: 'unlock', itemId: 'capybara' });
       const expected = shop.execute('member', { category: 'habitat', action: 'unlock', itemId: 'onsen_bamboo' });

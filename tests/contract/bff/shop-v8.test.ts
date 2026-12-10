@@ -35,7 +35,8 @@ async function dashboard(headers: Record<string, string> = member) {
 }
 async function fund(headers: Record<string, string> = member) {
   for (let i = 0; i < 8; i++) await post('/eye-breaks/complete', {}, 201, headers);
-  expect((await dashboard(headers)).companion.shells).toBe(100);
+  for (let i = 0; i < 3; i++) await post('/intakes', { drinkType: 'water', volumeMl: 250 }, 201, headers); // +15: covers a 60-shell capybara + 50-shell habitat
+  expect((await dashboard(headers)).companion.shells).toBe(115);
 }
 function synchronized(data: any) {
   expect(Object.keys(data).sort()).toEqual(['companion', 'dashboard', 'liveActivity']);

@@ -3,9 +3,10 @@
 /** Home: the full-bleed living lagoon with today's water %, safety banner, check-in pill and the pour dock. */
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarCheck, Lock } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { DashboardViewModel } from "@/lib/types";
+import { GLASS_ML, ottiLine } from "@/lib/ottisip/ottiLines";
 import { FALLBACK_COMPANION, PAIR_INFO, speciesName, type OttiDisplayMood } from "../otti";
 import { HABITAT_THEME } from "../companion/Tank";
 import { Lagoon } from "../swim/Lagoon";
@@ -32,9 +33,15 @@ export function HomeLagoon({
   onPet: () => void;
   onCheckIn: () => void;
 }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, lang } = useLanguage();
   const h = t.os.home;
   const [picker, setPicker] = useState(false);
+  // Rotate Otti's line every ~15 s (and after every drink) so the bubble never repeats one sentence
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 15000);
+    return () => clearInterval(id);
+  }, []);
   const c = dash.companion ?? FALLBACK_COMPANION;
   const species = c.species ?? "sea_otter";
   const habitat = c.activeHabitat ?? "sunlit_cove";
@@ -43,7 +50,12 @@ export function HomeLagoon({
   const pct = Math.max(0, Math.round(hyd.percent));
   // Safety first: under caution there is no "hydrated" celebration mood, Otti just swims slow and low.
   const mood: OttiDisplayMood = caution ? "chill" : c.mood === "chill" && pct < 30 ? "thirsty" : c.mood;
-  const speech = caution ? h.slowDown : pct >= 100 ? h.goalReached : pct < 20 ? h.dryPrompt : mood === "thirsty" ? h.thirsty : null;
+  const safety = hydrationSafety(hyd);
+  const speech = ottiLine(
+    { pct, effectiveMl: hyd.effectiveHydrationMl, goalMl: hyd.goalMl, lastHourMl: safety.lastHourVolumeMl ?? 0, status: safety.status },
+    lang === "vi" ? "vi" : "en",
+    justDrankKey * 3 + tick,
+  );
   const name = speciesName(species);
   const paired = c.pairedSpecies?.includes(species) ?? false;
   const mate = c.pairCatalog?.find((x) => x.species === species)?.mateName ?? PAIR_INFO[species].mate;
@@ -84,7 +96,9 @@ export function HomeLagoon({
             {pct}%
           </motion.p>
           <p className={`mt-1 text-sm font-semibold tabular-nums ${dark ? "text-white/85" : "text-[#10343B]/80"}`}>{h.ofGoal(fmt(hyd.effectiveHydrationMl), fmt(hyd.goalMl))}</p>
-          <p className={`text-[11px] ${dark ? "text-white/70" : "text-[#10343B]/60"}`}>{h.effective}</p>
+          <p className={`text-[11px] ${dark ? "text-white/70" : "text-[#10343B]/60"}`}>
+            {h.effective} · {h.glasses((hyd.effectiveHydrationMl / GLASS_ML).toLocaleString(locale, { maximumFractionDigits: 1 }), GLASS_ML)}
+          </p>
           <SafetyNotice h={hyd} className="pointer-events-auto mt-3 max-w-sm text-left" />
         </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 /** One-shot lagoon effects drawn in the pets' SVG (px coordinates): splash burst, ripple ring, hearts, speech bubble. */
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 
 const drops = (n: number, boost: number) =>
   Array.from({ length: n }, (_, i) => {
@@ -73,17 +73,14 @@ export function Hearts({ x, y }: { x: number; y: number }) {
 
 /** Speech bubble anchored above the pet (the engine moves the parent <g>, which never flips). */
 export function SpeechBubble({ text }: { text: string | null }) {
-  return (
-    <AnimatePresence>
-      {text && (
-        <motion.g key={text} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} pointerEvents="none">
-          <foreignObject x="-90" y="-34" width="180" height="34" overflow="visible">
-            <div className="flex justify-center">
-              <span className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#1F2A33] shadow-sm ring-1 ring-black/5">{text}</span>
-            </div>
-          </foreignObject>
-        </motion.g>
-      )}
-    </AnimatePresence>
-  );
+  // No exit animation: a rotating line must replace the old one instantly, never stack behind it
+  return text ? (
+    <motion.g key={text} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} pointerEvents="none">
+      <foreignObject x="-90" y="-34" width="180" height="34" overflow="visible">
+        <div className="flex justify-center">
+          <span className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#1F2A33] shadow-sm ring-1 ring-black/5">{text}</span>
+        </div>
+      </foreignObject>
+    </motion.g>
+  ) : null;
 }

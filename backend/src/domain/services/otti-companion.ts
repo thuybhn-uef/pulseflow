@@ -4,10 +4,10 @@ import type { AccessoryId, CaffeineStatus, CompanionShopAction, CompanionSpecies
 
 export const SPECIES_CATALOG = Object.freeze([
   { id: 'sea_otter', label: 'Otti Sea Otter', costShells: 0 },
-  { id: 'capybara', label: 'Capi Capybara', costShells: 45 },
-  { id: 'axolotl', label: 'Loti Axolotl', costShells: 60 },
-  { id: 'seal', label: 'Mochi Seal', costShells: 75 },
-  { id: 'penguin', label: 'Pino Penguin', costShells: 90 },
+  { id: 'capybara', label: 'Capi Capybara', costShells: 60 },
+  { id: 'axolotl', label: 'Loti Axolotl', costShells: 75 },
+  { id: 'seal', label: 'Mochi Seal', costShells: 90 },
+  { id: 'penguin', label: 'Pino Penguin', costShells: 110 },
 ] as const);
 
 export const HABITAT_CATALOG = Object.freeze([

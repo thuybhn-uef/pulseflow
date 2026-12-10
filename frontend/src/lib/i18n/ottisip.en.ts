@@ -14,6 +14,7 @@ export const ottisipEn = {
   home: {
     ofGoal: (ml: string, goal: string) => `${ml} / ${goal} ml`,
     effective: "hydration today",
+    glasses: (n: string, ml: number) => `≈ ${n} glasses (1 glass = ${ml} ml)`,
     checkIn: "Check in",
     checkedIn: (day: number) => `Day ${day} ✓`,
     water: "Water",

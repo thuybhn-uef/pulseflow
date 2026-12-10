@@ -80,7 +80,8 @@ describe('V11 pair mate BFF contract', () => {
   });
 
   it('selects the paired species on adoption and subsequent equip or unlock with zero balance', async () => {
-    await fund(); // 100 shells: 45 for species + 55 for mate.
+    await fund(); // 100 shells + 3 drinks (15) = 115: 60 for species + 55 for mate.
+    for (let i = 0; i < 3; i++) await post('/intakes', { drinkType: 'water', volumeMl: 250 }, 201);
     await post('/companion/shop', { category: 'species', action: 'unlock', itemId: 'capybara' });
     const adopted = (await pair('unlock', 'capybara')).data;
     synchronized(adopted);

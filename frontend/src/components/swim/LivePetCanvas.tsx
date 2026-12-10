@@ -9,7 +9,7 @@
 import { useEffect, type RefObject } from "react";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 
-export type PetPose = "swim" | "float" | "shore" | "walk";
+export type PetPose = "swim" | "float" | "shore" | "walk" | "climb";
 export type PetEmote = "calm" | "happy" | "play" | "sleepy" | "love" | "curious" | "sad";
 export type PetDraw = {
   on: boolean; mate: boolean; x: number; y: number; face: number; sx: number; rot: number; pose: PetPose; emote: PetEmote;
@@ -81,6 +81,58 @@ const SWIM_RIG: { behind: RigPart[]; body: string; front: RigPart[] } = {
   body: "/pets/rig/otti-swim-body.webp",
   front: [{ src: "/pets/rig/otti-swim-paw-f.webp", px: 326 / 520, py: 232 / 337, deg: (ph) => Math.sin(ph + 0.35) * 23 }],
 };
+type Rig = typeof SWIM_RIG;
+const part = (sp: string, name: string, x: number, y: number, w: number, h: number, deg: RigPart["deg"]): RigPart => ({
+  src: `/pets/rig/${sp}-swim-${name}.webp`, px: x / w, py: y / h, deg,
+});
+const PI = Math.PI;
+/** Every friend gets Otti's articulated rig (cut from its own art) and its own stroke. */
+const SWIM_RIGS: Record<CompanionSpecies, Rig> = {
+  sea_otter: SWIM_RIG,
+  // front crawl: shoulders rotate the arms in big alternating strokes, back legs flutter-kick
+  capybara: {
+    behind: [
+      part("capybara", "leg-bf", 76, 318, 520, 417, (ph) => Math.sin(ph * 2 + PI / 2) * 16),
+      part("capybara", "leg-bn", 140, 335, 520, 417, (ph) => Math.sin(ph * 2 - PI / 2) * 16),
+      part("capybara", "arm-f", 412, 325, 520, 417, (ph) => -18 + Math.sin(ph + PI) * 42),
+      part("capybara", "arm-n", 362, 345, 520, 417, (ph) => -18 + Math.sin(ph) * 42),
+    ],
+    body: "/pets/rig/capybara-swim-body.webp",
+    front: [],
+  },
+  // newt walk-swim: diagonal leg pairs paddle while the long tail sweeps
+  axolotl: {
+    behind: [
+      part("axolotl", "tail", 235, 135, 520, 272, (ph) => Math.sin(ph - 0.6) * 19),
+      part("axolotl", "leg-bf", 178, 192, 520, 272, (ph) => Math.sin(ph * 1.4) * 24),
+      part("axolotl", "leg-bn", 240, 208, 520, 272, (ph) => Math.sin(ph * 1.4 + PI) * 24),
+      part("axolotl", "leg-ff", 395, 205, 520, 272, (ph) => Math.sin(ph * 1.4 + PI) * 24),
+      part("axolotl", "leg-fn", 325, 205, 520, 272, (ph) => Math.sin(ph * 1.4) * 24),
+    ],
+    body: "/pets/rig/axolotl-swim-body.webp",
+    front: [],
+  },
+  // seal: powerful hind-flipper sweeps, fore-flippers steer
+  seal: {
+    behind: [
+      part("seal", "tail", 125, 215, 520, 385, (ph) => Math.sin(ph) * 22),
+      part("seal", "flip-f", 415, 305, 520, 385, (ph) => Math.sin(ph + 0.8 + PI) * 14),
+      part("seal", "flip-n", 282, 300, 520, 385, (ph) => Math.sin(ph + 0.8) * 16),
+    ],
+    body: "/pets/rig/seal-swim-body.webp",
+    front: [],
+  },
+  // penguin "flies" underwater: both wings flap together, both feet kick
+  penguin: {
+    behind: [
+      part("penguin", "foot-a", 74, 338, 520, 432, (ph) => Math.sin(ph * 2) * 20),
+      part("penguin", "foot-b", 140, 388, 520, 432, (ph) => Math.sin(ph * 2 + PI) * 20),
+      part("penguin", "wing-f", 418, 238, 520, 432, (ph) => Math.sin(ph * 1.5 + 0.3) * 24),
+    ],
+    body: "/pets/rig/penguin-swim-body.webp",
+    front: [part("penguin", "wing-b", 228, 222, 520, 432, (ph) => Math.sin(ph * 1.5) * 26)],
+  },
+};
 const FLOAT_RIG: { behind: RigPart[]; body: string; front: RigPart[] } = {
   behind: [{ src: "/pets/rig/otti-float-tail.webp", px: 128 / 520, py: 255 / 321, deg: (_ph, t, m) => Math.sin(t * 3.8 + (m ? 1.5 : 0)) * 8 }],
   body: "/pets/rig/otti-float-body.webp",
@@ -90,7 +142,7 @@ const FLOAT_RIG: { behind: RigPart[]; body: string; front: RigPart[] } = {
   ],
 };
 
-function rigReady(rig: typeof SWIM_RIG): boolean {
+function rigReady(rig: Rig): boolean {
   const bImg = sprite(rig.body);
   if (!bImg?.complete || !bImg.naturalWidth) return false;
   for (const p of [...rig.behind, ...rig.front]) {
@@ -238,61 +290,124 @@ function drawOttiSwimExpression(b: CanvasRenderingContext2D, W: number, H: numbe
   b.restore();
 }
 
-/** Sad face painted over shore frame 0 (measured on the 340×399 frame): worried brows, droopy lids, frown, tear. */
-function drawOttiShoreSad(b: CanvasRenderingContext2D, W: number, H: number, t: number) {
-  const P = (x: number, y: number): [number, number] => [-W / 2 + (x / 340) * W, -H / 2 + (y / 399) * H];
-  const k = W / 340;
-  b.save();
-  b.lineCap = "round";
-  b.lineJoin = "round";
-  // Cover the painted smile with muzzle cream, then draw a frown
-  b.fillStyle = "rgb(244,225,193)";
-  b.beginPath();
-  b.ellipse(...P(212, 145), 36 * k, 10.5 * k, 0, 0, Math.PI * 2);
-  b.fill();
-  b.strokeStyle = "#4A2A18";
-  b.lineWidth = Math.max(1.4, 3.4 * k);
-  b.beginPath();
-  b.moveTo(...P(199, 152));
-  b.quadraticCurveTo(...P(212, 139), ...P(225, 152));
-  b.stroke();
-  // Droopy upper lids (outer corners sag) in face-fur brown
-  b.fillStyle = "rgb(188,132,92)";
-  for (const [cx, cy, r, outer] of [[160, 111, 18, -1], [250, 107, 16, 1]] as const) {
+/**
+ * Per-art face map (source px of the drawn frame). ONE shared painter below draws every expression from these,
+ * so any change to Otti's face applies to every species & mate — only the measured coordinates differ.
+ * eyes: [cx, cy, rx, ry, side(-1 left / 1 right), lid colour override?]; `closed` = art already has ^ ^ eyes.
+ */
+type FaceMap = {
+  w: number; h: number; ink: string; lid?: string; closed?: boolean;
+  eyes: Array<[number, number, number, number, -1 | 1, string?]>;
+  mouth?: { cx: number; cy: number; rx: number; ry: number; fill: string; fw: number };
+  brows: Array<[number, number, number, number]>;
+  tear: [number, number];
+};
+const FACES: Record<string, FaceMap> = {
+  shore: {
+    w: 340, h: 399, ink: "#4A2A18", lid: "rgb(188,132,92)",
+    eyes: [[160, 111, 18, 18, -1], [250, 107, 16, 16, 1]],
+    mouth: { cx: 212, cy: 145, rx: 36, ry: 10.5, fill: "rgb(244,225,193)", fw: 13 },
+    brows: [[144, 97, 172, 87], [238, 85, 264, 94]], tear: [146, 134],
+  },
+  capybara: {
+    w: 520, h: 417, ink: "#3E2415", closed: true,
+    eyes: [[370, 163, 22, 9, -1, "rgb(220,167,111)"], [458, 189, 8, 6, 1, "rgb(173,127,92)"]],
+    mouth: { cx: 442, cy: 246, rx: 32, ry: 10, fill: "rgb(203,154,105)", fw: 13 },
+    brows: [[350, 146, 378, 139], [449, 172, 466, 178]], tear: [352, 182],
+  },
+  axolotl: {
+    w: 520, h: 272, ink: "#5A2E35", lid: "rgb(251,224,217)",
+    eyes: [[360, 112, 13, 15, -1], [451, 109, 11, 13, 1]],
+    mouth: { cx: 409, cy: 145, rx: 42, ry: 17, fill: "rgb(252,230,223)", fw: 14 },
+    brows: [[344, 93, 370, 86], [443, 85, 465, 92]], tear: [352, 132],
+  },
+  seal: {
+    w: 520, h: 385, ink: "#3E2A20", lid: "rgb(252,245,227)",
+    eyes: [[396, 160, 17, 19, -1], [474, 152, 12, 15, 1]],
+    mouth: { cx: 443, cy: 195, rx: 29, ry: 8, fill: "rgb(241,233,215)", fw: 12 },
+    brows: [[378, 136, 404, 128], [466, 128, 488, 135]], tear: [384, 184],
+  },
+  penguin: {
+    w: 520, h: 432, ink: "#26303F", lid: "rgb(254,249,235)",
+    eyes: [[322, 165, 15, 18, -1], [416, 166, 11, 16, 1]],
+    brows: [[304, 142, 332, 134], [408, 136, 430, 143]], tear: [310, 190],
+  },
+};
+
+/** Shared sad face for any pet art: worried brows, droopy lids, frown (art smile softly covered), sliding tear. */
+function drawSadFace(b: CanvasRenderingContext2D, F: FaceMap, W: number, H: number, t: number) {
+  const P = (x: number, y: number): [number, number] => [-W / 2 + (x / F.w) * W, -H / 2 + (y / F.h) * H];
+  const k = W / F.w;
+  const curve = (a: [number, number], c: [number, number], z: [number, number]) => {
     b.beginPath();
-    b.moveTo(...P(cx - r - 2, cy - r - 4));
-    b.lineTo(...P(cx + r + 2, cy - r - 4));
-    b.lineTo(...P(cx + r + 2, cy - r * (outer > 0 ? 0.05 : 0.55)));
-    b.lineTo(...P(cx - r - 2, cy - r * (outer < 0 ? 0.05 : 0.55)));
-    b.closePath();
+    b.moveTo(...P(...a));
+    b.quadraticCurveTo(...P(...c), ...P(...z));
+    b.stroke();
+  };
+  b.save();
+  // 1) soft-edged patches that hide the painted smile / happy eyes
+  b.filter = `blur(${Math.max(0.5, 1.0 * k).toFixed(2)}px)`;
+  if (F.mouth) {
+    b.fillStyle = F.mouth.fill;
+    b.beginPath();
+    b.ellipse(...P(F.mouth.cx, F.mouth.cy), F.mouth.rx * k, F.mouth.ry * k, 0, 0, Math.PI * 2);
     b.fill();
   }
-  // Worried brows: inner ends lifted toward the nose
-  b.strokeStyle = "#5A3420";
-  b.lineWidth = Math.max(1.4, 3.2 * k);
+  for (const [cx, cy, rx, ry, o, lid] of F.eyes) {
+    b.fillStyle = lid ?? F.lid ?? "#000";
+    b.beginPath();
+    if (F.closed) {
+      b.ellipse(...P(cx, cy), (rx + 2) * k, (ry + 2) * k, 0, 0, Math.PI * 2);
+    } else {
+      // droopy upper lid: outer corner sags lower than the inner one
+      const yi = cy - ry * 0.55;
+      const yo = cy - ry * 0.05;
+      b.moveTo(...P(cx - rx - 2, cy - ry - 4));
+      b.lineTo(...P(cx + rx + 2, cy - ry - 4));
+      b.lineTo(...P(cx + rx + 2, o > 0 ? yo : yi));
+      b.lineTo(...P(cx - rx - 2, o < 0 ? yo : yi));
+      b.closePath();
+    }
+    b.fill();
+  }
+  b.filter = "none";
+  // 2) crisp ink: frown, sad closed eyes, worried brows (inner ends raised)
+  b.strokeStyle = F.ink;
+  b.lineCap = "round";
+  b.lineWidth = Math.max(1.3, 3.4 * k);
+  if (F.mouth) {
+    const m = F.mouth;
+    const y = m.cy + m.ry * 0.55;
+    curve([m.cx - m.fw, y], [m.cx, m.cy - m.ry * 0.75], [m.cx + m.fw, y]);
+  }
+  if (F.closed) for (const [cx, cy, rx, ry, o] of F.eyes) curve([cx - o * rx, cy - ry * 0.4], [cx + o * rx * 0.2, cy - ry * 0.9], [cx + o * rx, cy + ry * 0.6]);
+  b.lineWidth = Math.max(1.2, 3.2 * k);
   b.beginPath();
-  b.moveTo(...P(144, 97));
-  b.lineTo(...P(172, 87));
-  b.moveTo(...P(238, 85));
-  b.lineTo(...P(264, 94));
+  for (const [x1, y1, x2, y2] of F.brows) {
+    b.moveTo(...P(x1, y1));
+    b.lineTo(...P(x2, y2));
+  }
   b.stroke();
-  // Slowly sliding tear under the left eye
+  // 3) slowly sliding tear
   const u = (t % 2.6) / 2.6;
-  const [tx, ty] = P(146, 128 + u * 22);
+  const [tx, ty] = P(F.tear[0], F.tear[1] - 6 + u * F.h * 0.055);
+  const r = Math.max(1.6, 5 * k);
   b.globalAlpha = Math.min(1, u * 5) * (1 - u * 0.6);
   b.fillStyle = "#7CC8F0";
   b.beginPath();
-  b.moveTo(tx, ty - 7 * k);
-  b.quadraticCurveTo(tx + 5 * k, ty + 1 * k, tx, ty + 4 * k);
-  b.quadraticCurveTo(tx - 5 * k, ty + 1 * k, tx, ty - 7 * k);
+  b.moveTo(tx, ty - r * 1.4);
+  b.quadraticCurveTo(tx + r, ty + r * 0.2, tx, ty + r * 0.8);
+  b.quadraticCurveTo(tx - r, ty + r * 0.2, tx, ty - r * 1.4);
   b.fill();
   b.restore();
 }
 
 function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: number, dt: number) {
   const float = d.pose === "float";
-  const land = d.pose === "shore" || d.pose === "walk";
+  const land = d.pose === "shore" || d.pose === "walk" || d.pose === "climb";
   const shoreArt = isShoreArt(f.species, d.pose);
+  // Four-legged crawl (climbing out, or a non-otter walking the sand): limbs step, body barely bobs
+  const crawl = d.pose === "climb" || (d.pose === "walk" && !shoreArt);
   const floatArt = isFloatArt(f.species, d.pose);
   const img = sprite(srcOf(f.species, d.pose));
   if (!img?.complete || !img.naturalWidth) return;
@@ -361,7 +476,8 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   b.translate(0, (-H * (breath - 1)) / 2);
   b.scale(surge, breath);
   const ih = img.naturalHeight;
-  const useRig = f.species === "sea_otter" && !land ? (float ? (rigReady(FLOAT_RIG) ? FLOAT_RIG : null) : rigReady(SWIM_RIG) ? SWIM_RIG : null) : null;
+  const wantRig = land && !crawl ? null : float ? (f.species === "sea_otter" ? FLOAT_RIG : null) : SWIM_RIGS[f.species];
+  const useRig = wantRig && rigReady(wantRig) ? wantRig : null;
   if (useRig) {
     // True 60 FPS articulated bone rig: back limbs → crisp solid body → front limbs!
     const bodyImg = sprite(useRig.body)!;
@@ -392,9 +508,10 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   // Live facial expression overlay on swimming Otti
   if (f.species === "sea_otter" && d.pose === "swim") {
     drawOttiSwimExpression(b, W, H, f.t, d.emote, d.mate);
-  } else if (shoreArt && d.emote === "sad") {
-    drawOttiShoreSad(b, W, H, f.t + (d.mate ? 1.3 : 0));
   }
+  // Sad face on the dry beach: every species & mate shares one painter (Otti uses its upright shore frame)
+  const face = d.emote === "sad" && !floatArt ? FACES[shoreArt ? "shore" : f.species] : undefined;
+  if (face && (shoreArt || f.species !== "sea_otter")) drawSadFace(b, face, W, H, f.t + (d.mate ? 1.3 : 0));
   b.restore();
 
   const [hx, hy] = HEAD[shoreArt ? "shore" : floatArt ? "float" : f.species] ?? HEAD.sea_otter;
@@ -427,9 +544,15 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   }
 
   // Place & orient smoothly
-  const walkStep = d.pose === "walk" ? Math.sin(f.t * 8.6 + (d.mate ? 1.6 : 0)) : 0;
-  const bobY = d.pose === "walk" ? -Math.abs(walkStep) * (shoreArt ? 4.8 : 6) * sc : float ? Math.sin(f.t * 2.2 + (d.mate ? 1 : 0)) * 2.5 : 0;
-  const landTilt = d.pose === "walk" ? walkStep * (shoreArt ? 0.065 : 0.08) : waving ? Math.sin(f.t * 9.0) * 0.05 : 0;
+  const walkStep = d.pose === "walk" && shoreArt ? Math.sin(f.t * 8.6 + (d.mate ? 1.6 : 0)) : 0;
+  const bobY = crawl
+    ? -Math.abs(Math.sin(d.phase)) * 1.4 * sc
+    : walkStep
+      ? -Math.abs(walkStep) * 4.8 * sc
+      : float
+        ? Math.sin(f.t * 2.2 + (d.mate ? 1 : 0)) * 2.5
+        : 0;
+  const landTilt = crawl ? Math.sin(d.phase) * 0.03 : walkStep ? walkStep * 0.065 : waving ? Math.sin(f.t * 9.0) * 0.05 : 0;
   const floatTilt = float ? Math.sin(f.t * 2.0 + (d.mate ? 1.3 : 0)) * 0.075 - (floatArt ? 0 : 0.14 * d.face) : 0;
   ctx.save();
   ctx.translate(d.x, d.y + bobY);
@@ -557,7 +680,7 @@ export function LivePetCanvas({ canvasRef }: { canvasRef: RefObject<HTMLCanvasEl
     (Object.keys(PROFILE) as CompanionSpecies[]).forEach((sp) => sprite(srcOf(sp, "swim")));
     sprite(srcOf("sea_otter", "float"));
     sprite(srcOf("sea_otter", "shore"));
-    for (const rig of [SWIM_RIG, FLOAT_RIG]) {
+    for (const rig of [...Object.values(SWIM_RIGS), FLOAT_RIG]) {
       sprite(rig.body);
       for (const p of [...rig.behind, ...rig.front]) sprite(p.src);
     }

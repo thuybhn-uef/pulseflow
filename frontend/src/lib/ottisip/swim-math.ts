@@ -4,6 +4,12 @@ export type Vec = { x: number; y: number };
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 export const easeInOut = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+/** Step-wise progress 0→1 in `n` eased pulls (pause, pull, pause…): a deliberate crawl instead of a slide. */
+export const stairs = (u: number, n: number) => {
+  const k = clamp(u, 0, 1) * n;
+  const i = Math.min(n - 1, Math.floor(k));
+  return (i + easeInOut(k - i)) / n;
+};
 
 /** Lissajous figure-8 around (cx, cy): x = A·sin t, y = B·sin 2t. */
 export function figure8(t: number, cx: number, cy: number, A: number, B: number): Vec {

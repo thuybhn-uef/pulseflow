@@ -16,6 +16,7 @@ export const ottisipVi: OttiSipDict = {
   home: {
     ofGoal: (ml, goal) => `${ml} / ${goal} ml`,
     effective: "nước đã bù hôm nay",
+    glasses: (n, ml) => `≈ ${n} ly (1 ly = ${ml} ml)`,
     checkIn: "Điểm danh",
     checkedIn: (day) => `Ngày ${day} ✓`,
     water: "Nước lọc",
