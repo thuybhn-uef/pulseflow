@@ -10,7 +10,7 @@ import { useEffect, type RefObject } from "react";
 import type { AccessoryId, CompanionSpecies } from "@/lib/types";
 
 export type PetPose = "swim" | "float" | "shore" | "walk";
-export type PetEmote = "calm" | "happy" | "play" | "sleepy" | "love" | "curious";
+export type PetEmote = "calm" | "happy" | "play" | "sleepy" | "love" | "curious" | "sad";
 export type PetDraw = {
   on: boolean; mate: boolean; x: number; y: number; face: number; sx: number; rot: number; pose: PetPose; emote: PetEmote;
   scale: number; speed: number; under: boolean; wake: boolean; swirl: boolean; phase: number;
@@ -238,6 +238,57 @@ function drawOttiSwimExpression(b: CanvasRenderingContext2D, W: number, H: numbe
   b.restore();
 }
 
+/** Sad face painted over shore frame 0 (measured on the 340×399 frame): worried brows, droopy lids, frown, tear. */
+function drawOttiShoreSad(b: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const P = (x: number, y: number): [number, number] => [-W / 2 + (x / 340) * W, -H / 2 + (y / 399) * H];
+  const k = W / 340;
+  b.save();
+  b.lineCap = "round";
+  b.lineJoin = "round";
+  // Cover the painted smile with muzzle cream, then draw a frown
+  b.fillStyle = "rgb(244,225,193)";
+  b.beginPath();
+  b.ellipse(...P(212, 145), 36 * k, 10.5 * k, 0, 0, Math.PI * 2);
+  b.fill();
+  b.strokeStyle = "#4A2A18";
+  b.lineWidth = Math.max(1.4, 3.4 * k);
+  b.beginPath();
+  b.moveTo(...P(199, 152));
+  b.quadraticCurveTo(...P(212, 139), ...P(225, 152));
+  b.stroke();
+  // Droopy upper lids (outer corners sag) in face-fur brown
+  b.fillStyle = "rgb(188,132,92)";
+  for (const [cx, cy, r, outer] of [[160, 111, 18, -1], [250, 107, 16, 1]] as const) {
+    b.beginPath();
+    b.moveTo(...P(cx - r - 2, cy - r - 4));
+    b.lineTo(...P(cx + r + 2, cy - r - 4));
+    b.lineTo(...P(cx + r + 2, cy - r * (outer > 0 ? 0.05 : 0.55)));
+    b.lineTo(...P(cx - r - 2, cy - r * (outer < 0 ? 0.05 : 0.55)));
+    b.closePath();
+    b.fill();
+  }
+  // Worried brows: inner ends lifted toward the nose
+  b.strokeStyle = "#5A3420";
+  b.lineWidth = Math.max(1.4, 3.2 * k);
+  b.beginPath();
+  b.moveTo(...P(144, 97));
+  b.lineTo(...P(172, 87));
+  b.moveTo(...P(238, 85));
+  b.lineTo(...P(264, 94));
+  b.stroke();
+  // Slowly sliding tear under the left eye
+  const u = (t % 2.6) / 2.6;
+  const [tx, ty] = P(146, 128 + u * 22);
+  b.globalAlpha = Math.min(1, u * 5) * (1 - u * 0.6);
+  b.fillStyle = "#7CC8F0";
+  b.beginPath();
+  b.moveTo(tx, ty - 7 * k);
+  b.quadraticCurveTo(tx + 5 * k, ty + 1 * k, tx, ty + 4 * k);
+  b.quadraticCurveTo(tx - 5 * k, ty + 1 * k, tx, ty - 7 * k);
+  b.fill();
+  b.restore();
+}
+
 function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: number, dt: number) {
   const float = d.pose === "float";
   const land = d.pose === "shore" || d.pose === "walk";
@@ -261,7 +312,9 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   if (shoreArt) {
     srcFrameW = img.naturalWidth / 4;
     let idx = 0;
-    if (d.pose === "walk") {
+    if (d.emote === "sad") {
+      idx = 0; // sits still, no waving — the sad overlay is measured on frame 0
+    } else if (d.pose === "walk") {
       idx = Math.floor(f.t * 4.4 + (d.mate ? 1 : 0)) % 2 === 0 ? 2 : 3;
     } else {
       const cyc = (f.t + (d.mate ? 1.8 : 0)) % 3.8;
@@ -339,6 +392,8 @@ function drawPet(ctx: CanvasRenderingContext2D, d: PetDraw, f: PetFrame, dpr: nu
   // Live facial expression overlay on swimming Otti
   if (f.species === "sea_otter" && d.pose === "swim") {
     drawOttiSwimExpression(b, W, H, f.t, d.emote, d.mate);
+  } else if (shoreArt && d.emote === "sad") {
+    drawOttiShoreSad(b, W, H, f.t + (d.mate ? 1.3 : 0));
   }
   b.restore();
 

@@ -325,13 +325,8 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
         if (cur.tag === "loop") L.pitch = 0;
       }
     } else if (dry) {
-      // Dry-beach loop: sit & wave hello, then waddle happily left ↔ right across the golden sand!
-      const tx = inX(w * (0.18 + R() * 0.64));
-      const farEnough = Math.abs(tx - L.x) > 65 ? tx : inX(L.x + (L.x > w * 0.5 ? -1 : 1) * Math.min(w * 0.32, 160));
-      go(
-        { tag: "beachSit", to: { x: inX(L.x), y: beachY }, dur: 3.4 + R() * 1.8, hold: true },
-        { tag: "beachWalk", to: { x: farEnough, y: beachY }, dur: clamp(Math.abs(farEnough - L.x) / 62, 1.4, 3.8), walk: true },
-      );
+      // Dry beach = no water yet: Otti just sits there sadly until the first sip.
+      go({ tag: "beachSit", to: { x: inX(L.x), y: beachY }, dur: 4, hold: true });
     } else {
       // cruise: smooth figure-8 with responsive spring pursuit so Otti arcs fluidly through the water
       const tempo = p.caution ? 0.6 : p.mood === "thirsty" ? 0.78 : p.mood === "zoomies" ? 1.45 : p.mood === "overcaffeinated" ? 1.25 : 1.08;
@@ -408,6 +403,8 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
     const lEmote: PetEmote =
       L.hopT < 0.9 || tag === "gulp" || tag === "loop"
         ? "love"
+        : dry
+          ? "sad"
         : tag === "float" || tag === "leap" || tag === "breach" || tag === "walkShore" || tag === "beachWalk"
           ? "happy"
           : tag === "peek" || tag === "bounce"
@@ -459,7 +456,7 @@ export function useSwimEngine(boxRef: RefObject<HTMLDivElement | null>, input: E
       M.pitch += (mWant - M.pitch) * Math.min(1, dt * 5);
       if (!dry && (s.mPrevY - surface) * (M.y - surface) < 0 && M.vy > 120) doSplash(M.x, surface, !!ml);
       s.mPrevY = M.y;
-      fill(mDraw, M, mPose, lEmote === "love" ? "happy" : "calm", sc, !dry && M.y > surface + 4, !dry && (!!ml || (!!tag && FAST.includes(tag))), false);
+      fill(mDraw, M, mPose, lEmote === "love" ? "happy" : lEmote === "sad" ? "sad" : "calm", sc, !dry && M.y > surface + 4, !dry && (!!ml || (!!tag && FAST.includes(tag))), false);
     }
 
     const f = frame.current;
