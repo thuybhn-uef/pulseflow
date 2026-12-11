@@ -11,6 +11,8 @@ interface OttiContextValue {
   busy: boolean;
   offline: boolean;
   liveActivityOn: boolean;
+  /** True once a dashboard has come from the server (until then `dash` is the offline placeholder). */
+  synced: boolean;
   /** Epoch ms of the last drink logged from this device (null until the first pour). */
   lastPourAt: number | null;
   setLiveActivityOn: (on: boolean) => void;
@@ -29,6 +31,7 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
   const [offline, setOffline] = useState(false);
   const [liveActivityOn, setLiveActivityOnState] = useState(true);
   const [lastPourAt, setLastPourAt] = useState<number | null>(null);
+  const [synced, setSynced] = useState(false);
 
   const pushActivity = useCallback((next: MobileDashboard, on: boolean) => {
     void syncLiveActivity(next, on);
@@ -39,6 +42,7 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
       const next = await mobileApi.getDashboard();
       setDash(next);
       setOffline(false);
+      setSynced(true);
       pushActivity(next, liveActivityOn);
     } catch {
       setOffline(true);
@@ -118,11 +122,14 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
     async (species: CompanionSpecies) => {
       setBusy(true);
       try {
-        const res = await mobileApi.selectSpecies(species);
+        const unlocked = dash.companion.unlockedSpecies.includes(species);
+        const res = await mobileApi.selectSpecies(species, unlocked);
         setDash(res.dashboard);
         pushActivity(res.dashboard, liveActivityOn);
       } catch {
         setDash((cur) => {
+          // Offline/guest: only switch to a pet you already own; buying needs the server.
+          if (!cur.companion.unlockedSpecies.includes(species)) return cur;
           const next = { ...cur, companion: { ...cur.companion, species } };
           pushActivity(next, liveActivityOn);
           return next;
@@ -131,11 +138,11 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
         setBusy(false);
       }
     },
-    [liveActivityOn, pushActivity],
+    [dash.companion.unlockedSpecies, liveActivityOn, pushActivity],
   );
 
   return (
-    <Ctx.Provider value={{ dash, busy, offline, liveActivityOn, lastPourAt, setLiveActivityOn, refresh, pour, undo, checkIn, chooseSpecies }}>
+    <Ctx.Provider value={{ dash, busy, offline, synced, liveActivityOn, lastPourAt, setLiveActivityOn, refresh, pour, undo, checkIn, chooseSpecies }}>
       {children}
     </Ctx.Provider>
   );

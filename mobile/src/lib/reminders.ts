@@ -16,6 +16,8 @@ export const RECENT_DRINK_MIN = 45;
 export const AFTER_WAKE_MIN = 30;
 export const BEFORE_BED_MIN = 60;
 export const PACING_PAUSE_MIN = 60;
+export const DEFAULT_WAKE = "07:30";
+export const DEFAULT_SLEEP = "23:00";
 
 export interface ReminderInput {
   now: Date;
@@ -65,7 +67,25 @@ function currentDayStart(input: ReminderInput): Date {
   return input.now.getTime() < prev.end.getTime() + BEFORE_BED_MIN * MIN ? yesterday : today;
 }
 
-export function planReminders(input: ReminderInput): Date[] {
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Untrusted input → safe input: bad "HH:mm" (or wake == bed, a 24 h window) falls back to the
+ * contract defaults; an unparseable last drink is ignored; a future one (clock skew) counts as now.
+ */
+function sanitize(input: ReminderInput): ReminderInput {
+  const validTimes = HHMM.test(input.wakeTime) && HHMM.test(input.sleepTime) && input.wakeTime !== input.sleepTime;
+  const last = input.lastDrinkAt?.getTime();
+  return {
+    ...input,
+    wakeTime: validTimes ? input.wakeTime : DEFAULT_WAKE,
+    sleepTime: validTimes ? input.sleepTime : DEFAULT_SLEEP,
+    lastDrinkAt: last === undefined || Number.isNaN(last) ? null : new Date(Math.min(last, input.now.getTime())),
+  };
+}
+
+export function planReminders(raw: ReminderInput): Date[] {
+  const input = sanitize(raw);
   const now = input.now.getTime();
   const day = currentDayStart(input);
   const win = awakeWindow(day, input.wakeTime, input.sleepTime);
@@ -147,15 +167,21 @@ export function reminderLine(locale: "vi" | "en", at: Date, slotOfDay: number, p
   return { title: `${pet.name} ${emoji}`.trim(), body };
 }
 
-/** Attach copy to planned times; slot 0 of a day is "morning" only if it's the day's very first awake slot. */
+/**
+ * Attach copy to planned times. Reminders are grouped by awake window (a gap longer than the
+ * interval = a night), not by calendar date, so a past-midnight bedtime doesn't restart the rotation.
+ */
 export function withCopy(times: Date[], locale: "vi" | "en", wakeTime: string, pet: ReminderPet): Array<{ at: Date; title: string; body: string }> {
-  let prevDay = "";
+  let groupStart: Date | null = null;
+  let prev = -Infinity;
   let slot = 0;
   return times.map((at) => {
-    const dayKey = at.toDateString();
-    slot = dayKey === prevDay ? slot + 1 : 0;
-    prevDay = dayKey;
-    const firstOfDay = at.getTime() === atTime(at, wakeTime).getTime() + AFTER_WAKE_MIN * MIN;
-    return { at, ...reminderLine(locale, at, firstOfDay ? 0 : slot + 1, pet) };
+    if (at.getTime() - prev > REMINDER_INTERVAL_MIN * MIN) {
+      groupStart = at;
+      slot = 0;
+    } else slot += 1;
+    prev = at.getTime();
+    const morning = slot === 0 && at.getTime() === atTime(at, wakeTime).getTime() + AFTER_WAKE_MIN * MIN;
+    return { at, ...reminderLine(locale, groupStart ?? at, morning ? 0 : slot + 1, pet) };
   });
 }

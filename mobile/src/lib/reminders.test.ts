@@ -1,7 +1,6 @@
 // Run: node --test src/lib/reminders.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-// @ts-expect-error -- Node ESM test runner requires explicit .ts extension
 import { planReminders, withCopy, type ReminderInput } from "./reminders.ts";
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m);

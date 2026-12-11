@@ -19,12 +19,13 @@ export const DRINK_FACTORS: Record<DrinkType, { factor: number; defaultMl: numbe
   cold_brew: { factor: 0.85, defaultMl: 250, caffeineMg: 165, labelVi: "Cold brew" },
 };
 
+/** Order, mates and prices follow backend SPECIES_CATALOG / PAIR_CATALOG (docs/API_CONTRACT.md §8.1). */
 export const PET_CATALOG: Array<{ species: CompanionSpecies; name: string; titleVi: string; mate: string; cost: number }> = [
   { species: "sea_otter", name: "Otti", titleVi: "Rái cá biển", mate: "Mây", cost: 0 },
-  { species: "axolotl", name: "Loti", titleVi: "Kỳ nhông hồng", mate: "Mít", cost: 120 },
-  { species: "seal", name: "Mochi", titleVi: "Hải cẩu tròn", mate: "Bông", cost: 200 },
-  { species: "penguin", name: "Pino", titleVi: "Chim cánh cụt", mate: "Kem", cost: 280 },
-  { species: "capybara", name: "Capi", titleVi: "Chuột lang nước", mate: "Bi", cost: 360 },
+  { species: "capybara", name: "Capi", titleVi: "Chuột lang nước", mate: "Mít", cost: 60 },
+  { species: "axolotl", name: "Loti", titleVi: "Kỳ nhông hồng", mate: "Bông", cost: 75 },
+  { species: "seal", name: "Mochi", titleVi: "Hải cẩu tròn", mate: "Kem", cost: 90 },
+  { species: "penguin", name: "Pino", titleVi: "Chim cánh cụt", mate: "Bi", cost: 110 },
 ];
 
 export const DRY_BEACH_THRESHOLD_PCT = 20;

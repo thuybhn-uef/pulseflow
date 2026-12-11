@@ -1,7 +1,6 @@
 // Run: node --test src/lib/hydration.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-// @ts-expect-error -- Node ESM test runner requires explicit .ts extension
 import { effectiveHydration, evaluateSafety, isDryBeachMode, waterFillFraction } from "./hydration.ts";
 
 test("effective hydration weights drinks according to API contract", () => {

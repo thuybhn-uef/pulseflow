@@ -11,7 +11,8 @@ export default function HomeScreen() {
   const { dash, busy, pour, checkIn } = useOtti();
   const reminders = useReminders();
   const pet = petDisplayName(dash.companion.species);
-  const showBanner = reminders.prefs.enabled && reminders.perm !== "granted" && !reminders.prefs.bannerDismissed;
+  // Only when the OS actually blocks us (not "undetermined", e.g. after a reinstall that kept prefs).
+  const showBanner = reminders.prefs.enabled && reminders.perm === "denied" && !reminders.prefs.bannerDismissed;
   const h = dash.hydration;
   const safety = h.safetyStatus ?? evaluateSafety(h.rawVolumeMl, h.lastHourMl ?? 0, h.goalMl);
 

@@ -2,7 +2,8 @@
  * Home-screen icon follows the chosen pet. Otti keeps the default droplet icon; the other four have
  * alternates declared in app.json (@mozzius/expo-dynamic-app-icon).
  * - iOS: switches right after the pet changes; iOS always shows its own "icon changed" alert (can't be hidden).
- * - Android: switching an icon restarts the app, so it's deferred until the user leaves the app.
+ * - Android: switching an icon restarts the app, so it's requested when the user leaves the app; the
+ *   library applies it on the following exit (known ceiling of @mozzius/expo-dynamic-app-icon 1.8).
  */
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
@@ -33,19 +34,17 @@ function applyIcon(species: CompanionSpecies): void {
 }
 
 export function AppIconSync(): null {
-  const species = useOtti().dash.companion.species;
-  const first = useRef(true);
+  const { dash, synced } = useOtti();
+  const species = dash.companion.species;
   const pending = useRef<CompanionSpecies | null>(null);
 
   useEffect(() => {
-    // Skip the offline placeholder on launch; only react to real changes (server load or user choice).
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    // Never act on the offline placeholder; after the first server load the icon always matches
+    // the server's pet (getAppIcon() makes a no-op of an unchanged icon, so no extra iOS alert).
+    if (!synced) return;
     if (Platform.OS === "ios") applyIcon(species);
     else if (Platform.OS === "android") pending.current = species;
-  }, [species]);
+  }, [species, synced]);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;

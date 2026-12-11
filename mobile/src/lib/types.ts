@@ -1,7 +1,7 @@
 /** Shared API & Live Activity types matching docs/API_CONTRACT.md. */
 
 export type CompanionSpecies = "sea_otter" | "axolotl" | "seal" | "penguin" | "capybara";
-export type HabitatId = "sunlit_cove" | "kelp_forest" | "coral_reef" | "koi_pond" | "aurora_lagoon";
+export type HabitatId = "sunlit_cove" | "onsen_bamboo" | "coral_reef" | "koi_pond" | "aurora_lagoon";
 export type DrinkType = "water" | "electrolyte" | "coconut_water" | "herbal_tea" | "iced_tea_vn" | "green_tea" | "matcha" | "milk_tea" | "ca_phe_sua_da" | "bac_xiu" | "espresso" | "cold_brew";
 export type SafetyStatus = "ok" | "pacing_fast" | "overhydration_caution" | "overhydration_high";
 
@@ -71,4 +71,30 @@ export interface ApiEnvelope<T> {
   ok: boolean;
   data: T | null;
   error: { code: string; message: string } | null;
+}
+
+/**
+ * The subset of the BFF `GET /bff/v1/dashboard` payload the phone reads
+ * (backend/src/bff/schemas/responses.ts `dashboardSchema`). `toMobileDashboard` maps it to `MobileDashboard`.
+ */
+export interface BackendDashboard {
+  hydration: {
+    rawVolumeMl: number;
+    effectiveHydrationMl: number;
+    goalMl: number;
+    percent: number;
+    safety: { lastHourVolumeMl: number; status: SafetyStatus };
+  };
+  caffeine: { totalLoggedMg: number; activeCaffeineMg: number; limitMg: number; projectedAtBedtimeMg: number };
+  weeklyStreak: Array<{ dayLabel: "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun"; hydrationPct: number; isToday: boolean }>;
+  recentIntakes: Array<Omit<IntakeRecord, "consumedAt"> & { loggedAt: string }>;
+  settings: { wakeTime: string; sleepTime: string };
+  companion: {
+    species: CompanionSpecies;
+    activeHabitat: HabitatId;
+    shells: number;
+    unlockedSpecies: CompanionSpecies[];
+    pairedSpecies: CompanionSpecies[];
+  };
+  progression: { checkedInToday: boolean; checkinDayInCycle: number; currentStreak: number; level: number; xpInCurrentLevel: number };
 }

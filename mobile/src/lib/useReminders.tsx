@@ -67,7 +67,8 @@ async function petAttachment(species: CompanionSpecies, i: number): Promise<Noti
     const url = `${FileSystem.cacheDirectory}otti-notify-${i}.png`;
     await FileSystem.deleteAsync(url, { idempotent: true });
     await FileSystem.copyAsync({ from: asset.localUri, to: url });
-    return [{ identifier: species, url, type: "public.png" }];
+    // expo-notifications 0.29's iOS code reads `uri` although its TS type says `url`; send both.
+    return [{ identifier: species, url, uri: url, type: "public.png" } as Notifications.NotificationContentAttachmentIos];
   } catch {
     return undefined; // no picture is fine; the reminder text still goes out
   }
@@ -76,7 +77,8 @@ async function petAttachment(species: CompanionSpecies, i: number): Promise<Noti
 const deviceLocale = (): "vi" | "en" =>
   Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith("vi") ? "vi" : "en";
 
-async function reschedule(dash: MobileDashboard): Promise<void> {
+/** `stillCurrent()` turns false once a newer reschedule or the off switch supersedes this run. */
+async function reschedule(dash: MobileDashboard, stillCurrent: () => boolean): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   const h = dash.hydration;
   const wakeTime = dash.settings?.wakeTime ?? "07:30";
@@ -97,8 +99,9 @@ async function reschedule(dash: MobileDashboard): Promise<void> {
   }).slice(0, MAX_PENDING);
   const species = dash.companion.species;
   const planned = withCopy(times, deviceLocale(), wakeTime, { name: petDisplayName(species), species });
-  if (Platform.OS === "android") return scheduleAndroidReminders(planned, NOTIFY_IMAGES[species], CHANNEL_ID);
+  if (Platform.OS === "android") return scheduleAndroidReminders(planned, NOTIFY_IMAGES[species], CHANNEL_ID, stillCurrent);
   for (const [i, r] of planned.entries()) {
+    if (!stillCurrent()) return;
     await Notifications.scheduleNotificationAsync({
       content: { title: r.title, body: r.body, sound: true, attachments: await petAttachment(species, i) },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL_ID },
@@ -115,6 +118,9 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
   const [perm, setPerm] = useState<Perm>("undetermined");
   const [canAskAgain, setCanAskAgain] = useState(true);
   const prefsRef = useRef(prefs);
+  // Reschedules run one at a time (cancel-all of run B must not interleave with run A's scheduling).
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const generation = useRef(0);
 
   const setPrefs = useCallback((patch: Partial<Prefs>) => {
     const next = { ...prefsRef.current, ...patch };
@@ -175,11 +181,19 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
   // Keep the queue in sync with the latest data.
   useEffect(() => {
     if (!loaded) return;
-    if (prefs.enabled && perm === "granted") void reschedule(dash).catch(() => {});
-    else {
-      void Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
-      if (Platform.OS === "android") void cancelAndroidReminders().catch(() => {});
-    }
+    const gen = ++generation.current;
+    const stillCurrent = () => gen === generation.current;
+    const on = prefs.enabled && perm === "granted";
+    queue.current = queue.current.then(async () => {
+      if (!stillCurrent()) return; // superseded before it started
+      try {
+        if (on) return await reschedule(dash, stillCurrent);
+        await Notifications.cancelAllScheduledNotificationsAsync();
+        if (Platform.OS === "android") await cancelAndroidReminders();
+      } catch {
+        /* a failed reschedule only means fewer reminders; never break the app */
+      }
+    });
   }, [dash, loaded, prefs.enabled, perm]);
 
   const openSystemSettings = useCallback(() => void Linking.openSettings(), []);
