@@ -22,11 +22,16 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
-        "com.apple.security.application-groups": ["group.com.ottisip.shared"]
+        "com.apple.security.application-groups": [
+          "group.com.ottisip.shared"
+        ]
       }
     },
     "android": {
       "package": "com.ottisip.app",
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#EBF8FA"
@@ -35,7 +40,49 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["./plugins/withOttiSipWidgets.js", { "appGroupId": "group.com.ottisip.shared", "bundleIdentifier": "com.ottisip.app.OttiSipWidgets" }]
+      "expo-notifications",
+      [
+        "./plugins/withOttiSipWidgets.js",
+        {
+          "appGroupId": "group.com.ottisip.shared",
+          "bundleIdentifier": "com.ottisip.app.OttiSipWidgets"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraMavenRepos": [
+              "../../node_modules/@notifee/react-native/android/libs"
+            ]
+          }
+        }
+      ],
+      [
+        "@mozzius/expo-dynamic-app-icon",
+        {
+          "axolotl": {
+            "ios": "./assets/icons/axolotl.png",
+            "android": "./assets/icons/axolotl.png",
+            "prerendered": true
+          },
+          "seal": {
+            "ios": "./assets/icons/seal.png",
+            "android": "./assets/icons/seal.png",
+            "prerendered": true
+          },
+          "penguin": {
+            "ios": "./assets/icons/penguin.png",
+            "android": "./assets/icons/penguin.png",
+            "prerendered": true
+          },
+          "capybara": {
+            "ios": "./assets/icons/capybara.png",
+            "android": "./assets/icons/capybara.png",
+            "prerendered": true
+          }
+        }
+      ]
     ],
     "extra": {
       "apiBaseUrl": "http://localhost:3001",

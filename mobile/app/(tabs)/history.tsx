@@ -52,7 +52,7 @@ export default function HistoryScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Hôm nay ({dash.intakes.length} lần)</Text>
           {dash.intakes.length === 0 ? (
-            <Text style={styles.empty}>Chưa ghi ly nào hôm nay. Quay lại tab Otti để rót nhé.</Text>
+            <Text style={styles.empty}>Chưa ghi ly nào hôm nay. Quay lại tab đầu tiên để rót nhé.</Text>
           ) : (
             dash.intakes.map((item) => (
               <View key={item.id} style={styles.drinkRow}>

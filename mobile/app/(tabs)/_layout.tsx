@@ -1,8 +1,11 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { BarChart3, Droplet, ShoppingBag } from "lucide-react-native";
+import { petDisplayName } from "../../src/lib/hydration";
+import { useOtti } from "../../src/lib/store";
 
 export default function TabsLayout() {
+  const { dash } = useOtti();
   return (
     <Tabs
       screenOptions={{
@@ -21,7 +24,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: "Otti", tabBarIcon: ({ color, size }) => <Droplet color={color} size={size} /> }}
+        options={{ title: petDisplayName(dash.companion.species), tabBarIcon: ({ color, size }) => <Droplet color={color} size={size} /> }}
       />
       <Tabs.Screen
         name="history"

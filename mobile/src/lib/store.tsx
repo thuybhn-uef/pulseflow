@@ -11,6 +11,8 @@ interface OttiContextValue {
   busy: boolean;
   offline: boolean;
   liveActivityOn: boolean;
+  /** Epoch ms of the last drink logged from this device (null until the first pour). */
+  lastPourAt: number | null;
   setLiveActivityOn: (on: boolean) => void;
   refresh: () => Promise<void>;
   pour: (type: DrinkType, ml: number) => Promise<void>;
@@ -26,6 +28,7 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [liveActivityOn, setLiveActivityOnState] = useState(true);
+  const [lastPourAt, setLastPourAt] = useState<number | null>(null);
 
   const pushActivity = useCallback((next: MobileDashboard, on: boolean) => {
     void syncLiveActivity(next, on);
@@ -71,6 +74,7 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
           return next;
         });
       } finally {
+        setLastPourAt(Date.now());
         setBusy(false);
       }
     },
@@ -131,7 +135,7 @@ export function OttiProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ dash, busy, offline, liveActivityOn, setLiveActivityOn, refresh, pour, undo, checkIn, chooseSpecies }}>
+    <Ctx.Provider value={{ dash, busy, offline, liveActivityOn, lastPourAt, setLiveActivityOn, refresh, pour, undo, checkIn, chooseSpecies }}>
       {children}
     </Ctx.Provider>
   );

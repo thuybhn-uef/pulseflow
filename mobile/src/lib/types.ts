@@ -61,6 +61,8 @@ export interface MobileDashboard {
     checkedInToday: boolean;
     checkinDayInCycle: number;
   };
+  /** Subset of `UserSettings` (API contract); absent offline → defaults 07:30 / 23:00. */
+  settings?: { wakeTime: string; sleepTime: string };
   intakes: IntakeRecord[];
   weeklyHistory: Array<{ dayLabel: string; percent: number; isToday?: boolean }>;
 }

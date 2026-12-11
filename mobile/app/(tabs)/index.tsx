@@ -1,13 +1,17 @@
 /** Home Lagoon screen: full-bleed rising water + one-tap haptic Pour Dock + daily check-in pill. */
 import React from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { CalendarCheck, Coffee, Droplet, Zap } from "lucide-react-native";
+import { BellOff, CalendarCheck, Coffee, Droplet, X, Zap } from "lucide-react-native";
 import { LagoonView } from "../../src/components/LagoonView";
-import { evaluateSafety } from "../../src/lib/hydration";
+import { evaluateSafety, petDisplayName } from "../../src/lib/hydration";
 import { useOtti } from "../../src/lib/store";
+import { useReminders } from "../../src/lib/useReminders";
 
 export default function HomeScreen() {
   const { dash, busy, pour, checkIn } = useOtti();
+  const reminders = useReminders();
+  const pet = petDisplayName(dash.companion.species);
+  const showBanner = reminders.prefs.enabled && reminders.perm !== "granted" && !reminders.prefs.bannerDismissed;
   const h = dash.hydration;
   const safety = h.safetyStatus ?? evaluateSafety(h.rawVolumeMl, h.lastHourMl ?? 0, h.goalMl);
 
@@ -26,6 +30,20 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
       </View>
+
+      {showBanner && (
+        <View style={styles.banner}>
+          <BellOff size={16} color="#8A5D0B" />
+          <Pressable style={{ flex: 1 }} onPress={reminders.openSystemSettings}>
+            <Text style={styles.bannerText}>
+              Thông báo đang tắt nên {pet} không nhắc được. {pet} vẫn ở Màn hình khóa & Widget. <Text style={styles.bannerLink}>Mở Cài đặt</Text>
+            </Text>
+          </Pressable>
+          <Pressable onPress={reminders.dismissBanner} hitSlop={10} accessibilityLabel="Ẩn thông báo này">
+            <X size={16} color="#8A5D0B" />
+          </Pressable>
+        </View>
+      )}
 
       <LagoonView
         species={dash.companion.species}
@@ -60,6 +78,9 @@ const styles = StyleSheet.create({
   checkInBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(255,255,255,0.9)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   checkedIn: { opacity: 0.72 },
   checkInText: { fontSize: 12, fontWeight: "700", color: "#8A5D0B" },
+  banner: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 6, padding: 10, borderRadius: 14, backgroundColor: "#FEF3C7" },
+  bannerText: { fontSize: 12, color: "#8A5D0B" },
+  bannerLink: { fontWeight: "800", textDecorationLine: "underline" },
   dock: { flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: "#E8CFA4" },
   btn: { flex: 1, minHeight: 50, borderRadius: 999, backgroundColor: "#FFFDF9", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   btnPrimary: { flex: 1.5, backgroundColor: "#0E8A9D" },
